@@ -360,4 +360,42 @@ describe('AuthService', () => {
     expect(service.hasAnyRole(PAPEIS.fiscal)).toBeTrue();
     expect(service.hasAnyRole(PAPEIS.clinica)).toBeFalse();
   });
+
+  describe('página inicial por papel (issue #312)', () => {
+    function logadoCom(roles: string[], profissionalId?: number | null): void {
+      localStorage.setItem('currentUser', JSON.stringify({
+        id: 5, name: 'User', email: 'user@carlessopilates.com', roles,
+        ...(profissionalId !== undefined ? { profissionalId } : {})
+      }));
+    }
+
+    it('should start a PROFISSIONAL-only user on the agenda', () => {
+      logadoCom(['PROFISSIONAL']);
+      expect(service.paginaInicial()).toBe('/agenda');
+    });
+
+    it('should keep the dashboard for an admin who also attends', () => {
+      logadoCom(['ADMIN', 'PROFISSIONAL']);
+      expect(service.paginaInicial()).toBe('/inicio');
+    });
+
+    it('should keep the dashboard for the other roles and without a session', () => {
+      logadoCom(['RECEPCAO']);
+      expect(service.paginaInicial()).toBe('/inicio');
+      logadoCom(['PROFISSIONAL', 'FINANCEIRO']);
+      expect(service.paginaInicial()).toBe('/agenda');
+      localStorage.removeItem('currentUser');
+      expect(service.paginaInicial()).toBe('/inicio');
+    });
+
+    it('should expose the linked professional, or null without link', () => {
+      logadoCom(['PROFISSIONAL'], 7);
+      expect(service.getProfissionalVinculadoId()).toBe(7);
+      logadoCom(['PROFISSIONAL'], null);
+      expect(service.getProfissionalVinculadoId()).toBeNull();
+      // Sessão gravada antes do vínculo (#255) não traz o campo.
+      logadoCom(['PROFISSIONAL']);
+      expect(service.getProfissionalVinculadoId()).toBeNull();
+    });
+  });
 });

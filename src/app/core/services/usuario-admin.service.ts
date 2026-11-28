@@ -40,6 +40,11 @@ export class UsuarioAdminService {
     return this.http.put<UsuarioAdminResponseDTO>(`${this.apiUrl}/${id}`, dto);
   }
 
+  /** Define (`profissionalId`) ou remove (`null`) o profissional vinculado ao usuário (#312). */
+  definirProfissional(id: number, profissionalId: number | null): Observable<UsuarioAdminResponseDTO> {
+    return this.http.patch<UsuarioAdminResponseDTO>(`${this.apiUrl}/${id}/profissional`, { profissionalId });
+  }
+
   // Não há exclusão física de usuário: o `DELETE /users/{id}` da API é só um
   // alias deprecated de inativar. A tela usa os dois PATCH.
   ativar(id: number): Observable<void> {

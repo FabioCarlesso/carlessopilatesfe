@@ -10,7 +10,8 @@ import {
   RefreshTokenRequestDTO,
   ResetPasswordRequestDTO,
   USER_ROLES,
-  UserRole
+  UserRole,
+  rotaInicial
 } from '../models/auth';
 
 @Injectable({
@@ -136,6 +137,17 @@ export class AuthService {
 
   getCurrentUserRoles(): UserRole[] {
     return this.getCurrentUser()?.roles ?? [];
+  }
+
+  /** Página inicial do usuário logado: a agenda para quem só atende, senão o dashboard (#312). */
+  paginaInicial(): '/agenda' | '/inicio' {
+    return rotaInicial(this.getCurrentUserRoles());
+  }
+
+  /** Profissional vinculado ao usuário logado (#312), ou `null` sem vínculo. */
+  getProfissionalVinculadoId(): number | null {
+    const id = this.getCurrentUser()?.profissionalId;
+    return typeof id === 'number' && Number.isSafeInteger(id) ? id : null;
   }
 
   isAdmin(): boolean {

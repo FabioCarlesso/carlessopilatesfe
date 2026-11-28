@@ -40,6 +40,27 @@ export interface AuthenticatedUser {
   /** Um ou mais papéis, na ordem do enum da API. */
   roles: UserRole[];
   ativo?: boolean;
+  /**
+   * Cadastro de profissional vinculado ao usuário `PROFISSIONAL`
+   * (carlessopilatesapi#255); nulo sem vínculo. Sessões gravadas antes do
+   * vínculo não trazem o campo, e valem como "sem vínculo".
+   */
+  profissionalId?: number | null;
+  profissionalNome?: string | null;
+}
+
+/**
+ * Página inicial de quem só atende (issue #312): `PROFISSIONAL` sem `ADMIN`
+ * começa o dia pela agenda. Os demais, inclusive o admin que também atende,
+ * continuam no dashboard.
+ */
+export function abreNaAgenda(roles: readonly UserRole[]): boolean {
+  return roles.includes('PROFISSIONAL') && !roles.includes('ADMIN');
+}
+
+/** Rota da página inicial para os papéis do usuário logado. */
+export function rotaInicial(roles: readonly UserRole[]): '/agenda' | '/inicio' {
+  return abreNaAgenda(roles) ? '/agenda' : '/inicio';
 }
 
 export interface LoginResponseDTO {

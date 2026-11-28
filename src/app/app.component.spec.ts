@@ -31,7 +31,8 @@ describe('AppComponent', () => {
     theme: StyleTheme = 'light',
     currentUser: AuthenticatedUser | null = authenticated ? usuarioAdmin : null
   ) {
-    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'isAdmin', 'hasAnyRole', 'logout', 'getCurrentUser']);
+    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'isAdmin', 'hasAnyRole', 'logout', 'getCurrentUser', 'paginaInicial']);
+    authServiceSpy.paginaInicial.and.returnValue('/inicio');
     authServiceSpy.isAuthenticated.and.returnValue(authenticated);
     authServiceSpy.isAdmin.and.returnValue(admin);
     // Não admin é a recepção, o perfil de equipe mais comum.
@@ -494,7 +495,8 @@ describe('AppComponent', () => {
   });
 
   function setupComRotas() {
-    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'isAdmin', 'hasAnyRole', 'logout', 'getCurrentUser']);
+    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAuthenticated', 'isAdmin', 'hasAnyRole', 'logout', 'getCurrentUser', 'paginaInicial']);
+    authServiceSpy.paginaInicial.and.returnValue('/inicio');
     authServiceSpy.isAuthenticated.and.returnValue(true);
     authServiceSpy.isAdmin.and.returnValue(false);
     comPapeis(['RECEPCAO']);

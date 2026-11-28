@@ -4,6 +4,8 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { Subject, of, throwError } from 'rxjs';
 import { ROLE_OPTIONS, UsuarioAdminResponseDTO } from '../../../../core/models/usuario-admin';
 import { UsuarioAdminService } from '../../../../core/services/usuario-admin.service';
+import { ProfissionalService } from '../../../../core/services/profissional.service';
+import { ProfissionalPage, ProfissionalResponseDTO } from '../../../../core/models/profissional';
 import { MENSAGEM_CONFLITO_CONCORRENCIA } from '../../../../shared/utils/api-error';
 import { UsuarioFormComponent } from './usuario-form.component';
 
@@ -16,10 +18,24 @@ const mockUsuario: UsuarioAdminResponseDTO = {
   ativo: true
 };
 
-async function setup(idParam: string | null, service?: jasmine.SpyObj<UsuarioAdminService>) {
+const profissionaisAtivos = [
+  { id: 1, nome: 'Camila Neres', ativo: true },
+  { id: 2, nome: 'Claudia Perea', ativo: true }
+] as ProfissionalResponseDTO[];
+
+async function setup(
+  idParam: string | null,
+  service?: jasmine.SpyObj<UsuarioAdminService>,
+  profissionais: ProfissionalResponseDTO[] = profissionaisAtivos
+) {
+  const profissionalSpy = jasmine.createSpyObj<ProfissionalService>('ProfissionalService', ['listar']);
+  profissionalSpy.listar.and.returnValue(of({
+    content: profissionais, totalElements: profissionais.length, totalPages: 1, size: 200, number: 0
+  } as unknown as ProfissionalPage));
+
   const serviceSpy = service ?? jasmine.createSpyObj<UsuarioAdminService>(
     'UsuarioAdminService',
-    ['buscar', 'cadastrar', 'atualizar', 'listarRoles']
+    ['buscar', 'cadastrar', 'atualizar', 'listarRoles', 'definirProfissional']
   );
 
   if (!service) {
@@ -34,6 +50,7 @@ async function setup(idParam: string | null, service?: jasmine.SpyObj<UsuarioAdm
     providers: [
       provideRouter([]),
       { provide: UsuarioAdminService, useValue: serviceSpy },
+      { provide: ProfissionalService, useValue: profissionalSpy },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -51,7 +68,7 @@ async function setup(idParam: string | null, service?: jasmine.SpyObj<UsuarioAdm
   const fixture = TestBed.createComponent(UsuarioFormComponent);
   fixture.detectChanges();
 
-  return { fixture, component: fixture.componentInstance, serviceSpy, router };
+  return { fixture, component: fixture.componentInstance, serviceSpy, router, profissionalSpy };
 }
 
 describe('UsuarioFormComponent', () => {
@@ -517,4 +534,149 @@ describe('UsuarioFormComponent', () => {
       expect(component.isEdit).toBeFalse();
     });
   }
+
+  describe('profissional vinculado (issue #312)', () => {
+    const profissional: UsuarioAdminResponseDTO = {
+      ...mockUsuario, id: 5, name: 'Camila', email: 'camila@carlessopilates.com', roles: ['PROFISSIONAL'],
+      profissionalId: 1, profissionalNome: 'Camila Neres'
+    };
+
+    function servicoCom(usuario: UsuarioAdminResponseDTO): jasmine.SpyObj<UsuarioAdminService> {
+      const spy = jasmine.createSpyObj<UsuarioAdminService>(
+        'UsuarioAdminService',
+        ['buscar', 'cadastrar', 'atualizar', 'listarRoles', 'definirProfissional']
+      );
+      spy.listarRoles.and.returnValue(of(ROLE_OPTIONS));
+      spy.buscar.and.returnValue(of(usuario));
+      spy.cadastrar.and.returnValue(of(usuario));
+      spy.atualizar.and.returnValue(of(usuario));
+      spy.definirProfissional.and.returnValue(of({ ...usuario, profissionalId: null, profissionalNome: null }));
+      return spy;
+    }
+
+    function campoProfissional(fixture: { nativeElement: HTMLElement }): HTMLSelectElement | null {
+      return fixture.nativeElement.querySelector('select#profissionalId');
+    }
+
+    it('should list only active professionals and show the field only with the PROFISSIONAL role', async () => {
+      const { fixture, component, profissionalSpy } = await setup(null);
+
+      expect(profissionalSpy.listar).toHaveBeenCalledWith(0, 200, { ativo: true });
+      expect(campoProfissional(fixture)).toBeNull();
+
+      component.togglePapel('PROFISSIONAL');
+      fixture.detectChanges();
+
+      const opcoes = Array.from(campoProfissional(fixture)!.options).map(o => o.textContent?.trim());
+      expect(opcoes).toEqual(['Nenhum', 'Camila Neres', 'Claudia Perea']);
+    });
+
+    it('should send profissionalId when creating a PROFISSIONAL user', async () => {
+      const { component, serviceSpy } = await setup(null);
+      component.form.patchValue({ name: 'Camila', email: 'camila@carlessopilates.com', password: 'senha1234' });
+      component.togglePapel('PROFISSIONAL');
+      component.form.get('profissionalId')!.setValue(1);
+
+      component.salvar();
+
+      expect(serviceSpy.cadastrar).toHaveBeenCalledWith(jasmine.objectContaining({
+        roles: ['PROFISSIONAL'], profissionalId: 1
+      }));
+    });
+
+    it('should clear the link when the PROFISSIONAL role is unchecked', async () => {
+      const { component, serviceSpy } = await setup(null);
+      component.form.patchValue({ name: 'Ana', email: 'ana@carlessopilates.com', password: 'senha1234' });
+      component.togglePapel('PROFISSIONAL');
+      component.form.get('profissionalId')!.setValue(1);
+      component.togglePapel('RECEPCAO');
+      component.togglePapel('PROFISSIONAL');
+
+      component.salvar();
+
+      expect(component.form.get('profissionalId')!.value).toBeNull();
+      expect(serviceSpy.cadastrar.calls.mostRecent().args[0].profissionalId).toBeUndefined();
+    });
+
+    it('should load the current link when editing and not resend it unchanged', async () => {
+      const serviceSpy = servicoCom(profissional);
+      const { component } = await setup('5', serviceSpy);
+
+      expect(component.form.get('profissionalId')!.value).toBe(1);
+      component.salvar();
+
+      expect(serviceSpy.atualizar.calls.mostRecent().args[1].profissionalId).toBeUndefined();
+      expect(serviceSpy.definirProfissional).not.toHaveBeenCalled();
+    });
+
+    it('should send the new professional in the PUT when the link changes', async () => {
+      const serviceSpy = servicoCom(profissional);
+      const { component } = await setup('5', serviceSpy);
+
+      component.form.get('profissionalId')!.setValue(2);
+      component.salvar();
+
+      expect(serviceSpy.atualizar.calls.mostRecent().args[1].profissionalId).toBe(2);
+      expect(serviceSpy.definirProfissional).not.toHaveBeenCalled();
+    });
+
+    it('should remove the link with the PATCH after the PUT when "Nenhum" is chosen', async () => {
+      const serviceSpy = servicoCom(profissional);
+      const { component, router } = await setup('5', serviceSpy);
+
+      component.form.get('profissionalId')!.setValue(null);
+      component.salvar();
+
+      expect(serviceSpy.atualizar).toHaveBeenCalled();
+      expect(serviceSpy.definirProfissional).toHaveBeenCalledWith(5, null);
+      expect(router.navigate).toHaveBeenCalledWith(['/admin/usuarios']);
+    });
+
+    it('should keep an inactive linked professional as an option', async () => {
+      const serviceSpy = servicoCom({ ...profissional, profissionalId: 9, profissionalNome: 'Paula Antiga' });
+      const { fixture } = await setup('5', serviceSpy);
+      fixture.detectChanges();
+
+      const opcoes = Array.from(campoProfissional(fixture)!.options).map(o => o.textContent?.trim());
+      expect(opcoes).toContain('Paula Antiga (inativo)');
+    });
+
+    it('should explain a 409 for a professional already linked to another user', async () => {
+      const serviceSpy = servicoCom(profissional);
+      serviceSpy.atualizar.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { detail: 'Profissional já vinculado a outro usuário: 2' }
+      })));
+      const { component } = await setup('5', serviceSpy);
+
+      component.form.get('profissionalId')!.setValue(2);
+      component.salvar();
+
+      expect(component.erro).toBe('Este profissional já está vinculado a outro usuário.');
+    });
+
+    it('should keep the e-mail message for the other 409', async () => {
+      const serviceSpy = servicoCom(profissional);
+      serviceSpy.atualizar.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { detail: 'E-mail já cadastrado' }
+      })));
+      const { component } = await setup('5', serviceSpy);
+
+      component.salvar();
+
+      expect(component.erro).toBe('Já existe um usuário com este e-mail.');
+    });
+
+    it('should show the API detail for a 422 of the link', async () => {
+      const serviceSpy = servicoCom(profissional);
+      serviceSpy.atualizar.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 422, error: { detail: 'Profissional inativo não pode ser vinculado a um usuário: 2' }
+      })));
+      const { component } = await setup('5', serviceSpy);
+
+      component.form.get('profissionalId')!.setValue(2);
+      component.salvar();
+
+      expect(component.erro).toBe('Profissional inativo não pode ser vinculado a um usuário: 2');
+    });
+  });
 });

@@ -10,6 +10,9 @@ export interface UsuarioAdminResponseDTO {
   ativo: boolean;
   /** Versão do registro para o locking otimista: devolva-a no próximo update. */
   version: number;
+  /** Profissional vinculado ao usuário `PROFISSIONAL` (carlessopilatesapi#255); nulo sem vínculo. */
+  profissionalId?: number | null;
+  profissionalNome?: string | null;
 }
 
 export interface UsuarioAdminCreateRequestDTO {
@@ -18,6 +21,8 @@ export interface UsuarioAdminCreateRequestDTO {
   password: string;
   /** Ao menos um papel; a API responde `400` para lista vazia. */
   roles: UserRole[];
+  /** Vínculo opcional com o cadastro de profissional; só vale com o papel `PROFISSIONAL`. */
+  profissionalId?: number;
 }
 
 export interface UsuarioAdminUpdateRequestDTO {
@@ -26,6 +31,12 @@ export interface UsuarioAdminUpdateRequestDTO {
   password?: string;
   /** Quando enviado, substitui o conjunto inteiro de papéis. */
   roles?: UserRole[];
+  /**
+   * Define o profissional vinculado. Ausente mantém o vínculo; a remoção é pelo
+   * `PATCH /users/{id}/profissional` (o PUT é parcial). Tirar o papel
+   * `PROFISSIONAL` remove o vínculo na API.
+   */
+  profissionalId?: number;
   /** Versão recebida no GET (locking otimista da API); divergente da atual responde `409 concurrent-modification`. */
   version?: number | null;
 }
