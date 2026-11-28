@@ -95,7 +95,7 @@
     <h2 class="form-section-title">Estratégia terapêutica</h2>
     <div class="form-group">
       <label for="objetivosTratamento">Objetivos do tratamento *</label>
-      <textarea id="objetivosTratamento" formControlName="objetivosTratamento" class="form-control"
+      <textarea appDitado id="objetivosTratamento" formControlName="objetivosTratamento" class="form-control"
         aria-describedby="objetivosTratamentoError"
       [class.is-invalid]="campo('objetivosTratamento')?.invalid && campo('objetivosTratamento')?.touched"></textarea>
       @if (campo('objetivosTratamento')?.touched && campo('objetivosTratamento')?.invalid) {
@@ -106,12 +106,12 @@
     </div>
     <div class="form-group">
       <label for="intervencoesPlanejadas">Intervenções planejadas</label>
-      <textarea id="intervencoesPlanejadas" formControlName="intervencoesPlanejadas" class="form-control"></textarea>
+      <textarea appDitado id="intervencoesPlanejadas" formControlName="intervencoesPlanejadas" class="form-control"></textarea>
     </div>
     <h2 class="form-section-title">Observações</h2>
     <div class="form-group">
       <label for="observacoes">Observações</label>
-      <textarea id="observacoes" formControlName="observacoes" class="form-control"></textarea>
+      <textarea appDitado id="observacoes" formControlName="observacoes" class="form-control"></textarea>
     </div>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary" [disabled]="salvando">

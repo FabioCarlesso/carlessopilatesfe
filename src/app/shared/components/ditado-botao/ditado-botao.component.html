@@ -1,0 +1,29 @@
+@if (suportado) {
+  <div class="ditado">
+    <button type="button" class="btn btn-outline btn-sm ditado__botao"
+      [class.ditado__botao--ativo]="ouvindo()"
+      [attr.aria-label]="'Ditar ' + nomeCampo()"
+      [attr.aria-pressed]="ouvindo()"
+      [disabled]="desabilitado() && !ouvindo()"
+      (click)="alternar()">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+        <path fill="currentColor"
+          d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" />
+      </svg>
+      <span>Ditar</span>
+    </button>
+    @if (ouvindo()) {
+      <span class="ditado__status">
+        <span class="ditado__indicador" aria-hidden="true"></span>
+        Ouvindo… toque de novo para parar.
+        @if (parcial()) {
+          <span class="ditado__parcial">{{ parcial() }}</span>
+        }
+      </span>
+    }
+    @if (erro(); as mensagem) {
+      <span class="ditado__erro">{{ mensagem }}</span>
+    }
+    <span class="visualmente-oculto" role="status" aria-live="polite">{{ anuncio() }}</span>
+  </div>
+}

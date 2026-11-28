@@ -37,7 +37,7 @@
     <h2 class="form-section-title">Informações clínicas</h2>
     <div class="form-group">
       <label for="queixaPrincipal">Queixa principal *</label>
-      <textarea id="queixaPrincipal" formControlName="queixaPrincipal" class="form-control"
+      <textarea appDitado id="queixaPrincipal" formControlName="queixaPrincipal" class="form-control"
         aria-describedby="queixaPrincipalError"
       [class.is-invalid]="campo('queixaPrincipal')?.invalid && campo('queixaPrincipal')?.touched"></textarea>
       @if (campo('queixaPrincipal')?.touched && campo('queixaPrincipal')?.invalid) {
@@ -49,27 +49,27 @@
     <div class="form-row">
       <div class="form-group">
         <label for="historicoDoencas">Histórico de doenças</label>
-        <textarea id="historicoDoencas" formControlName="historicoDoencas" class="form-control"></textarea>
+        <textarea appDitado id="historicoDoencas" formControlName="historicoDoencas" class="form-control"></textarea>
       </div>
       <div class="form-group">
         <label for="historicoCirurgias">Histórico de cirurgias</label>
-        <textarea id="historicoCirurgias" formControlName="historicoCirurgias" class="form-control"></textarea>
+        <textarea appDitado id="historicoCirurgias" formControlName="historicoCirurgias" class="form-control"></textarea>
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
         <label for="historicoLesoes">Histórico de lesões</label>
-        <textarea id="historicoLesoes" formControlName="historicoLesoes" class="form-control"></textarea>
+        <textarea appDitado id="historicoLesoes" formControlName="historicoLesoes" class="form-control"></textarea>
       </div>
       <div class="form-group">
         <label for="medicamentosUso">Medicamentos em uso</label>
-        <textarea id="medicamentosUso" formControlName="medicamentosUso" class="form-control"></textarea>
+        <textarea appDitado id="medicamentosUso" formControlName="medicamentosUso" class="form-control"></textarea>
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
         <label for="alergias">Alergias</label>
-        <textarea id="alergias" formControlName="alergias" class="form-control"></textarea>
+        <textarea appDitado id="alergias" formControlName="alergias" class="form-control"></textarea>
       </div>
       <div class="form-group">
         <label for="nivelAtividadeFisica">Nível de atividade física</label>
@@ -84,12 +84,12 @@
     </div>
     <div class="form-group">
       <label for="restricoesMedicas">Restrições médicas</label>
-      <textarea id="restricoesMedicas" formControlName="restricoesMedicas" class="form-control"></textarea>
+      <textarea appDitado id="restricoesMedicas" formControlName="restricoesMedicas" class="form-control"></textarea>
     </div>
     <h2 class="form-section-title">Objetivos</h2>
     <div class="form-group">
       <label for="objetivos">Objetivos do paciente *</label>
-      <textarea id="objetivos" formControlName="objetivos" class="form-control"
+      <textarea appDitado id="objetivos" formControlName="objetivos" class="form-control"
         aria-describedby="objetivosError"
       [class.is-invalid]="campo('objetivos')?.invalid && campo('objetivos')?.touched"></textarea>
       @if (campo('objetivos')?.touched && campo('objetivos')?.invalid) {
@@ -102,7 +102,7 @@
     <app-opcoes-avaliacao-campos [form]="form" [campos]="camposOpcoes" />
     <div class="form-group">
       <label for="observacoes">Observações gerais</label>
-      <textarea id="observacoes" formControlName="observacoes" class="form-control"></textarea>
+      <textarea appDitado id="observacoes" formControlName="observacoes" class="form-control"></textarea>
     </div>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary" [disabled]="salvando">

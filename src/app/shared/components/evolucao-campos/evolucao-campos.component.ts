@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { AbstractControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { DitadoDirective } from '../../directives/ditado.directive';
 
 /**
  * Campos da evolução clínica (issue #303), usados pela evolução da sessão e
@@ -10,7 +11,7 @@ import { AbstractControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
  */
 @Component({
   selector: 'app-evolucao-campos',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, DitadoDirective],
   templateUrl: './evolucao-campos.component.html',
   styleUrl: './evolucao-campos.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager

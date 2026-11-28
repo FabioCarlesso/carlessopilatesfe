@@ -19,6 +19,7 @@ import { calcularMetricas } from '../../../shared/utils/metricas-posturais';
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { EstadoMarcacao, PRUMO_PADRAO, montarPayloadRascunho } from '../../../shared/utils/simetrografo';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
+import { DitadoDirective } from '../../../shared/directives/ditado.directive';
 
 /**
  * Telas 2 e 3 do simetrógrafo virtual: carrega a análise e a foto autenticada,
@@ -27,7 +28,7 @@ import { CarregandoComponent } from '../../../shared/components/carregando/carre
  */
 @Component({
   selector: 'app-paciente-avaliacao-postural-editor',
-  imports: [RouterLink, SimetrografoEditorComponent, PainelMedidasPosturaisComponent, BreadcrumbComponent, CarregandoComponent],
+  imports: [RouterLink, SimetrografoEditorComponent, PainelMedidasPosturaisComponent, BreadcrumbComponent, CarregandoComponent, DitadoDirective],
   templateUrl: './paciente-avaliacao-postural-editor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './paciente-avaliacao-postural-editor.component.scss'

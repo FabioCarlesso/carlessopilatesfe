@@ -10,6 +10,7 @@ import { OpcoesAvaliacaoService } from '../../../core/services/opcoes-avaliacao.
 import { campoDoCatalogo } from '../../utils/opcoes-avaliacao';
 import { CarregandoComponent } from '../carregando/carregando.component';
 import { SeletorOpcoesComponent } from '../seletor-opcoes/seletor-opcoes.component';
+import { DitadoDirective } from '../../directives/ditado.directive';
 
 interface GrupoOpcoes {
   def: DefinicaoCampoOpcoes;
@@ -25,7 +26,7 @@ interface GrupoOpcoes {
  */
 @Component({
   selector: 'app-opcoes-avaliacao-campos',
-  imports: [ReactiveFormsModule, CarregandoComponent, SeletorOpcoesComponent],
+  imports: [ReactiveFormsModule, CarregandoComponent, SeletorOpcoesComponent, DitadoDirective],
   templateUrl: './opcoes-avaliacao-campos.component.html',
   styleUrl: './opcoes-avaliacao-campos.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager

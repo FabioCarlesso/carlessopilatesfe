@@ -489,6 +489,19 @@ Toda listagem sem linhas para mostrar distingue **"não há registros"** de **"o
 
 Os painéis de relatórios, agenda, calendários e financeiro do paciente, que mostram um período e não uma listagem de cadastro, mantêm a frase simples.
 
+### Ditado por voz
+
+Os campos de texto livre dos registros clínicos têm um botão **Ditar** logo abaixo do campo (issue #314): evolução da sessão e atendimento da aula (`evolucao-campos`), anamnese, avaliação fisioterapêutica, reavaliação, o "Outros / observações" das opções pré-definidas, as observações da análise postural e o plano de tratamento. O fluxo único de avaliação herda o botão porque embute esses formulários. Basta pôr a diretiva `appDitado` no `<textarea>` (`shared/directives/ditado.directive.ts`); o nome do campo vem do `<label>` associado, sem o asterisco de obrigatório, e `appDitado="Nome"` o substitui.
+
+- **Reconhecimento:** Web Speech API do navegador, em `pt-BR`, contínua e com resultados parciais. Não há backend nem custo, e o áudio não é gravado.
+- **O ditado nunca substitui o que está escrito:** o trecho confirmado é acrescentado ao fim, separado por espaço e começando em maiúscula no início do campo ou depois de `.`, `!`, `?` ou quebra de linha. Ele chega ao campo pelo evento `input`, como se fosse digitado: o `FormControl` fica `dirty` e revalida, e a observação da análise postural, que não usa Reactive Forms, recebe o valor pelo próprio `(input)`.
+- **Um campo ditando por vez** (`DitadoService`): começar em outro campo encerra o anterior. Tocar de novo no botão para; o navegador também para sozinho depois de um silêncio. Fechar a tela descarta a escuta.
+- **Enquanto ouve**, o botão fica pressionado (`aria-pressed="true"`), aparece "Ouvindo… toque de novo para parar." e o texto provisório da fala, que não entra no campo até ser confirmado.
+- **Erros** aparecem abaixo do botão, sem afetar o formulário: permissão do microfone negada, microfone ausente, sem rede, nenhuma fala detectada. Campo desabilitado ou somente leitura deixa o botão desabilitado.
+- **Sem suporte** (Firefox e navegadores sem `SpeechRecognition`/`webkitSpeechRecognition`), o botão não aparece. No Safari/iOS o suporte é parcial.
+- **Acessibilidade:** o nome do botão é fixo ("Ditar <campo>"), e início, fim e erros são anunciados numa região `status` oculta. O texto parcial fica fora dela, para o leitor de tela não repetir cada palavra.
+- **Privacidade (LGPD):** no Chrome, o áudio é enviado ao serviço de reconhecimento de voz do Google para virar texto. Como é fala clínica, a clínica deve informar isso às profissionais e evitar ditar dados identificadores desnecessários. Nada é enviado à API do estúdio além do texto salvo no formulário.
+
 ### Identificadores de rota
 
 As rotas que recebem identificadores numéricos validam os parâmetros antes de chamar a API. Apenas inteiros positivos seguros são aceitos; URLs com identificadores ausentes, não numéricos ou em formato inválido exibem a mensagem **Identificador inválido.** e não disparam requisições com `NaN` no caminho.

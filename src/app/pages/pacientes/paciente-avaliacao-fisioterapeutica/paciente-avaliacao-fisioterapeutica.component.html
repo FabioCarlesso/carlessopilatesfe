@@ -65,7 +65,7 @@
     </div>
     <div class="form-group">
       <label for="queixaFuncional">Queixa funcional *</label>
-      <textarea id="queixaFuncional" formControlName="queixaFuncional" class="form-control"
+      <textarea appDitado id="queixaFuncional" formControlName="queixaFuncional" class="form-control"
         aria-describedby="queixaFuncionalError"
       [class.is-invalid]="campo('queixaFuncional')?.invalid && campo('queixaFuncional')?.touched"></textarea>
       @if (campo('queixaFuncional')?.touched && campo('queixaFuncional')?.invalid) {
@@ -78,47 +78,47 @@
     <div class="form-row">
       <div class="form-group">
         <label for="avaliacaoPostural">Avaliação postural</label>
-        <textarea id="avaliacaoPostural" formControlName="avaliacaoPostural" class="form-control"></textarea>
+        <textarea appDitado id="avaliacaoPostural" formControlName="avaliacaoPostural" class="form-control"></textarea>
       </div>
       <div class="form-group">
         <label for="mobilidadeArticular">Mobilidade articular</label>
-        <textarea id="mobilidadeArticular" formControlName="mobilidadeArticular" class="form-control"></textarea>
+        <textarea appDitado id="mobilidadeArticular" formControlName="mobilidadeArticular" class="form-control"></textarea>
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
         <label for="forcaMuscular">Força muscular</label>
-        <textarea id="forcaMuscular" formControlName="forcaMuscular" class="form-control"></textarea>
+        <textarea appDitado id="forcaMuscular" formControlName="forcaMuscular" class="form-control"></textarea>
       </div>
       <div class="form-group">
         <label for="flexibilidade">Flexibilidade</label>
-        <textarea id="flexibilidade" formControlName="flexibilidade" class="form-control"></textarea>
+        <textarea appDitado id="flexibilidade" formControlName="flexibilidade" class="form-control"></textarea>
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
         <label for="equilibrio">Equilíbrio</label>
-        <textarea id="equilibrio" formControlName="equilibrio" class="form-control"></textarea>
+        <textarea appDitado id="equilibrio" formControlName="equilibrio" class="form-control"></textarea>
       </div>
       <div class="form-group">
         <label for="coordenacaoMotora">Coordenação motora</label>
-        <textarea id="coordenacaoMotora" formControlName="coordenacaoMotora" class="form-control"></textarea>
+        <textarea appDitado id="coordenacaoMotora" formControlName="coordenacaoMotora" class="form-control"></textarea>
       </div>
     </div>
     <div class="form-group">
       <label for="padraoRespiratorio">Padrão respiratório</label>
-      <textarea id="padraoRespiratorio" formControlName="padraoRespiratorio" class="form-control"></textarea>
+      <textarea appDitado id="padraoRespiratorio" formControlName="padraoRespiratorio" class="form-control"></textarea>
     </div>
     <h2 class="form-section-title">Achados estruturados</h2>
     <app-opcoes-avaliacao-campos [form]="form" [campos]="camposOpcoes" />
     <h2 class="form-section-title">Diagnóstico e testes</h2>
     <div class="form-group">
       <label for="testesFuncionaisRealizados">Testes funcionais realizados</label>
-      <textarea id="testesFuncionaisRealizados" formControlName="testesFuncionaisRealizados" class="form-control"></textarea>
+      <textarea appDitado id="testesFuncionaisRealizados" formControlName="testesFuncionaisRealizados" class="form-control"></textarea>
     </div>
     <div class="form-group">
       <label for="diagnosticoFisioterapeutico">Diagnóstico fisioterapêutico *</label>
-      <textarea id="diagnosticoFisioterapeutico" formControlName="diagnosticoFisioterapeutico" class="form-control"
+      <textarea appDitado id="diagnosticoFisioterapeutico" formControlName="diagnosticoFisioterapeutico" class="form-control"
         aria-describedby="diagnosticoFisioterapeuticoError"
       [class.is-invalid]="campo('diagnosticoFisioterapeutico')?.invalid && campo('diagnosticoFisioterapeutico')?.touched"></textarea>
       @if (campo('diagnosticoFisioterapeutico')?.touched && campo('diagnosticoFisioterapeutico')?.invalid) {
@@ -129,7 +129,7 @@
     </div>
     <div class="form-group">
       <label for="observacoesGerais">Observações gerais</label>
-      <textarea id="observacoesGerais" formControlName="observacoesGerais" class="form-control"></textarea>
+      <textarea appDitado id="observacoesGerais" formControlName="observacoesGerais" class="form-control"></textarea>
     </div>
     <h2 id="mapa-dor-titulo" class="form-section-title">Mapa de dor</h2>
     <div class="mapa-dor">
