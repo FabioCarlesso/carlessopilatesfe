@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+
+.ditado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.ditado__botao--ativo {
+  border-color: var(--border-brand);
+  color: var(--text-brand);
+  background-color: var(--bg-sunken);
+}
+
+.ditado__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.ditado__parcial {
+  font-style: italic;
+  color: var(--text-primary);
+}
+
+.ditado__indicador {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--c-danger);
+  animation: ditado-pulso 1.2s ease-in-out infinite;
+}
+
+.ditado__erro {
+  font-size: var(--fs-caption);
+  color: var(--c-danger-text);
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes ditado-pulso {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ditado__indicador {
+    animation: none;
+  }
+}

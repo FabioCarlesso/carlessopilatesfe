@@ -22,6 +22,7 @@ import { MapaDorRegistro } from '../../../shared/utils/mapa-dor-registro';
 import { OpcoesAvaliacaoCamposComponent } from '../../../shared/components/opcoes-avaliacao-campos/opcoes-avaliacao-campos.component';
 import { CAMPOS_OPCOES_REAVALIACAO } from '../../../core/models/opcoes-avaliacao';
 import { controlesOpcoes, dtoOpcoes, valoresFormularioOpcoes } from '../../../shared/utils/opcoes-avaliacao';
+import { DitadoDirective } from '../../../shared/directives/ditado.directive';
 
 /** Campos opcionais de texto: o `PUT` só os limpa recebendo `""` (ver `salvar`). */
 type CampoTexto =
@@ -37,7 +38,7 @@ type CampoTexto =
 
 @Component({
   selector: 'app-paciente-reavaliacao-form',
-  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, OpcoesAvaliacaoCamposComponent, MapaCorporalComponent],
+  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, OpcoesAvaliacaoCamposComponent, MapaCorporalComponent, DitadoDirective],
   templateUrl: './paciente-reavaliacao-form.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './paciente-reavaliacao-form.component.scss'

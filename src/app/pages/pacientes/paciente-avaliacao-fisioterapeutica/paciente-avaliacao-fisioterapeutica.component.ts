@@ -18,10 +18,11 @@ import { MapaDorRegistro } from '../../../shared/utils/mapa-dor-registro';
 import { OpcoesAvaliacaoCamposComponent } from '../../../shared/components/opcoes-avaliacao-campos/opcoes-avaliacao-campos.component';
 import { CAMPOS_OPCOES_EXAME_FISICO } from '../../../core/models/opcoes-avaliacao';
 import { controlesOpcoes, dtoOpcoes, valoresFormularioOpcoes } from '../../../shared/utils/opcoes-avaliacao';
+import { DitadoDirective } from '../../../shared/directives/ditado.directive';
 
 @Component({
   selector: 'app-paciente-avaliacao-fisioterapeutica',
-  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, OpcoesAvaliacaoCamposComponent, MapaCorporalComponent],
+  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, OpcoesAvaliacaoCamposComponent, MapaCorporalComponent, DitadoDirective],
   templateUrl: './paciente-avaliacao-fisioterapeutica.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './paciente-avaliacao-fisioterapeutica.component.scss'

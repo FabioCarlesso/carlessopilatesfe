@@ -16,10 +16,11 @@ import { CarregandoComponent } from '../../../shared/components/carregando/carre
 import { OpcoesAvaliacaoCamposComponent } from '../../../shared/components/opcoes-avaliacao-campos/opcoes-avaliacao-campos.component';
 import { CAMPOS_OPCOES_ANAMNESE } from '../../../core/models/opcoes-avaliacao';
 import { controlesOpcoes, dtoOpcoes, valoresFormularioOpcoes } from '../../../shared/utils/opcoes-avaliacao';
+import { DitadoDirective } from '../../../shared/directives/ditado.directive';
 
 @Component({
   selector: 'app-paciente-anamnese',
-  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, OpcoesAvaliacaoCamposComponent],
+  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, OpcoesAvaliacaoCamposComponent, DitadoDirective],
   templateUrl: './paciente-anamnese.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './paciente-anamnese.component.scss'
