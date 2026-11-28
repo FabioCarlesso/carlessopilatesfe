@@ -8,6 +8,13 @@ import {
   MetricasPosturaisDTO
 } from '../../../core/models/avaliacao-postural';
 
+import { Observable, of, throwError } from 'rxjs';
+import { CatalogoOpcoesAvaliacao } from '../../../core/models/opcoes-avaliacao';
+import { CATALOGO_OPCOES_TESTE, provideOpcoesAvaliacaoFake } from '../../../../testing/opcoes-avaliacao';
+
+/** Catálogo das opções (issue #315) servido sem HTTP; um teste troca a fonte antes de criar o componente. */
+let catalogoFake: () => Observable<CatalogoOpcoesAvaliacao> = () => of(CATALOGO_OPCOES_TESTE);
+
 const mockRascunho: AvaliacaoPosturalResponseDTO = {
   id: 10,
   avaliacaoFisioterapeuticaId: 5,
@@ -31,6 +38,7 @@ function configurarTestBed(params: Record<string, string>) {
   TestBed.configureTestingModule({
     imports: [PacienteAvaliacaoPosturalEditorComponent, HttpClientTestingModule],
     providers: [
+      provideOpcoesAvaliacaoFake(() => catalogoFake()),
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { paramMap: convertToParamMap(params) } }
@@ -40,6 +48,10 @@ function configurarTestBed(params: Record<string, string>) {
 }
 
 describe('PacienteAvaliacaoPosturalEditorComponent', () => {
+  beforeEach(() => {
+    catalogoFake = () => of(CATALOGO_OPCOES_TESTE);
+  });
+
   let fixture: ComponentFixture<PacienteAvaliacaoPosturalEditorComponent>;
   let component: PacienteAvaliacaoPosturalEditorComponent;
   let httpMock: HttpTestingController;
@@ -489,5 +501,122 @@ describe('PacienteAvaliacaoPosturalEditorComponent', () => {
     fixture.destroy();
 
     expect(revoke).toHaveBeenCalledWith(url!);
+  });
+  describe('achados posturais da vista (issue #315)', () => {
+    function carregarCom(analise: AvaliacaoPosturalResponseDTO) {
+      criar();
+      httpMock.expectOne('/api/avaliacoes-posturais/10').flush(analise);
+      httpMock.expectOne('/api/avaliacoes-posturais/10/foto').flush(new Blob(['b'], { type: 'image/jpeg' }));
+      fixture.detectChanges();
+    }
+
+    function chips(): string[] {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[data-secao="achados"] label.chip'))
+        .map(l => l.getAttribute('data-valor') ?? '');
+    }
+
+    it('mostra só o checklist da vista da análise, com os achados gravados marcados', () => {
+      carregarCom({ ...mockRascunho, achados: ['PE_ADUTO'] });
+
+      expect(chips()).toEqual(['ROTACAO_CERVICAL', 'PE_ADUTO', 'GENO_VALGO']);
+      const marcado = (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLInputElement>('[data-secao="achados"] label[data-valor="PE_ADUTO"] input');
+      expect(marcado?.checked).toBeTrue();
+      expect(component.alteracoesPendentes).toBeFalse();
+    });
+
+    it('envia os achados no PUT quando o checklist muda e marca a alteração como pendente', () => {
+      carregarCom({ ...mockRascunho, achados: ['PE_ADUTO'] });
+
+      const input = (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLInputElement>('[data-secao="achados"] label[data-valor="ROTACAO_CERVICAL"] input')!;
+      input.click();
+      fixture.detectChanges();
+      expect(component.alteracoesPendentes).toBeTrue();
+      expect(component.marcacaoPendente).toBeFalse();
+
+      component.salvarRascunho();
+      const req = httpMock.expectOne('/api/avaliacoes-posturais/10');
+      expect(req.request.body.achados).toEqual(['ROTACAO_CERVICAL', 'PE_ADUTO']);
+      req.flush({ ...mockRascunho, achados: ['ROTACAO_CERVICAL', 'PE_ADUTO'] });
+
+      expect(component.alteracoesPendentes).toBeFalse();
+
+      // Já gravados: o próximo PUT não os reenvia.
+      component.onMarcacaoAlterada({ landmarks: [], linhaPrumoX: 0.5 });
+      component.salvarRascunho();
+      const proximo = httpMock.expectOne('/api/avaliacoes-posturais/10');
+      expect(Object.keys(proximo.request.body as object)).not.toContain('achados');
+      proximo.flush(mockRascunho);
+    });
+
+    it('não envia achados quando o checklist não mudou — a API mantém os gravados', () => {
+      carregarCom({ ...mockRascunho, achados: ['PE_ADUTO'] });
+
+      component.onMarcacaoAlterada({ landmarks: [], linhaPrumoX: 0.5 });
+      component.salvarRascunho();
+
+      const req = httpMock.expectOne('/api/avaliacoes-posturais/10');
+      expect(Object.keys(req.request.body as object)).not.toContain('achados');
+      req.flush(mockRascunho);
+    });
+
+    it('desmarcar tudo envia a lista vazia, que limpa os achados', () => {
+      carregarCom({ ...mockRascunho, achados: ['PE_ADUTO'] });
+
+      component.achadosControl.setValue([]);
+      component.salvarRascunho();
+
+      const req = httpMock.expectOne('/api/avaliacoes-posturais/10');
+      expect(req.request.body.achados).toEqual([]);
+      req.flush({ ...mockRascunho, achados: [] });
+    });
+
+    it('mantém pendente a marcação feita enquanto o PUT estava em voo', () => {
+      carregarCom({ ...mockRascunho, achados: [] });
+
+      component.achadosControl.setValue(['PE_ADUTO']);
+      component.salvarRascunho();
+      component.achadosControl.setValue(['PE_ADUTO', 'GENO_VALGO']);
+      httpMock.expectOne('/api/avaliacoes-posturais/10').flush({ ...mockRascunho, achados: ['PE_ADUTO'] });
+
+      expect(component.alteracoesPendentes).toBeTrue();
+      expect(component.achadosControl.value).toEqual(['PE_ADUTO', 'GENO_VALGO']);
+
+      component.salvarRascunho();
+      const req = httpMock.expectOne('/api/avaliacoes-posturais/10');
+      expect(req.request.body.achados).toEqual(['PE_ADUTO', 'GENO_VALGO']);
+      req.flush({ ...mockRascunho, achados: ['PE_ADUTO', 'GENO_VALGO'] });
+    });
+
+    it('na análise concluída mostra os achados pelo rótulo, sem checklist', () => {
+      carregarCom({ ...mockRascunho, status: 'CONCLUIDA', achados: ['GENO_VALGO', 'ROTACAO_CERVICAL'] });
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(chips()).toEqual([]);
+      expect(Array.from(el.querySelectorAll('[data-secao="achados"] li')).map(li => li.textContent?.trim()))
+        .toEqual(['Rotação cervical', 'Geno valgo']);
+      expect(component.achadosControl.disabled).toBeTrue();
+    });
+
+    it('na análise concluída sem achados diz que não há nenhum', () => {
+      carregarCom({ ...mockRascunho, status: 'CONCLUIDA', achados: [] });
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-secao="achados"]')?.textContent)
+        .toContain('Nenhum achado registrado nesta vista.');
+    });
+
+    it('sem catálogo avisa e não mexe nos achados gravados ao salvar', () => {
+      catalogoFake = () => throwError(() => new Error('falhou'));
+      carregarCom({ ...mockRascunho, achados: ['PE_ADUTO'] });
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-dica="catalogo-indisponivel"]')).not.toBeNull();
+
+      component.onMarcacaoAlterada({ landmarks: [], linhaPrumoX: 0.5 });
+      component.salvarRascunho();
+      const req = httpMock.expectOne('/api/avaliacoes-posturais/10');
+      expect(Object.keys(req.request.body as object)).not.toContain('achados');
+      req.flush(mockRascunho);
+    });
   });
 });

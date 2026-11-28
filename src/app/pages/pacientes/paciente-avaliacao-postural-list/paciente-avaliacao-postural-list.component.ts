@@ -29,6 +29,9 @@ import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { CatalogoOpcoesAvaliacao } from '../../../core/models/opcoes-avaliacao';
+import { OpcoesAvaliacaoService } from '../../../core/services/opcoes-avaliacao.service';
+import { AchadoExibido, achadosExibidos } from '../../../shared/utils/achados-posturais';
 
 @Component({
   selector: 'app-paciente-avaliacao-postural-list',
@@ -57,6 +60,9 @@ export class PacienteAvaliacaoPosturalListComponent implements OnInit, OnDestroy
   vinculoErro: string | null = null;
   salvandoVinculo = false;
   private readonly fotoUrls = new Map<number, string>();
+  /** Catálogo das opções (issue #315): só dá os rótulos dos achados; sem ele, aparecem os valores gravados. */
+  private catalogo: CatalogoOpcoesAvaliacao | null = null;
+  private achadosMemo = new WeakMap<AvaliacaoPosturalResponseDTO, { catalogo: CatalogoOpcoesAvaliacao | null; itens: AchadoExibido[] }>();
   private successTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly vistaLabel = VISTA_POSTURAL_LABEL;
@@ -70,7 +76,8 @@ export class PacienteAvaliacaoPosturalListComponent implements OnInit, OnDestroy
     private posturalService: AvaliacaoPosturalService,
     private reavaliacaoService: ReavaliacaoService,
     private route: ActivatedRoute,
-    private destroyRef: DestroyRef
+    private destroyRef: DestroyRef,
+    private opcoesService: OpcoesAvaliacaoService
   ) {}
 
   ngOnInit(): void {
@@ -80,7 +87,22 @@ export class PacienteAvaliacaoPosturalListComponent implements OnInit, OnDestroy
       this.erro = 'Identificador inválido.';
       return;
     }
+    this.opcoesService.catalogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: catalogo => {
+        this.catalogo = catalogo;
+      },
+      error: () => undefined
+    });
     this.carregar();
+  }
+
+  /** Achados da análise com os rótulos do catálogo, memoizados por análise. */
+  achadosDe(analise: AvaliacaoPosturalResponseDTO): AchadoExibido[] {
+    const memo = this.achadosMemo.get(analise);
+    if (memo && memo.catalogo === this.catalogo) return memo.itens;
+    const itens = achadosExibidos(this.catalogo, analise.vista, analise.achados);
+    this.achadosMemo.set(analise, { catalogo: this.catalogo, itens });
+    return itens;
   }
 
   ngOnDestroy(): void {

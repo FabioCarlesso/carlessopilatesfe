@@ -89,6 +89,35 @@
 }
 
 @if (!loading && !parametroInvalido && analise) {
+  <section class="achados" data-secao="achados" aria-labelledby="achados-titulo">
+    <h2 id="achados-titulo" class="achados__titulo">Achados posturais</h2>
+    @if (somenteLeitura) {
+      @if (achadosGravados.length) {
+        <ul class="achados__lista" aria-label="Achados registrados nesta vista">
+          @for (achado of achadosGravados; track achado.valor) {
+            <li class="opcao-tag">
+              {{ achado.rotulo }}
+              @if (achado.antiga) {
+                <span class="opcao-antiga">(opção antiga)</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="achados__vazio">Nenhum achado registrado nesta vista.</p>
+      }
+    } @else if (campoAchados; as campo) {
+      <app-seletor-opcoes [campo]="campo" [formControl]="achadosControl" descricaoId="achados-dica" />
+      <p id="achados-dica" class="achados__dica">Salvos junto com a marcação ao salvar o rascunho ou concluir a análise.</p>
+    } @else if (catalogoIndisponivel || catalogo) {
+      <p class="achados__vazio" data-dica="catalogo-indisponivel">
+        Não foi possível carregar a lista de achados agora. Os achados já gravados continuam na análise.
+      </p>
+    } @else {
+      <p class="achados__vazio">Carregando os achados da vista...</p>
+    }
+  </section>
+
   <section class="observacoes">
     <label for="observacoes-analise">Observações clínicas</label>
     <textarea appDitado

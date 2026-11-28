@@ -28,8 +28,19 @@ export interface CampoOpcoesAvaliacao {
   campoComplemento?: string;
 }
 
+/**
+ * Achados posturais oferecidos numa vista da análise postural (issue #315,
+ * carlessopilatesapi#256). A vista é o `VistaPostural` da análise.
+ */
+export interface AchadosDaVista {
+  vista: string;
+  opcoes: OpcaoAvaliacao[];
+}
+
 export interface CatalogoOpcoesAvaliacao {
   campos: CampoOpcoesAvaliacao[];
+  /** Opcional para conviver com a API anterior à #256, que não o mandava. */
+  achadosPorVista?: AchadosDaVista[];
 }
 
 export interface TesteFuncionalRealizado {

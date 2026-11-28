@@ -107,3 +107,14 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+// Achados posturais da vista (issue #315).
+.achados-vista {
+  display: grid;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+
+  .alert {
+    margin: 0;
+  }
+}

@@ -20,6 +20,11 @@ import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { EstadoMarcacao, PRUMO_PADRAO, montarPayloadRascunho } from '../../../shared/utils/simetrografo';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { DitadoDirective } from '../../../shared/directives/ditado.directive';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { SeletorOpcoesComponent } from '../../../shared/components/seletor-opcoes/seletor-opcoes.component';
+import { CampoOpcoesAvaliacao, CatalogoOpcoesAvaliacao } from '../../../core/models/opcoes-avaliacao';
+import { OpcoesAvaliacaoService } from '../../../core/services/opcoes-avaliacao.service';
+import { AchadoExibido, achadosExibidos, campoAchadosDaVista } from '../../../shared/utils/achados-posturais';
 
 /**
  * Telas 2 e 3 do simetrógrafo virtual: carrega a análise e a foto autenticada,
@@ -28,7 +33,7 @@ import { DitadoDirective } from '../../../shared/directives/ditado.directive';
  */
 @Component({
   selector: 'app-paciente-avaliacao-postural-editor',
-  imports: [RouterLink, SimetrografoEditorComponent, PainelMedidasPosturaisComponent, BreadcrumbComponent, CarregandoComponent, DitadoDirective],
+  imports: [RouterLink, SimetrografoEditorComponent, PainelMedidasPosturaisComponent, BreadcrumbComponent, CarregandoComponent, DitadoDirective, ReactiveFormsModule, SeletorOpcoesComponent],
   templateUrl: './paciente-avaliacao-postural-editor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './paciente-avaliacao-postural-editor.component.scss'
@@ -51,6 +56,16 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
 
   /** Texto do campo de observações clínicas, salvo junto com a marcação. */
   observacoes = '';
+
+  /**
+   * Achados da vista (issue #315), salvos junto com a marcação. Só vão no `PUT`
+   * quando foram alterados: ausente, a API mantém o que está gravado.
+   */
+  readonly achadosControl = new FormControl<string[]>([], { nonNullable: true });
+  catalogo: CatalogoOpcoesAvaliacao | null = null;
+  catalogoIndisponivel = false;
+  private campoAchadosMemo: { vista: string; catalogo: CatalogoOpcoesAvaliacao | null; campo: CampoOpcoesAvaliacao | null } | null = null;
+  private exibidosMemo: { analise: AvaliacaoPosturalResponseDTO; catalogo: CatalogoOpcoesAvaliacao | null; itens: AchadoExibido[] } | null = null;
 
   loading = false;
   salvando = false;
@@ -82,8 +97,10 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
    * estava em voo; `marcacao` conta só as que mudam os pontos ou o prumo, e por
    * isso governa se as métricas em tela ainda são prévia local.
    */
-  private revisao = { total: 0, marcacao: 0 };
-  private revisaoEnviada = { total: 0, marcacao: 0 };
+  private revisao = { total: 0, marcacao: 0, achados: 0 };
+  private revisaoEnviada = { total: 0, marcacao: 0, achados: 0 };
+  /** Revisão dos achados que a API já tem: diferente da atual, eles entram no próximo `PUT`. */
+  private revisaoAchadosGravada = 0;
   /** Memoiza a prévia por revisão da marcação: sem isso o getter devolveria um objeto novo a cada verificação. */
   private previaLocal: { revisao: number; metricas: MetricasPosturaisDTO | null } | null = null;
   private successTimer: ReturnType<typeof setTimeout> | null = null;
@@ -91,7 +108,8 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
   constructor(
     private posturalService: AvaliacaoPosturalService,
     private route: ActivatedRoute,
-    private destroyRef: DestroyRef
+    private destroyRef: DestroyRef,
+    private opcoesService: OpcoesAvaliacaoService
   ) {}
 
   ngOnInit(): void {
@@ -104,7 +122,69 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
       return;
     }
 
+    this.achadosControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.onAchadosAlterados());
+    this.carregarCatalogo();
     this.carregar();
+  }
+
+  /** Sem catálogo o checklist não aparece, e os achados gravados seguem intactos (não vão no `PUT`). */
+  private carregarCatalogo(): void {
+    this.opcoesService.catalogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: catalogo => {
+        this.catalogo = catalogo;
+      },
+      error: () => {
+        this.catalogoIndisponivel = true;
+      }
+    });
+  }
+
+  /** Checklist da vista da análise, memoizado para o seletor não receber um objeto novo a cada verificação. */
+  get campoAchados(): CampoOpcoesAvaliacao | null {
+    if (!this.analise) return null;
+    const memo = this.campoAchadosMemo;
+    if (memo?.vista !== this.analise.vista || memo.catalogo !== this.catalogo) {
+      this.campoAchadosMemo = {
+        vista: this.analise.vista,
+        catalogo: this.catalogo,
+        campo: campoAchadosDaVista(this.catalogo, this.analise.vista)
+      };
+    }
+    return this.campoAchadosMemo!.campo;
+  }
+
+  /** Achados gravados, com os rótulos do catálogo, para a análise concluída (somente leitura). */
+  get achadosGravados(): AchadoExibido[] {
+    if (!this.analise) return [];
+    const memo = this.exibidosMemo;
+    if (memo?.analise !== this.analise || memo.catalogo !== this.catalogo) {
+      this.exibidosMemo = {
+        analise: this.analise,
+        catalogo: this.catalogo,
+        itens: achadosExibidos(this.catalogo, this.analise.vista, this.analise.achados)
+      };
+    }
+    return this.exibidosMemo!.itens;
+  }
+
+  private onAchadosAlterados(): void {
+    // Como as observações, não mexe nas medidas: só conta como alteração pendente.
+    this.revisao = { ...this.revisao, total: this.revisao.total + 1, achados: this.revisao.achados + 1 };
+    this.alteracoesPendentes = true;
+    this.sucesso = null;
+  }
+
+  /** Realinha o checklist com o que a API gravou, sem contar como edição. */
+  private carregarAchados(analise: AvaliacaoPosturalResponseDTO): void {
+    this.achadosControl.setValue([...(analise.achados ?? [])], { emitEvent: false });
+    this.revisaoAchadosGravada = this.revisao.achados;
+    if (analise.status === 'CONCLUIDA') {
+      this.achadosControl.disable({ emitEvent: false });
+    } else {
+      this.achadosControl.enable({ emitEvent: false });
+    }
   }
 
   ngOnDestroy(): void {
@@ -196,6 +276,7 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
           this.landmarksIniciais = [...analise.landmarks];
           this.prumoInicial = analise.linhaPrumoX;
           this.observacoes = analise.observacoes ?? '';
+          this.carregarAchados(analise);
           // O prumo exibido cai no padrão quando a análise não tem um salvo; o
           // estado precisa refletir isso, senão salvar sem tocar na linha
           // gravaria `null` enquanto a tela mostra a linha centralizada.
@@ -242,7 +323,7 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
 
   onMarcacaoAlterada(estado: EstadoMarcacao): void {
     this.estado = estado;
-    this.revisao = { total: this.revisao.total + 1, marcacao: this.revisao.marcacao + 1 };
+    this.revisao = { ...this.revisao, total: this.revisao.total + 1, marcacao: this.revisao.marcacao + 1 };
     this.alteracoesPendentes = true;
     this.marcacaoPendente = true;
     this.sucesso = null;
@@ -328,6 +409,7 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
 
     this.analise = analise;
     this.observacoes = analise.observacoes ?? '';
+    this.carregarAchados(analise);
     this.landmarksIniciais = [...analise.landmarks];
     this.prumoInicial = analise.linhaPrumoX;
     this.estado = {
@@ -350,6 +432,9 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
   /** `PUT` da marcação atual, com a revisão registrada para detectar edições em voo. */
   private persistir(id: number): Observable<AvaliacaoPosturalResponseDTO> {
     const payload = montarPayloadRascunho(this.estado, this.proporcaoImagem, this.observacoes);
+    if (this.revisao.achados !== this.revisaoAchadosGravada) {
+      payload.achados = [...this.achadosControl.value];
+    }
     // Cópia, e não a mesma referência: os contadores são comparados campo a campo.
     this.revisaoEnviada = { ...this.revisao };
 
@@ -358,6 +443,9 @@ export class PacienteAvaliacaoPosturalEditorComponent implements OnInit, OnDestr
 
   private aplicarResposta(analise: AvaliacaoPosturalResponseDTO): void {
     this.analise = analise;
+    // O checklist não é realimentado (marcações feitas durante o PUT ficariam perdidas):
+    // só registra que a API já tem os achados enviados.
+    this.revisaoAchadosGravada = this.revisaoEnviada.achados;
     // A prévia deriva da análise (proporção e calibração entram no cálculo):
     // trocá-la invalida o que estava memoizado, mesmo sem editar a marcação.
     this.previaLocal = null;
