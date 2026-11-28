@@ -9,6 +9,13 @@ import { ReavaliacaoResponseDTO } from '../../../core/models/reavaliacao';
 import { ImageCompressorService } from '../../../shared/services/image-compressor.service';
 import { pagina } from '../../../../testing/pagina';
 
+import { Observable, of, throwError } from 'rxjs';
+import { CatalogoOpcoesAvaliacao } from '../../../core/models/opcoes-avaliacao';
+import { CATALOGO_OPCOES_TESTE, provideOpcoesAvaliacaoFake } from '../../../../testing/opcoes-avaliacao';
+
+/** Catálogo das opções (issue #315) servido sem HTTP; um teste troca a fonte antes de criar o componente. */
+let catalogoFake: () => Observable<CatalogoOpcoesAvaliacao> = () => of(CATALOGO_OPCOES_TESTE);
+
 function criarArquivoOriginal(nome = 'foto.png'): File {
   return new File(['conteudo-original'], nome, { type: 'image/png' });
 }
@@ -62,6 +69,10 @@ const mockFoto = {
 };
 
 describe('PacienteAvaliacaoPosturalFormComponent', () => {
+  beforeEach(() => {
+    catalogoFake = () => of(CATALOGO_OPCOES_TESTE);
+  });
+
   let component: PacienteAvaliacaoPosturalFormComponent;
   let fixture: ComponentFixture<PacienteAvaliacaoPosturalFormComponent>;
   let httpMock: HttpTestingController;
@@ -73,6 +84,7 @@ describe('PacienteAvaliacaoPosturalFormComponent', () => {
     TestBed.configureTestingModule({
       imports: [PacienteAvaliacaoPosturalFormComponent, HttpClientTestingModule],
       providers: [
+      provideOpcoesAvaliacaoFake(() => catalogoFake()),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -451,5 +463,91 @@ describe('PacienteAvaliacaoPosturalFormComponent', () => {
     httpMock.expectOne('/api/avaliacoes-posturais/10/foto').flush(mockFoto);
 
     expect(component.enviando).toBe(false);
+  });
+  describe('achados posturais da vista (issue #315)', () => {
+    function secao(): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector('[data-secao="achados"]')!;
+    }
+
+    function chips(): string[] {
+      return Array.from(secao().querySelectorAll('label.chip')).map(l => l.getAttribute('data-valor') ?? '');
+    }
+
+    it('pede a vista antes de mostrar o checklist e depois mostra só os achados dela', () => {
+      criarComponente();
+      carregarComAnalisesExistentes();
+      fixture.detectChanges();
+
+      expect(secao().textContent).toContain('Escolha a vista para ver os achados dela.');
+      expect(chips()).toEqual([]);
+
+      component.selecionarVista('COSTAS');
+      fixture.detectChanges();
+
+      // O achado aposentado das costas não é oferecido em análise nova.
+      expect(chips()).toEqual(['ROTACAO_CERVICAL', 'ESCOLIOSE_LOMBAR']);
+      expect(secao().querySelector('legend')?.textContent).toContain('Achados posturais (Costas)');
+    });
+
+    it('cria a análise com os achados marcados', async () => {
+      criarComponente();
+      carregarComAnalisesExistentes();
+      spyOn(router, 'navigate').and.resolveTo(true);
+      await prepararEnvio('FRENTE');
+      component.form.patchValue({ achados: ['ROTACAO_CERVICAL', 'GENO_VALGO'] });
+
+      component.continuar();
+
+      const req = httpMock.expectOne('/api/avaliacoes-posturais');
+      expect(req.request.body).toEqual(jasmine.objectContaining({ vista: 'FRENTE', achados: ['ROTACAO_CERVICAL', 'GENO_VALGO'] }));
+      req.flush({ ...mockAnaliseFrente, achados: ['ROTACAO_CERVICAL', 'GENO_VALGO'] });
+      httpMock.expectOne('/api/avaliacoes-posturais/10/foto').flush(mockFoto);
+    });
+
+    it('trocar a vista desmarca, com aviso, os achados que a nova vista não tem', () => {
+      criarComponente();
+      carregarComAnalisesExistentes();
+      component.selecionarVista('FRENTE');
+      component.form.patchValue({ achados: ['ROTACAO_CERVICAL', 'PE_ADUTO'] });
+
+      component.selecionarVista('COSTAS');
+      fixture.detectChanges();
+
+      expect(component.form.value.achados).toEqual(['ROTACAO_CERVICAL']);
+      expect(secao().querySelector('[data-aviso="achados"]')?.textContent)
+        .toContain('Achados que não pertencem a esta vista foram desmarcados: Pé aduto.');
+
+      component.selecionarVista('FRENTE');
+      expect(component.avisoAchados).toBeNull();
+    });
+
+    it('trava os achados depois de criada a análise, como a vista', async () => {
+      criarComponente();
+      carregarComAnalisesExistentes();
+      await prepararEnvio('FRENTE');
+
+      component.continuar();
+      httpMock.expectOne('/api/avaliacoes-posturais').flush(mockAnaliseFrente);
+      httpMock.expectOne('/api/avaliacoes-posturais/10/foto').flush('erro', { status: 500, statusText: 'Erro' });
+
+      expect(component.campo('achados')?.disabled).toBeTrue();
+    });
+
+    it('sem catálogo avisa que os achados podem ser marcados depois e cria sem eles', async () => {
+      catalogoFake = () => throwError(() => new Error('falhou'));
+      criarComponente();
+      carregarComAnalisesExistentes();
+      spyOn(router, 'navigate').and.resolveTo(true);
+      await prepararEnvio('FRENTE');
+      fixture.detectChanges();
+
+      expect(secao().querySelector('[data-dica="catalogo-indisponivel"]')).not.toBeNull();
+
+      component.continuar();
+      const req = httpMock.expectOne('/api/avaliacoes-posturais');
+      expect(Object.keys(req.request.body as object)).not.toContain('achados');
+      req.flush(mockAnaliseFrente);
+      httpMock.expectOne('/api/avaliacoes-posturais/10/foto').flush(mockFoto);
+    });
   });
 });

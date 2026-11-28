@@ -29,10 +29,14 @@ import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { focarPrimeiroInvalido } from '../../../shared/utils/form-focus';
 import { ImageCompressorService } from '../../../shared/services/image-compressor.service';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
+import { SeletorOpcoesComponent } from '../../../shared/components/seletor-opcoes/seletor-opcoes.component';
+import { CampoOpcoesAvaliacao, CatalogoOpcoesAvaliacao } from '../../../core/models/opcoes-avaliacao';
+import { OpcoesAvaliacaoService } from '../../../core/services/opcoes-avaliacao.service';
+import { campoAchadosDaVista, rotulosAchados, separarAchadosDaVista } from '../../../shared/utils/achados-posturais';
 
 @Component({
   selector: 'app-paciente-avaliacao-postural-form',
-  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent],
+  imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent, SeletorOpcoesComponent],
   templateUrl: './paciente-avaliacao-postural-form.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './paciente-avaliacao-postural-form.component.scss'
@@ -61,6 +65,13 @@ export class PacienteAvaliacaoPosturalFormComponent implements OnInit, OnDestroy
   tamanhoComprimidoKb: number | null = null;
   analiseCriadaId: number | null = null;
 
+  /** Catálogo das opções (issue #315): traz os achados de cada vista. */
+  catalogo: CatalogoOpcoesAvaliacao | null = null;
+  catalogoIndisponivel = false;
+  /** Achados descartados ao trocar a vista, para o aviso ao lado do checklist. */
+  avisoAchados: string | null = null;
+  private campoAchadosMemo: { vista: VistaPostural; campo: CampoOpcoesAvaliacao | null } | null = null;
+
   constructor(
     private fb: FormBuilder,
     private pacienteService: PacienteService,
@@ -71,13 +82,15 @@ export class PacienteAvaliacaoPosturalFormComponent implements OnInit, OnDestroy
     private route: ActivatedRoute,
     private router: Router,
     private destroyRef: DestroyRef,
-    private host: ElementRef<HTMLElement>
+    private host: ElementRef<HTMLElement>,
+    private opcoesService: OpcoesAvaliacaoService
   ) {}
 
   ngOnInit(): void {
     this.form = this.fb.group({
       vinculo: [CHAVE_SEM_VINCULO],
-      vista: [null, Validators.required]
+      vista: [null, Validators.required],
+      achados: [[] as string[]]
     });
     this.form.get('vinculo')!.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -90,6 +103,7 @@ export class PacienteAvaliacaoPosturalFormComponent implements OnInit, OnDestroy
       return;
     }
 
+    this.carregarCatalogo();
     this.carregar();
   }
 
@@ -127,6 +141,29 @@ export class PacienteAvaliacaoPosturalFormComponent implements OnInit, OnDestroy
         this.loading = false;
       }
     });
+  }
+
+  /** Sem catálogo a análise é criada sem achados: eles podem ser marcados depois, na marcação. */
+  private carregarCatalogo(): void {
+    this.opcoesService.catalogo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: catalogo => {
+        this.catalogo = catalogo;
+        this.campoAchadosMemo = null;
+      },
+      error: () => {
+        this.catalogoIndisponivel = true;
+      }
+    });
+  }
+
+  /** Checklist da vista escolhida, memoizado por vista para o seletor não receber um objeto novo a cada verificação. */
+  get campoAchados(): CampoOpcoesAvaliacao | null {
+    const vista = this.form?.value.vista as VistaPostural | null;
+    if (!vista) return null;
+    if (this.campoAchadosMemo?.vista !== vista) {
+      this.campoAchadosMemo = { vista, campo: campoAchadosDaVista(this.catalogo, vista) };
+    }
+    return this.campoAchadosMemo.campo;
   }
 
   private opcional<T>(fonte: Observable<T[]>): Observable<T[] | null> {
@@ -183,6 +220,19 @@ export class PacienteAvaliacaoPosturalFormComponent implements OnInit, OnDestroy
   selecionarVista(vista: VistaPostural): void {
     if (this.vistaIndisponivel(vista) || this.analiseCriadaId !== null) return;
     this.form.patchValue({ vista });
+    this.descartarAchadosDeOutraVista(vista);
+  }
+
+  /** Trocar a vista tira os achados que a nova vista não tem, avisando quais saíram. */
+  private descartarAchadosDeOutraVista(vista: VistaPostural): void {
+    const atuais = (this.form.value.achados as string[] | null) ?? [];
+    const { mantidos, removidos } = separarAchadosDaVista(this.catalogo, vista, atuais);
+    if (removidos.length === 0) {
+      this.avisoAchados = null;
+      return;
+    }
+    this.form.patchValue({ achados: mantidos });
+    this.avisoAchados = `Achados que não pertencem a esta vista foram desmarcados: ${rotulosAchados(this.catalogo, removidos)}.`;
   }
 
   campo(nome: string) {
@@ -265,12 +315,16 @@ export class PacienteAvaliacaoPosturalFormComponent implements OnInit, OnDestroy
     if (this.analiseCriadaId === null) {
       const vista = this.form.value.vista as VistaPostural;
       const vinculo = vinculoDaChave(this.form.getRawValue().vinculo as string);
-      this.posturalService.criar({ pacienteId: this.pacienteId, ...vinculo, vista })
+      const achados = (this.form.value.achados as string[] | null) ?? [];
+      // Sem achado marcado o campo nem vai: a API grava a lista vazia.
+      this.posturalService.criar({ pacienteId: this.pacienteId, ...vinculo, vista, ...(achados.length ? { achados } : {}) })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: analise => {
             this.analiseCriadaId = analise.id;
             this.form.get('vinculo')!.disable({ emitEvent: false });
+            // Como a vista, os achados ficaram gravados na criação; ajustes seguem na marcação.
+            this.form.get('achados')!.disable({ emitEvent: false });
             this.enviarFoto();
           },
           error: err => {

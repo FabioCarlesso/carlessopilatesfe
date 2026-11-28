@@ -65,6 +65,18 @@
                 <span class="vinculo">{{ rotuloVinculo(analise) }}</span>
               }
             </div>
+            @if (achadosDe(analise).length) {
+              <ul class="analise-achados" [attr.aria-label]="'Achados posturais da vista ' + vistaLabel[analise.vista]">
+                @for (achado of achadosDe(analise); track achado.valor) {
+                  <li class="opcao-tag">
+                    {{ achado.rotulo }}
+                    @if (achado.antiga) {
+                      <span class="opcao-antiga">(opção antiga)</span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
             <div class="analise-acoes">
               @if (analise.temFoto && pacienteId !== null) {
                 <a
