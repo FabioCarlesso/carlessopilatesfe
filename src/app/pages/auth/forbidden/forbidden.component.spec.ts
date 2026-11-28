@@ -98,4 +98,32 @@ describe('ForbiddenComponent', () => {
     expect(locationSpy.back).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith('/inicio');
   });
+
+  describe('home page by role (issue #312)', () => {
+    afterEach(() => localStorage.clear());
+
+    it('should point "Ir para o início" to the agenda for a PROFISSIONAL-only user', () => {
+      localStorage.setItem('currentUser', JSON.stringify({
+        id: 5, name: 'Camila', email: 'camila@example.com', roles: ['PROFISSIONAL']
+      }));
+      const fixture = TestBed.createComponent(ForbiddenComponent);
+      fixture.detectChanges();
+
+      const link = (fixture.nativeElement as HTMLElement).querySelector('a.btn-primary');
+      expect(link?.getAttribute('href')).toBe('/agenda');
+    });
+
+    it('should fall back to the agenda when there is no history for a PROFISSIONAL-only user', () => {
+      localStorage.setItem('currentUser', JSON.stringify({
+        id: 5, name: 'Camila', email: 'camila@example.com', roles: ['PROFISSIONAL']
+      }));
+      spyOnProperty(window.history, 'length').and.returnValue(1);
+      const router = TestBed.inject(Router);
+      const spy = spyOn(router, 'navigateByUrl');
+
+      TestBed.createComponent(ForbiddenComponent).componentInstance.voltar();
+
+      expect(spy).toHaveBeenCalledWith('/agenda');
+    });
+  });
 });

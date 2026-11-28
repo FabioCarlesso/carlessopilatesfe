@@ -2,7 +2,7 @@
   <nav class="navbar" [class.is-open]="menuAberto">
     <div class="navbar-inner">
       <div class="navbar-brand">
-        <a routerLink="/inicio" (click)="fecharMenu()">Carlesso Pilates</a>
+        <a [routerLink]="authService.paginaInicial()" (click)="fecharMenu()">Carlesso Pilates</a>
       </div>
       <button
         type="button"

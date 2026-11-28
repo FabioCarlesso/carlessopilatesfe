@@ -20,7 +20,8 @@ describe('LoginComponent', () => {
   }
 
   beforeEach(async () => {
-    authServiceSpy = jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated']);
+    authServiceSpy = jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated', 'paginaInicial']);
+    authServiceSpy.paginaInicial.and.returnValue('/inicio');
     stylePreferencesSpy = jasmine.createSpyObj<StylePreferencesService>('StylePreferencesService', [
       'toggleTheme',
       'setTheme',
@@ -102,6 +103,24 @@ describe('LoginComponent', () => {
 
     expect(authServiceSpy.login).toHaveBeenCalledWith({ email: 'admin@carlessopilates.com', password: 'senha1234' });
     expect(spy).toHaveBeenCalledWith(['/inicio']);
+  });
+
+  it('should navigate to the agenda when the home page of the user is the agenda (issue #312)', () => {
+    authServiceSpy.login.and.returnValue(of({
+      accessToken: 'token',
+      refreshToken: 'refresh',
+      tokenType: 'Bearer',
+      user: { id: 5, name: 'Camila', email: 'camila@example.com', roles: ['PROFISSIONAL'], profissionalId: 1 }
+    }));
+    authServiceSpy.paginaInicial.and.returnValue('/agenda');
+    const spy = spyOn(router, 'navigate');
+
+    const fixture = TestBed.createComponent(LoginComponent);
+    const comp = fixture.componentInstance;
+    comp.form.setValue({ email: 'camila@example.com', password: 'senha1234' });
+    comp.entrar();
+
+    expect(spy).toHaveBeenCalledWith(['/agenda']);
   });
 
   it('should show 401 error message on invalid credentials', () => {
@@ -197,7 +216,8 @@ describe('LoginComponent', () => {
 
 describe('LoginComponent with reset confirmation', () => {
   it('should show a confirmation banner when redefinicao=sucesso is present', async () => {
-    const authServiceSpy = jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated']);
+    const authServiceSpy = jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated', 'paginaInicial']);
+    authServiceSpy.paginaInicial.and.returnValue('/inicio');
     const stylePreferencesSpy = jasmine.createSpyObj<StylePreferencesService>('StylePreferencesService', [
       'toggleTheme',
       'setTheme',

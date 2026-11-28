@@ -137,6 +137,7 @@ describe('AgendaComponent', () => {
     erroBloqueios?: HttpErrorResponse;
     profissionais?: ProfissionalResponseDTO[];
     papeis?: UserRole[];
+    profissionalVinculadoId?: number | null;
   } = {}) {
     const papeis = opcoes.papeis ?? [];
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
@@ -172,7 +173,11 @@ describe('AgendaComponent', () => {
         { provide: ListaEsperaService, useValue: listaEsperaServiceSpy },
         {
           provide: AuthService,
-          useValue: { hasAnyRole: (aceitos: readonly UserRole[]) => aceitos.some(papel => papeis.includes(papel)) }
+          useValue: {
+            hasAnyRole: (aceitos: readonly UserRole[]) => aceitos.some(papel => papeis.includes(papel)),
+            getCurrentUserRoles: () => papeis,
+            getProfissionalVinculadoId: () => opcoes.profissionalVinculadoId ?? null
+          }
         }
       ]
     }).compileComponents();
@@ -331,6 +336,39 @@ describe('AgendaComponent', () => {
   });
 
   describe('filtros', () => {
+    describe('agenda do profissional logado (issue #312)', () => {
+      it('should open filtered on the linked professional for a PROFISSIONAL-only user', async () => {
+        await setup({ papeis: ['PROFISSIONAL'], profissionalVinculadoId: 5 });
+
+        expect(component.filtro.profissionalId).toBe(5);
+        expect(component.filtrosAtivos).toBe(1);
+        expect(todos('.calendario-grade .evento-titulo').map(chip => chip.textContent?.trim()))
+          .toEqual(['Célia Dias']);
+      });
+
+      it('should open with all professionals when the PROFISSIONAL user has no link', async () => {
+        await setup({ papeis: ['PROFISSIONAL'], profissionalVinculadoId: null });
+
+        expect(component.filtro.profissionalId).toBe('todos');
+      });
+
+      it('should not filter for an admin who also attends', async () => {
+        await setup({ papeis: ['ADMIN', 'PROFISSIONAL'], profissionalVinculadoId: 5 });
+
+        expect(component.filtro.profissionalId).toBe('todos');
+      });
+
+      it('should let the professional clear the filter to see the whole studio', async () => {
+        await setup({ papeis: ['PROFISSIONAL'], profissionalVinculadoId: 5 });
+
+        component.limparFiltros();
+        fixture.detectChanges();
+
+        expect(component.filtro.profissionalId).toBe('todos');
+        expect(todos('.calendario-grade .evento-titulo').length).toBeGreaterThan(1);
+      });
+    });
+
     it('should filter by professional without touching the API', async () => {
       await setup();
       sessaoServiceSpy.listarPorPeriodo.calls.reset();
