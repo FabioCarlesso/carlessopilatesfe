@@ -19,7 +19,7 @@ import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import { AulaResponseDTO } from '../../../core/models/plano';
 import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { SessaoResponseDTO, SessaoTipo, SESSAO_TIPO_LABEL } from '../../../core/models/sessao';
-import { PAPEIS } from '../../../core/models/auth';
+import { PAPEIS, abreNaAgenda } from '../../../core/models/auth';
 import { AulaService } from '../../../core/services/aula.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
@@ -287,8 +287,23 @@ export class AgendaComponent implements OnInit, OnDestroy {
     this.estiloPagina.textContent = regraDePagina(this.visao);
     this.documento.head.appendChild(this.estiloPagina);
 
+    this.aplicarFiltroDoProfissionalLogado();
     this.carregarProfissionais();
     this.carregar();
+  }
+
+  /**
+   * Quem só atende abre a agenda já filtrada nos próprios atendimentos (#312):
+   * o profissional vinculado ao usuário vem na sessão (login/refresh, o mesmo
+   * dado de `GET /users/me`). O filtro continua livre — "Limpar filtros" ou
+   * "Todos os profissionais" mostram o estúdio inteiro. Sem vínculo, ou para
+   * o admin que também atende, a agenda abre sem filtro, como antes.
+   */
+  private aplicarFiltroDoProfissionalLogado(): void {
+    if (!abreNaAgenda(this.authService.getCurrentUserRoles())) return;
+    const profissionalId = this.authService.getProfissionalVinculadoId();
+    if (profissionalId === null) return;
+    this.filtro = { ...this.filtro, profissionalId };
   }
 
   ngOnDestroy(): void {

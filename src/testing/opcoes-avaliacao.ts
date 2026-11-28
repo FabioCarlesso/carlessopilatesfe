@@ -35,6 +35,13 @@ export const CATALOGO_OPCOES_TESTE: CatalogoOpcoesAvaliacao = {
     campo('testesFuncionais', 'Testes funcionais', 'MULTIPLA',
       [op('SCHOBER', 'Schober'), op('ADAMS', 'Adams'), op('THOMAS', 'Thomas'), op('LASEGUE_ANTIGO', 'Lasègue antigo', false)],
       'testesFuncionaisComplemento', true)
+  ],
+  // Recorte de `achadosPorVista` (issue #315), com um achado aposentado nas costas.
+  achadosPorVista: [
+    { vista: 'FRENTE', opcoes: [op('ROTACAO_CERVICAL', 'Rotação cervical'), op('PE_ADUTO', 'Pé aduto'), op('GENO_VALGO', 'Geno valgo')] },
+    { vista: 'COSTAS', opcoes: [op('ROTACAO_CERVICAL', 'Rotação cervical'), op('ESCOLIOSE_LOMBAR', 'Escoliose lombar'), op('PE_VALGO_ANTIGO', 'Pé valgo antigo', false)] },
+    { vista: 'LADO_DIREITO', opcoes: [op('HIPERLORDOSE_LOMBAR', 'Hiperlordose lombar'), op('PE_CAVO', 'Pé cavo')] },
+    { vista: 'LADO_ESQUERDO', opcoes: [op('HIPERLORDOSE_LOMBAR', 'Hiperlordose lombar'), op('PE_CAVO', 'Pé cavo')] }
   ]
 };
 

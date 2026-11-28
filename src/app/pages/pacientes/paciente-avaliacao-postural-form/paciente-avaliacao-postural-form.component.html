@@ -110,6 +110,26 @@
       <p class="dica-posicionamento">
         Oriente o paciente: em pé, parede lisa ao fundo, celular na vertical e nivelado.
       </p>
+      <h2 class="form-section-title">4. Achados posturais (opcional)</h2>
+      <div class="achados-vista" data-secao="achados">
+        @if (!campo('vista')?.value) {
+          <p class="field-hint">Escolha a vista para ver os achados dela.</p>
+        } @else if (campoAchados; as campoVista) {
+          <p id="achadosDica" class="field-hint">
+            Marque o que observou nesta vista. Também dá para marcar ou ajustar depois, na tela de marcação.
+          </p>
+          <app-seletor-opcoes [campo]="campoVista" formControlName="achados" descricaoId="achadosDica" />
+        } @else if (catalogoIndisponivel || catalogo) {
+          <p class="field-hint" data-dica="catalogo-indisponivel">
+            Não foi possível carregar a lista de achados agora. Marque-os depois, na tela de marcação.
+          </p>
+        } @else {
+          <p class="field-hint">Carregando os achados da vista...</p>
+        }
+        @if (avisoAchados) {
+          <div class="alert alert-warning" role="status" data-aviso="achados">{{ avisoAchados }}</div>
+        }
+      </div>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary" [disabled]="enviando || comprimindo">
           {{ enviando ? 'Enviando...' : 'Continuar' }}

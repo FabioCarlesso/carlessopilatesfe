@@ -8,6 +8,13 @@ import { AvaliacaoPosturalResponseDTO } from '../../../core/models/avaliacao-pos
 import { ReavaliacaoResponseDTO } from '../../../core/models/reavaliacao';
 import { pagina } from '../../../../testing/pagina';
 
+import { Observable, of, throwError } from 'rxjs';
+import { CatalogoOpcoesAvaliacao } from '../../../core/models/opcoes-avaliacao';
+import { CATALOGO_OPCOES_TESTE, provideOpcoesAvaliacaoFake } from '../../../../testing/opcoes-avaliacao';
+
+/** Catálogo das opções (issue #315) servido sem HTTP; um teste troca a fonte antes de criar o componente. */
+let catalogoFake: () => Observable<CatalogoOpcoesAvaliacao> = () => of(CATALOGO_OPCOES_TESTE);
+
 const mockPaciente = { id: 1, nome: 'Maria Souza' } as PacienteResponseDTO;
 
 const mockAvaliacaoFisio = {
@@ -64,6 +71,7 @@ function configurarTestBed(pacienteId: string | null) {
   TestBed.configureTestingModule({
     imports: [PacienteAvaliacaoPosturalListComponent, HttpClientTestingModule],
     providers: [
+      provideOpcoesAvaliacaoFake(() => catalogoFake()),
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { paramMap: convertToParamMap(pacienteId ? { pacienteId } : {}) } }
@@ -73,6 +81,10 @@ function configurarTestBed(pacienteId: string | null) {
 }
 
 describe('PacienteAvaliacaoPosturalListComponent', () => {
+  beforeEach(() => {
+    catalogoFake = () => of(CATALOGO_OPCOES_TESTE);
+  });
+
   let component: PacienteAvaliacaoPosturalListComponent;
   let fixture: ComponentFixture<PacienteAvaliacaoPosturalListComponent>;
   let httpMock: HttpTestingController;
@@ -475,5 +487,34 @@ describe('PacienteAvaliacaoPosturalListComponent', () => {
     const cta = el.querySelector('.empty-state__acoes a');
     expect(cta?.textContent?.trim()).toBe('+ Nova análise');
     expect(cta?.getAttribute('href')).toBe('/pacientes/1/avaliacao-fisioterapeutica/postural/nova');
+  });
+  describe('achados posturais (issue #315)', () => {
+    function achadosDoItem(indice: number): string[] {
+      const item = (fixture.nativeElement as HTMLElement).querySelectorAll('.analise-item')[indice];
+      return Array.from(item.querySelectorAll('.analise-achados li')).map(li => li.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    }
+
+    it('mostra os achados de cada análise pelo rótulo, na ordem do catálogo', () => {
+      criarComponente();
+      carregarComAnalises([
+        { ...mockAnaliseFrente, achados: ['GENO_VALGO', 'ROTACAO_CERVICAL'] },
+        { ...mockAnaliseReavaliacao, achados: ['PE_VALGO_ANTIGO'] },
+        { ...mockAnaliseSolta, achados: [] }
+      ]);
+      fixture.detectChanges();
+
+      expect(achadosDoItem(0)).toEqual(['Rotação cervical', 'Geno valgo']);
+      expect(achadosDoItem(1)).toEqual(['Pé valgo antigo (opção antiga)']);
+      expect(achadosDoItem(2)).toEqual([]);
+    });
+
+    it('sem catálogo mostra os achados como gravados', () => {
+      catalogoFake = () => throwError(() => new Error('falhou'));
+      criarComponente();
+      carregarComAnalises([{ ...mockAnaliseFrente, achados: ['PE_ADUTO'] }]);
+      fixture.detectChanges();
+
+      expect(achadosDoItem(0)).toEqual(['PE_ADUTO']);
+    });
   });
 });

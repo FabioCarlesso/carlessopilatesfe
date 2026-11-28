@@ -35,3 +35,45 @@
   color: var(--text-muted);
   font-size: var(--fs-caption);
 }
+
+// Achados posturais da vista (issue #315).
+.achados {
+  display: block;
+  margin-top: var(--sp-5);
+}
+
+.achados__titulo {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-secondary);
+  font-size: var(--fs-body-sm);
+  font-weight: 500;
+}
+
+.achados__lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opcao-tag {
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-body-sm);
+  color: var(--text-primary);
+}
+
+.opcao-antiga {
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.achados__dica,
+.achados__vazio {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}

@@ -104,6 +104,8 @@ export interface AvaliacaoPosturalRequestDTO {
   avaliacaoFisioterapeuticaId?: number | null;
   reavaliacaoId?: number | null;
   vista: VistaPostural;
+  /** Achados da vista (issue #315): nomes de `AchadoPosturalVista`; achado de outra vista responde `400`. */
+  achados?: string[];
 }
 
 /** Corpo de `PATCH /avaliacoes-posturais/{id}/vinculo`: os dois nulos tornam a análise solta. */
@@ -124,6 +126,8 @@ export interface AvaliacaoPosturalResponseDTO {
   calibracaoCmPorUnidade: number | null;
   proporcaoImagem: number | null;
   observacoes: string | null;
+  /** Achados da vista (issue #315). Opcional para conviver com a API anterior à #256. */
+  achados?: string[];
   temFoto: boolean;
   landmarks: LandmarkDTO[];
   metricas: MetricasPosturaisDTO | null;
@@ -142,6 +146,8 @@ export interface AvaliacaoPosturalUpdateDTO {
   proporcaoImagem?: number | null;
   observacoes?: string | null;
   landmarks?: LandmarkDTO[];
+  /** Ausente mantém os achados gravados; `[]` limpa (issue #315). */
+  achados?: string[];
 }
 
 export interface AvaliacaoPosturalFotoResponseDTO {

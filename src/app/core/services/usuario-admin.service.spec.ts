@@ -165,4 +165,17 @@ describe('UsuarioAdminService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockRoles);
   });
+
+  it('should PATCH /api/users/{id}/profissional to set or remove the link (issue #312)', () => {
+    service.definirProfissional(5, 1).subscribe();
+    let req = httpMock.expectOne('/api/users/5/profissional');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ profissionalId: 1 });
+    req.flush({});
+
+    service.definirProfissional(5, null).subscribe();
+    req = httpMock.expectOne('/api/users/5/profissional');
+    expect(req.request.body).toEqual({ profissionalId: null });
+    req.flush({});
+  });
 });
