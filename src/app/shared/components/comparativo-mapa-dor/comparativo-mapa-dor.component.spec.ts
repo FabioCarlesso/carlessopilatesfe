@@ -58,7 +58,7 @@ describe('ComparativoMapaDorComponent', () => {
     expect(registros[0].querySelectorAll('figure').length).toBe(1);
     expect(el().querySelectorAll('button.ponto').length).toBe(0);
     // Cada registro abre com o desenho em que foi marcado.
-    expect(registros[1].querySelector('img')!.getAttribute('src')).toBe('mapa-corporal/v2/costas.svg');
+    expect(registros[1].querySelector('img')!.getAttribute('src')).toBe('mapa-corporal/v2/costas.png');
     expect(registros[2].querySelector('.lista-pontos__item')!.textContent).toContain('intensidade 2/10');
   });
 

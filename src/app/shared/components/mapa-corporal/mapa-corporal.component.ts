@@ -24,6 +24,7 @@ import {
   diametroPercentual,
   faixaIntensidade,
   limitarCoordenada,
+  proporcaoDesenho,
   regiaoAproximada,
   urlDesenho
 } from '../../utils/mapa-corporal';
@@ -123,8 +124,13 @@ export class MapaCorporalComponent implements OnChanges {
     return urlDesenho(figura.versao, figura.vista);
   }
 
+  /** Largura ÷ altura do desenho: o contêiner a usa para ter o tamanho exato da imagem, onde os pontos se posicionam. */
+  proporcao(figura: FiguraMapa): number {
+    return proporcaoDesenho(figura.versao, figura.vista);
+  }
+
   diametro(ponto: PontoDor): number {
-    return diametroPercentual(ponto.intensidade);
+    return diametroPercentual(ponto.intensidade, ponto.desenhoVersao, ponto.vista);
   }
 
   faixa(ponto: PontoDor): string {

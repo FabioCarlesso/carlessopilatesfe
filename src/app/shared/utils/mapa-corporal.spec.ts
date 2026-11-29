@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { VistaCorporal } from '../../core/models/ponto-dor';
+import { VERSOES_DESENHO, VistaCorporal } from '../../core/models/ponto-dor';
 import {
   coordenadaNormalizada,
   diametroPercentual,
   faixaIntensidade,
   limitarCoordenada,
   mensagemErroPontosDor,
+  proporcaoDesenho,
   raioPonto,
   regiaoAproximada,
   urlDesenho
@@ -13,13 +14,31 @@ import {
 
 /** Ponto a partir das coordenadas do `viewBox` 240×520, como no gerador do desenho. */
 function em(vista: VistaCorporal, x: number, y: number) {
-  return { vista, x: x / 240, y: y / 520 };
+  return { vista, x: x / 240, y: y / 520, desenhoVersao: 1 };
+}
+
+/** Ponto a partir dos pixels do PNG da v2 daquela vista. */
+function emV2(vista: VistaCorporal, x: number, y: number) {
+  const { largura, altura } = VERSOES_DESENHO[2].dimensoes[vista];
+  return { vista, x: x / largura, y: y / altura, desenhoVersao: 2 };
 }
 
 describe('mapa-corporal utils', () => {
   it('should build the drawing path from the version and the view', () => {
     expect(urlDesenho(1, 'FRENTE')).toBe('mapa-corporal/v1/frente.svg');
-    expect(urlDesenho(2, 'LATERAL_ESQUERDA')).toBe('mapa-corporal/v2/lateral-esquerda.svg');
+    expect(urlDesenho(2, 'LATERAL_ESQUERDA')).toBe('mapa-corporal/v2/lateral-esquerda.png');
+  });
+
+  it('should fall back to the v1 contract for an unknown drawing version', () => {
+    expect(urlDesenho(9, 'COSTAS')).toBe('mapa-corporal/v9/costas.svg');
+    expect(proporcaoDesenho(9, 'COSTAS')).toBeCloseTo(240 / 520, 6);
+  });
+
+  it('should give each view of each version its own proportion', () => {
+    expect(proporcaoDesenho(1, 'FRENTE')).toBeCloseTo(240 / 520, 6);
+    expect(proporcaoDesenho(1, 'LATERAL_DIREITA')).toBeCloseTo(240 / 520, 6);
+    expect(proporcaoDesenho(2, 'FRENTE')).toBeCloseTo(342 / 431, 6);
+    expect(proporcaoDesenho(2, 'LATERAL_ESQUERDA')).toBeCloseTo(82 / 433, 6);
   });
 
   it('should clamp and round the normalized coordinate', () => {
@@ -39,6 +58,14 @@ describe('mapa-corporal utils', () => {
     expect(raioPonto(10)).toBe(12);
     expect(raioPonto(null)).toBe(8);
     expect(diametroPercentual(10)).toBe(10);
+  });
+
+  it('should keep the dot the same fraction of the body height in any view', () => {
+    // 24 de 520 da altura, convertido para % da largura de cada desenho.
+    const fracao = 24 / 520;
+    expect(diametroPercentual(10, 2, 'FRENTE')).toBeCloseTo(fracao * (431 / 342) * 100, 6);
+    expect(diametroPercentual(10, 2, 'LATERAL_DIREITA')).toBeCloseTo(fracao * (433 / 82) * 100, 6);
+    expect(diametroPercentual(10, 1, 'LATERAL_DIREITA')).toBe(10);
   });
 
   it('should group the intensity in bands', () => {
@@ -87,6 +114,49 @@ describe('mapa-corporal utils', () => {
       expect(regiaoAproximada(em('LATERAL_ESQUERDA', 95, 120))).toBe('Tórax');
       expect(regiaoAproximada(em('LATERAL_ESQUERDA', 140, 280))).toBe('Glúteo');
       expect(regiaoAproximada(em('LATERAL_DIREITA', 120, 430))).toBe('Perna');
+    });
+  });
+
+  describe('regiaoAproximada na v2', () => {
+    it('should follow the anatomy of the front view', () => {
+      expect(regiaoAproximada(emV2('FRENTE', 171, 30))).toBe('Cabeça');
+      expect(regiaoAproximada(emV2('FRENTE', 171, 64))).toBe('Pescoço');
+      expect(regiaoAproximada(emV2('FRENTE', 150, 100))).toBe('Tórax, lado direito');
+      expect(regiaoAproximada(emV2('FRENTE', 190, 160))).toBe('Abdome, lado esquerdo');
+      expect(regiaoAproximada(emV2('FRENTE', 150, 210))).toBe('Quadril, lado direito');
+      expect(regiaoAproximada(emV2('FRENTE', 145, 260))).toBe('Coxa, lado direito');
+      expect(regiaoAproximada(emV2('FRENTE', 145, 315))).toBe('Joelho, lado direito');
+      expect(regiaoAproximada(emV2('FRENTE', 200, 360))).toBe('Perna, lado esquerdo');
+      expect(regiaoAproximada(emV2('FRENTE', 145, 418))).toBe('Pé, lado direito');
+    });
+
+    it('should name the segment of the open arms by the distance to the body axis', () => {
+      expect(regiaoAproximada(emV2('FRENTE', 110, 90))).toBe('Ombro, lado direito');
+      expect(regiaoAproximada(emV2('FRENTE', 85, 120))).toBe('Braço, lado direito');
+      expect(regiaoAproximada(emV2('FRENTE', 290, 160))).toBe('Antebraço, lado esquerdo');
+      expect(regiaoAproximada(emV2('FRENTE', 25, 200))).toBe('Mão, lado direito');
+      expect(regiaoAproximada(emV2('COSTAS', 250, 130))).toBe('Braço, lado direito');
+      expect(regiaoAproximada(emV2('COSTAS', 30, 200))).toBe('Mão, lado esquerdo');
+    });
+
+    it('should follow the anatomy of the back view', () => {
+      expect(regiaoAproximada(emV2('COSTAS', 168, 90))).toBe('Trapézio');
+      expect(regiaoAproximada(emV2('COSTAS', 190, 140))).toBe('Região torácica, lado direito');
+      expect(regiaoAproximada(emV2('COSTAS', 140, 180))).toBe('Região lombar, lado esquerdo');
+      expect(regiaoAproximada(emV2('COSTAS', 190, 215))).toBe('Glúteo, lado direito');
+      expect(regiaoAproximada(emV2('COSTAS', 200, 315))).toBe('Joelho, lado direito');
+      expect(regiaoAproximada(emV2('COSTAS', 140, 360))).toBe('Panturrilha, lado esquerdo');
+    });
+
+    it('should split the trunk into front and back in the side views', () => {
+      expect(regiaoAproximada(emV2('LATERAL_DIREITA', 60, 110))).toBe('Tórax');
+      expect(regiaoAproximada(emV2('LATERAL_DIREITA', 15, 110))).toBe('Região torácica');
+      expect(regiaoAproximada(emV2('LATERAL_DIREITA', 60, 210))).toBe('Quadril');
+      expect(regiaoAproximada(emV2('LATERAL_DIREITA', 20, 215))).toBe('Glúteo');
+      expect(regiaoAproximada(emV2('LATERAL_DIREITA', 40, 315))).toBe('Joelho');
+      expect(regiaoAproximada(emV2('LATERAL_ESQUERDA', 20, 110))).toBe('Tórax');
+      expect(regiaoAproximada(emV2('LATERAL_ESQUERDA', 70, 215))).toBe('Glúteo');
+      expect(regiaoAproximada(emV2('LATERAL_ESQUERDA', 40, 420))).toBe('Pé');
     });
   });
 

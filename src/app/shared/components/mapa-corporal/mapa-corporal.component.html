@@ -13,7 +13,8 @@
 
   <div class="mapa__figuras">
     @for (figura of figuras; track figura.vista + figura.versao) {
-      <figure class="figura" [attr.data-vista]="figura.vista" [attr.data-versao]="figura.versao">
+      <figure class="figura" [attr.data-vista]="figura.vista" [attr.data-versao]="figura.versao"
+        [style.--mapa-proporcao]="proporcao(figura)">
         @if (somenteLeitura) {
           <div class="desenho">
             <img class="desenho__img" [src]="urlDesenho(figura)" alt="" draggable="false" />
