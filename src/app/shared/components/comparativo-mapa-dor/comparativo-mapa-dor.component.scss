@@ -27,6 +27,8 @@
 
 .comparativo__registro {
   flex: 0 0 220px;
+  /* Sem isto, a largura do desenho largo (frente/costas da v2) alarga o cartão; com ele, o desenho encolhe. */
+  min-width: 0;
   padding: var(--sp-3);
   border: 1px solid var(--border-subtle);
   border-radius: var(--r-lg);
