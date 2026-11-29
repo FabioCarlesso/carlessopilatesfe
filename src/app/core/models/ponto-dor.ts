@@ -2,7 +2,7 @@
  * Mapa corporal de dor (issue #307, API carlessopilatesapi#249).
  *
  * Cada ponto guarda a vista, a posição normalizada (0 a 1) em relação ao
- * `viewBox` 240×520 dos desenhos e a `desenhoVersao` em que foi marcado: um
+ * retângulo do desenho daquela vista e a `desenhoVersao` em que foi marcado: um
  * registro antigo abre sempre sobre o desenho da versão dele.
  */
 export type VistaCorporal = 'FRENTE' | 'COSTAS' | 'LATERAL_DIREITA' | 'LATERAL_ESQUERDA';
@@ -25,11 +25,11 @@ export const VISTA_CORPORAL_ARQUIVO: Record<VistaCorporal, string> = {
 };
 
 /**
- * Versão do desenho usada pelos pontos novos. Trocar o desenho é criar a pasta
- * `public/mapa-corporal/v2/` e mudar só esta constante — ver
- * `scripts/mapa-corporal/README.md`.
+ * Versão do desenho usada pelos pontos novos (v2, issue #313). Trocar o desenho é
+ * criar a pasta `public/mapa-corporal/v{n}/`, declarar a versão em
+ * {@link VERSOES_DESENHO} e mudar esta constante — ver `scripts/mapa-corporal/README.md`.
  */
-export const DESENHO_VERSAO_ATUAL = 1;
+export const DESENHO_VERSAO_ATUAL = 2;
 
 /** Limite de pontos por registro, igual ao da API (51 → `400`). */
 export const MAX_PONTOS_DOR = 50;
@@ -37,9 +37,49 @@ export const MAX_PONTOS_DOR = 50;
 /** Tamanho máximo da observação do ponto, igual ao da API. */
 export const MAX_OBSERVACAO_PONTO_DOR = 200;
 
-/** `viewBox` comum a todas as vistas e versões do desenho. */
-export const LARGURA_DESENHO = 240;
-export const ALTURA_DESENHO = 520;
+/** Tamanho do desenho de uma vista, nas unidades do arquivo (`viewBox` do SVG ou pixels do PNG). */
+export interface DimensoesDesenho {
+  largura: number;
+  altura: number;
+}
+
+/** Uma versão do desenho: a extensão dos arquivos e o tamanho de cada vista. */
+export interface VersaoDesenho {
+  extensao: 'svg' | 'png';
+  dimensoes: Record<VistaCorporal, DimensoesDesenho>;
+}
+
+const VIEWBOX_V1: DimensoesDesenho = { largura: 240, altura: 520 };
+
+/**
+ * Versões do desenho. A v1 (#307) é SVG com o mesmo `viewBox` 240×520 nas quatro
+ * vistas; a v2 (#313) é PNG com musculatura aparente, braços abertos na frente e
+ * nas costas e laterais estreitas, então cada vista tem a sua proporção.
+ */
+export const VERSOES_DESENHO: Readonly<Record<number, VersaoDesenho>> = {
+  1: {
+    extensao: 'svg',
+    dimensoes: { FRENTE: VIEWBOX_V1, COSTAS: VIEWBOX_V1, LATERAL_DIREITA: VIEWBOX_V1, LATERAL_ESQUERDA: VIEWBOX_V1 }
+  },
+  2: {
+    extensao: 'png',
+    dimensoes: {
+      FRENTE: { largura: 342, altura: 431 },
+      COSTAS: { largura: 336, altura: 433 },
+      LATERAL_DIREITA: { largura: 82, altura: 433 },
+      LATERAL_ESQUERDA: { largura: 82, altura: 433 }
+    }
+  }
+};
+
+/** Versão declarada, ou a v1 para uma versão desconhecida (gravada por um front mais novo). */
+export function versaoDesenho(versao: number): VersaoDesenho {
+  return VERSOES_DESENHO[versao] ?? VERSOES_DESENHO[1];
+}
+
+export function dimensoesDesenho(versao: number, vista: VistaCorporal): DimensoesDesenho {
+  return versaoDesenho(versao).dimensoes[vista];
+}
 
 export interface PontoDor {
   vista: VistaCorporal;

@@ -10,16 +10,31 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Os desenhos têm proporções diferentes por versão e vista (a frente da v2 é larga,
+ * a lateral é estreita): todos ficam com a mesma altura (`--mapa-altura`) e a
+ * largura sai da proporção (`--mapa-proporcao`, posta pelo componente). Num espaço
+ * estreito (o cartão do comparativo), o desenho encolhe mantendo a proporção.
+ */
+.mapa {
+  --mapa-altura: 360px;
+  /* Valor de partida (v1, 240×520); cada figura recebe o da sua versão e vista. */
+  --mapa-proporcao: 0.4615;
+}
+
 .mapa__figuras {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--sp-4);
   margin: var(--sp-3) 0;
 }
 
 .figura {
   margin: 0;
-  max-width: 220px;
+  /* A largura mínima é a da legenda ("Lateral esquerda"); o desenho fica centrado nela. */
+  width: max(7.5rem, calc(var(--mapa-altura) * var(--mapa-proporcao)));
+  max-width: 100%;
 }
 
 .figura__legenda {
@@ -32,7 +47,9 @@
 /* O desenho tem cores próprias e fundo claro nos dois temas, como a foto do simetrógrafo. */
 .desenho {
   position: relative;
-  aspect-ratio: 240 / 520;
+  width: min(100%, calc(var(--mapa-altura) * var(--mapa-proporcao)));
+  margin-inline: auto;
+  aspect-ratio: var(--mapa-proporcao);
   border: 1px solid var(--border-default);
   border-radius: var(--r-lg);
   background-color: var(--c-branco);
@@ -137,12 +154,8 @@ button.ponto {
 }
 
 @media (max-width: 768px) {
-  .mapa__figuras {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .figura {
-    max-width: none;
+  .mapa {
+    --mapa-altura: 300px;
   }
 
   .editor-ponto__campos {

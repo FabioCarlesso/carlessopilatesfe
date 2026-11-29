@@ -59,13 +59,13 @@ describe('MapaCorporalComponent', () => {
     const figuras = Array.from(el().querySelectorAll<HTMLElement>('figure'));
     expect(figuras.map(f => f.dataset['vista'])).toEqual(['FRENTE', 'COSTAS', 'LATERAL_DIREITA', 'LATERAL_ESQUERDA']);
     expect(el().querySelector<HTMLImageElement>('figure[data-vista="COSTAS"] img')!.getAttribute('src'))
-      .toBe('mapa-corporal/v1/costas.svg');
+      .toBe('mapa-corporal/v2/costas.png');
     expect(el().querySelector('.lista-pontos__vazia')?.textContent).toContain('Nenhum ponto de dor marcado.');
   });
 
   it('should open each view with the drawing version of its points', () => {
     montar([ponto({ desenhoVersao: 2 }), ponto({ vista: 'COSTAS', desenhoVersao: 1 })]);
-    expect(el().querySelector('figure[data-vista="FRENTE"] img')!.getAttribute('src')).toBe('mapa-corporal/v2/frente.svg');
+    expect(el().querySelector('figure[data-vista="FRENTE"] img')!.getAttribute('src')).toBe('mapa-corporal/v2/frente.png');
     expect(el().querySelector('figure[data-vista="COSTAS"] img')!.getAttribute('src')).toBe('mapa-corporal/v1/costas.svg');
     expect(el().querySelector('figure[data-vista="FRENTE"] figcaption')!.textContent).not.toContain('v2');
   });
@@ -77,10 +77,27 @@ describe('MapaCorporalComponent', () => {
     expect(frente[1].querySelector('figcaption')!.textContent).toContain('desenho v2');
   });
 
+  it('should size each drawing by the proportion of its version and view', () => {
+    montar([ponto({ vista: 'COSTAS', desenhoVersao: 1 })]);
+    const proporcao = (vista: string) =>
+      Number(el().querySelector<HTMLElement>(`figure[data-vista="${vista}"]`)!.style.getPropertyValue('--mapa-proporcao'));
+    expect(proporcao('FRENTE')).toBeCloseTo(342 / 431, 6);
+    expect(proporcao('LATERAL_DIREITA')).toBeCloseTo(82 / 433, 6);
+    expect(proporcao('COSTAS')).toBeCloseTo(240 / 520, 6);
+  });
+
+  it('should keep adding to a v1 view on the v1 drawing, so the old record stays consistent', () => {
+    montar([ponto({ vista: 'COSTAS', desenhoVersao: 1 })]);
+    // y = 0,7 é coxa no desenho v1 (364 de 520) e seria joelho na v2: a região segue a versão do ponto.
+    clicar('COSTAS', 0.4, 0.7);
+    expect(emitidos.at(-1)!.map(p => p.desenhoVersao)).toEqual([1, 1]);
+    expect(component.regiao(emitidos.at(-1)![1])).toBe('Coxa, lado esquerdo');
+  });
+
   it('should add a point at the normalized coordinate of the click, with the drawing version', () => {
     montar();
     clicar('COSTAS', 0.25, 0.75);
-    expect(emitidos.at(-1)).toEqual([ponto({ vista: 'COSTAS', x: 0.25, y: 0.75 })]);
+    expect(emitidos.at(-1)).toEqual([ponto({ vista: 'COSTAS', x: 0.25, y: 0.75, desenhoVersao: 2 })]);
     const botao = botoesPonto()[0];
     expect(botao.style.left).toBe('25%');
     expect(botao.style.top).toBe('75%');
@@ -185,7 +202,7 @@ describe('MapaCorporalComponent', () => {
       const evento = tecla(desenho('LATERAL_ESQUERDA'), 'Enter');
       tick();
       expect(evento.defaultPrevented).toBeTrue();
-      expect(emitidos.at(-1)).toEqual([ponto({ vista: 'LATERAL_ESQUERDA' })]);
+      expect(emitidos.at(-1)).toEqual([ponto({ vista: 'LATERAL_ESQUERDA', desenhoVersao: 2 })]);
       expect(document.activeElement).toBe(botoesPonto()[0]);
 
       tecla(desenho('FRENTE'), ' ');
