@@ -141,6 +141,9 @@ export class AjustarSessoesDialogComponent implements OnInit {
           // O valor atual só conta como "editado" se não for a própria sugestão para as sessões atuais.
           this.valorEditado.set(pagamento.valor !== valorProporcional(plano.valor, sessoes, pacote));
           this.form.updateValueAndValidity();
+          // O diálogo abre com "Salvar" desabilitado (plano carregando) e o foco cai em "Cancelar":
+          // carregado o plano, o foco vai para o campo que a recepção veio alterar.
+          setTimeout(() => this.host.nativeElement.querySelector<HTMLInputElement>('#ajusteSessoes')?.focus());
         },
         error: () => {
           this.carregando.set(false);

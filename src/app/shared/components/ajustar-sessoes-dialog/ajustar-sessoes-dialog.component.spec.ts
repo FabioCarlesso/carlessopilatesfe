@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { isOnPush } from '../../../../testing/onpush';
@@ -67,6 +67,12 @@ describe('AjustarSessoesDialogComponent', () => {
     expect(component.form.getRawValue()).toEqual({ sessoes: 8, valor: 400 });
     expect(el().querySelector('#ajusteSessoesDica')?.textContent).toContain('8 sessões');
   });
+
+  it('should move the focus to the sessions field once the plan is loaded', fakeAsync(() => {
+    criar();
+    tick();
+    expect(document.activeElement?.id).toBe('ajusteSessoes');
+  }));
 
   it('should suggest the proportional value while the value was not edited', () => {
     component.form.controls.sessoes.setValue(5);
