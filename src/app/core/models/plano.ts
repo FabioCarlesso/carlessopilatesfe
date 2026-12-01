@@ -28,6 +28,9 @@ export interface PlanoRequestDTO {
   horario?: string | null;
 }
 
+/** Tipo da cobrança (carlessopilatesapi#263). */
+export type TipoCobranca = 'PACOTE' | 'COMPLEMENTO';
+
 export interface PagamentoResponseDTO {
   id: number;
   pacienteId: number;
@@ -55,6 +58,18 @@ export interface PagamentoResponseDTO {
   aulasRealizadas?: number;
   /** `valor ÷ aulasPacote`, em 2 casas (carlessopilatesapi#262). Opcional para tolerar a API anterior. */
   valorPorAula?: number;
+  /**
+   * `PACOTE` (as cobranças de sempre) ou `COMPLEMENTO`, a diferença de uma aula
+   * reservada convertida (carlessopilatesapi#263). Ausente na API anterior: pacote.
+   */
+  tipo?: TipoCobranca;
+  /**
+   * Período de ausência com reserva de horário (carlessopilatesapi#263): as
+   * aulas dessas datas são reservadas e cobradas pelo percentual da reserva.
+   * `null` sem reserva. A tela da reserva vem na issue #321.
+   */
+  reservaInicio?: string | null;
+  reservaFim?: string | null;
   /**
    * Aulas ainda não realizadas que ficaram sem profissional ao serem geradas —
    * horário lotado ou fora da disponibilidade do fisioterapeuta padrão

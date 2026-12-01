@@ -1,5 +1,8 @@
 import {
   AULAS_POR_MES,
+  ehComplemento,
+  podeAjustarSessoes,
+  temReserva,
   fimDoPacote,
   sessoesValidas,
   tamanhoDoPacote,
@@ -86,6 +89,24 @@ describe('cobranca-proporcional', () => {
     it('devolve null sem dias ou sem sessões', () => {
       expect(fimDoPacote({ diasSemana: [] }, '2026-03-02', 5)).toBeNull();
       expect(fimDoPacote({ diasSemana: ['MONDAY'] }, '2026-03-02', 0)).toBeNull();
+    });
+  });
+
+  describe('podeAjustarSessoes (carlessopilatesapi#263)', () => {
+    it('aceita só cobrança de pacote em aberto e sem reserva', () => {
+      expect(podeAjustarSessoes({ status: 'PENDENTE' })).toBeTrue();
+      expect(podeAjustarSessoes({ status: 'VENCIDO', tipo: 'PACOTE', reservaInicio: null })).toBeTrue();
+      expect(podeAjustarSessoes({ status: 'PAGO' })).toBeFalse();
+    });
+
+    it('recusa o complemento, que não tem pacote', () => {
+      expect(ehComplemento({ tipo: 'COMPLEMENTO' })).toBeTrue();
+      expect(podeAjustarSessoes({ status: 'PENDENTE', tipo: 'COMPLEMENTO' })).toBeFalse();
+    });
+
+    it('recusa a cobrança com reserva, para o ajuste não apagar o período de ausência', () => {
+      expect(temReserva({ reservaInicio: '2026-12-14' })).toBeTrue();
+      expect(podeAjustarSessoes({ status: 'PENDENTE', reservaInicio: '2026-12-14' })).toBeFalse();
     });
   });
 });

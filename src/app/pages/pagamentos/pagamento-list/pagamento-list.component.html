@@ -65,8 +65,14 @@
             <td>{{ p.periodoInicio | date:'dd/MM/yyyy' }} – {{ p.periodoFim | date:'dd/MM/yyyy' }}</td>
             <!-- Pacote da própria cobrança (issue #320): menor que o do plano no mês proporcional. -->
             <td class="coluna-aulas">
-              @if (p.aulasPacote) {
+              @if (ehComplemento(p)) {
+                <!-- Complemento de aula convertida (carlessopilatesapi#263): sem pacote de aulas. -->
+                Complemento
+              } @else if (p.aulasPacote) {
                 {{ p.aulasRealizadas ?? 0 }} de {{ p.aulasPacote }}
+                @if (temReserva(p)) {
+                  <span class="cobranca-com-reserva" title="Cobrança com reserva de horário: ajuste pela tela da reserva">· com reserva</span>
+                }
               } @else {
                 —
               }

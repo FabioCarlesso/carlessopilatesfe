@@ -43,6 +43,7 @@ import {
 import { normalizarHora } from '../../../shared/utils/hora';
 import { descreverAtraso, diasEmAtraso } from '../../../shared/utils/inadimplencia';
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
+import { podeAjustarSessoes } from '../../../shared/utils/cobranca-proporcional';
 
 /** Linha das tabelas de pagamentos com a situação já calculada para hoje. */
 export interface PagamentoNoHistorico {
@@ -243,9 +244,9 @@ export class PacienteFinanceiroComponent implements OnInit {
     this.erroAcao.set('Erro ao confirmar pagamento.');
   }
 
-  /** Só a cobrança ainda não paga tem as sessões ajustáveis: depois de paga, as aulas já existem. */
+  /** Ver {@link podeAjustarSessoes}: em aberto, de pacote e sem reserva. */
   podeAjustarSessoes(pagamento: PagamentoResponseDTO): boolean {
-    return pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
+    return podeAjustarSessoes(pagamento);
   }
 
   abrirAjuste(linha: PagamentoNoHistorico): void {

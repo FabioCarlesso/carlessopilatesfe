@@ -489,6 +489,18 @@ describe('PacienteFinanceiroComponent', () => {
         expect(pagamentoSpy.listar).toHaveBeenCalledTimes(2);
       });
 
+      it('should not offer it for a charge with reservation or a complement (carlessopilatesapi#263)', () => {
+        const el = criar({
+          pagamentos: of([
+            pacoteEmCurso,
+            { ...renovacao, reservaInicio: '2026-11-03', reservaFim: '2026-11-10' },
+            pagamento({ id: 6, status: 'PENDENTE', valor: 15, tipo: 'COMPLEMENTO', periodoInicio: '2026-10-15', periodoFim: '2026-10-15' })
+          ])
+        });
+        expect(linhaDoPagamento(el, 5).querySelector('.acao-ajustar')).toBeNull();
+        expect(linhaDoPagamento(el, 6).querySelector('.acao-ajustar')).toBeNull();
+      });
+
       it('should name the action with the due date and not offer it for a paid charge', () => {
         const el = criar();
         expect(linhaDoPagamento(el, 3).querySelector('.acao-ajustar')?.getAttribute('aria-label'))

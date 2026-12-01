@@ -16,6 +16,7 @@ import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { ehComplemento, podeAjustarSessoes, temReserva } from '../../../shared/utils/cobranca-proporcional';
 
 @Component({
   selector: 'app-pagamento-list',
@@ -127,9 +128,12 @@ export class PagamentoListComponent implements OnInit, OnDestroy {
     this.carregar();
   }
 
-  /** Só a cobrança ainda não paga tem as sessões ajustáveis: depois de paga, as aulas já existem. */
+  readonly ehComplemento = ehComplemento;
+  readonly temReserva = temReserva;
+
+  /** Ver {@link podeAjustarSessoes}: em aberto, de pacote e sem reserva. */
   podeAjustarSessoes(pagamento: PagamentoResponseDTO): boolean {
-    return pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
+    return podeAjustarSessoes(pagamento);
   }
 
   abrirAjuste(pagamento: PagamentoResponseDTO): void {

@@ -1,4 +1,4 @@
-import { DiaSemana, FrequenciaSemanal, PlanoResponseDTO } from '../../core/models/plano';
+import { DiaSemana, FrequenciaSemanal, PagamentoResponseDTO, PlanoResponseDTO } from '../../core/models/plano';
 import { paraData, somarDias } from './calendario';
 import { MESES_POR_TIPO } from './renovacao-plano';
 
@@ -84,4 +84,29 @@ export function fimDoPacote(
     data = somarDias(data, 1);
   }
   return null;
+}
+
+/** Cobrança complementar de uma aula reservada convertida (carlessopilatesapi#263): não tem pacote de aulas. */
+export function ehComplemento(pagamento: Pick<PagamentoResponseDTO, 'tipo'>): boolean {
+  return pagamento.tipo === 'COMPLEMENTO';
+}
+
+/** Cobrança com período de ausência e aulas reservadas (carlessopilatesapi#263). */
+export function temReserva(pagamento: Pick<PagamentoResponseDTO, 'reservaInicio'>): boolean {
+  return !!pagamento.reservaInicio;
+}
+
+/**
+ * A cobrança aceita "Ajustar sessões": ainda não paga (depois de paga, as aulas
+ * já existem), de pacote e sem reserva. O complemento não tem pacote (a API
+ * responde 422), e na cobrança com reserva o ajuste daqui mandaria o pacote sem
+ * as datas de ausência — o `PATCH /pagamentos/{id}/pacote` substitui tudo e
+ * apagaria a reserva em silêncio. Essa cobrança é ajustada pela tela da reserva
+ * (issue #321).
+ */
+export function podeAjustarSessoes(
+  pagamento: Pick<PagamentoResponseDTO, 'status' | 'tipo' | 'reservaInicio'>
+): boolean {
+  const emAberto = pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
+  return emAberto && !ehComplemento(pagamento) && !temReserva(pagamento);
 }

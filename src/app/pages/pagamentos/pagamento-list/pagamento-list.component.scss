@@ -15,3 +15,6 @@
   display: table;
   margin-top: var(--sp-1);
 }
+
+// Cobrança com reserva de horário (carlessopilatesapi#263): sem "Ajustar sessões" aqui.
+.cobranca-com-reserva { color: var(--text-secondary); }

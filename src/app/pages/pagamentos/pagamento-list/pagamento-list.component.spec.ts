@@ -242,6 +242,20 @@ describe('PagamentoListComponent', () => {
       expect(botaoAjustar(linhas()[0])?.getAttribute('aria-label')).toContain('10/05/2026');
     });
 
+    it('should not offer the adjustment for a complement or a charge with reservation (carlessopilatesapi#263)', () => {
+      serviceSpy.listar.and.returnValue(of([
+        { ...mockPagamento, aulasPacote: 8, aulasRealizadas: 0, reservaInicio: '2026-12-14', reservaFim: '2026-12-21' },
+        { ...mockPagamento, id: 2, tipo: 'COMPLEMENTO' as const, aulasPacote: 1, aulasRealizadas: 0 },
+        { ...mockPagamento, id: 3, tipo: 'PACOTE' as const, aulasPacote: 8, aulasRealizadas: 0 }
+      ]));
+      component.carregar();
+      fixture.detectChanges();
+
+      expect(linhas().map(l => !!botaoAjustar(l))).toEqual([false, false, true]);
+      expect(linhas().map(l => l.querySelector('.coluna-aulas')?.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(['0 de 8 · com reserva', 'Complemento', '0 de 8']);
+    });
+
     it('should show the charge package as "X de N"', () => {
       serviceSpy.listar.and.returnValue(of([
         { ...mockPagamento, aulasPacote: 5, aulasRealizadas: 2 },
