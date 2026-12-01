@@ -85,6 +85,7 @@ describe('PagamentoFormComponent', () => {
     component.form.setValue({
       planoId: '1',
       valor: 250,
+      aulasPacote: 8,
       dataVencimento: '2026-05-10',
       periodoInicio: '2026-05-01'
     });
@@ -95,6 +96,7 @@ describe('PagamentoFormComponent', () => {
       pacienteId: 10,
       planoId: 1,
       valor: 250,
+      aulasPacote: 8,
       dataVencimento: '2026-05-10',
       periodoInicio: '2026-05-01'
     });
@@ -117,6 +119,7 @@ describe('PagamentoFormComponent', () => {
     component.form.setValue({
       planoId: '1',
       valor: 250,
+      aulasPacote: 8,
       dataVencimento: '2026-05-10',
       periodoInicio: '2026-05-01'
     });
@@ -132,14 +135,14 @@ describe('PagamentoFormComponent', () => {
     const invalidPlanoServiceSpy = jasmine.createSpyObj('PlanoService', ['listar']);
     const invalidRoute = { snapshot: { paramMap: convertToParamMap({ pacienteId: 'abc' }) } } as ActivatedRoute;
     const invalidRouterSpy = jasmine.createSpyObj('Router', ['navigate']);
-    const invalidComponent = new PagamentoFormComponent(
+    const invalidComponent = TestBed.runInInjectionContext(() => new PagamentoFormComponent(
       TestBed.inject(FormBuilder),
       invalidPagamentoServiceSpy,
       invalidPlanoServiceSpy,
       invalidRoute,
       invalidRouterSpy,
       new ElementRef(document.createElement('div'))
-    );
+    ));
 
     invalidComponent.ngOnInit();
 
@@ -149,7 +152,9 @@ describe('PagamentoFormComponent', () => {
 
   it('should open without renewal prefill when there are no query params', () => {
     expect(component.renovacao).toBeFalse();
-    expect(component.form.value).toEqual({ planoId: null, valor: null, dataVencimento: '', periodoInicio: '' });
+    expect(component.form.value).toEqual({
+      planoId: null, valor: null, aulasPacote: null, dataVencimento: '', periodoInicio: ''
+    });
     expect(fixture.nativeElement.querySelector('[data-testid="aviso-renovacao"]')).toBeNull();
   });
 
@@ -158,7 +163,9 @@ describe('PagamentoFormComponent', () => {
       status: 409,
       error: { type: 'https://carlesso/problemas/conflict', detail: 'Já existe um pagamento para este plano no período iniciado em 2026-05-01' }
     })));
-    component.form.setValue({ planoId: '1', valor: 250, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01' });
+    component.form.setValue({
+      planoId: '1', valor: 250, aulasPacote: 8, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01'
+    });
 
     component.salvar();
     fixture.detectChanges();
@@ -171,18 +178,121 @@ describe('PagamentoFormComponent', () => {
     expect(new URL(link.href).pathname).toBe('/pagamentos/paciente/10');
   });
 
-  it('should show the API message on 400 (value below the plan) without the 409 link', () => {
+  it('should show the API message on 400 without the 409 link', () => {
     pagamentoServiceSpy.criar.and.returnValue(throwError(() => new HttpErrorResponse({
       status: 400,
-      error: { detail: 'Valor do pagamento (R$ 100) não pode ser menor que o valor do plano (R$ 250)' }
+      error: { detail: 'aulasPacote (9) deve estar entre 1 e o pacote do plano (8)' }
     })));
-    component.form.setValue({ planoId: '1', valor: 100, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01' });
+    component.form.setValue({
+      planoId: '1', valor: 100, aulasPacote: 5, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01'
+    });
 
     component.salvar();
 
-    expect(component.erro).toBe('Valor do pagamento (R$ 100) não pode ser menor que o valor do plano (R$ 250)');
+    expect(component.erro).toBe('aulasPacote (9) deve estar entre 1 e o pacote do plano (8)');
     expect(component.conflitoPeriodo).toBeFalse();
     expect(component.salvando).toBeFalse();
+  });
+
+  describe('sessões no mês (issue #320)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const escolherPlano = () => {
+      component.form.get('planoId')!.setValue('1');
+      fixture.detectChanges();
+    };
+    const digitarValor = (valor: string) => {
+      const input = el().querySelector('#valor') as HTMLInputElement;
+      input.value = valor;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    it('should start the sessions at the plan package and suggest the plan value', () => {
+      escolherPlano();
+      expect(component.form.get('aulasPacote')!.value).toBe(8);
+      expect(component.form.get('valor')!.value).toBe(250);
+      expect(el().querySelector('#aulasPacoteDica')?.textContent).toContain('8 sessões');
+    });
+
+    it('should suggest the proportional value when sessions are reduced, with the per-session value', () => {
+      planoServiceSpy.listar.and.returnValue(of([{ ...mockPlano, valor: 400 }]));
+      component.carregarPlanos();
+      escolherPlano();
+      component.form.get('aulasPacote')!.setValue(5);
+      fixture.detectChanges();
+
+      expect(component.form.get('valor')!.value).toBe(250);
+      expect(component.valorPorSessao).toBe(50);
+      expect(el().querySelector('#valorDica')?.textContent).toContain('50');
+    });
+
+    it('should keep a hand-typed value when sessions change and offer the suggestion', () => {
+      escolherPlano();
+      component.form.get('aulasPacote')!.setValue(4);
+      digitarValor('120');
+      component.form.get('aulasPacote')!.setValue(5);
+      fixture.detectChanges();
+
+      expect(component.form.get('valor')!.value).toBe(120);
+      // 250 × 5 ÷ 8 = 156,25
+      expect(component.valorSugerido).toBe(156.25);
+      expect(el().querySelector('[data-testid="sugestao-pendente"]')?.textContent).toContain('156');
+
+      (el().querySelector('[data-testid="sugestao-pendente"] button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.form.get('valor')!.value).toBe(156.25);
+      expect(el().querySelector('[data-testid="sugestao-pendente"]')).toBeNull();
+    });
+
+    it('should send the reduced sessions and allow a value below the plan in the proportional month', () => {
+      pagamentoServiceSpy.criar.and.returnValue(of(mockPagamento));
+      escolherPlano();
+      component.form.patchValue({ aulasPacote: 5, periodoInicio: '2026-03-02', dataVencimento: '2026-03-12' });
+      digitarValor('140');
+
+      component.salvar();
+
+      expect(pagamentoServiceSpy.criar).toHaveBeenCalledWith({
+        pacienteId: 10,
+        planoId: 1,
+        valor: 140,
+        aulasPacote: 5,
+        dataVencimento: '2026-03-12',
+        periodoInicio: '2026-03-02'
+      });
+    });
+
+    it('should block a full package below the plan value without calling the API', () => {
+      escolherPlano();
+      component.form.patchValue({ periodoInicio: '2026-03-02', dataVencimento: '2026-03-12' });
+      digitarValor('200');
+
+      component.salvar();
+      fixture.detectChanges();
+
+      expect(pagamentoServiceSpy.criar).not.toHaveBeenCalled();
+      expect(component.valorAbaixoDoPlano).toBeTrue();
+      expect(el().querySelector('[data-testid="abaixo-do-plano"]')).not.toBeNull();
+    });
+
+    it('should not accept sessions outside the plan package', () => {
+      escolherPlano();
+      component.form.patchValue({ aulasPacote: 9, periodoInicio: '2026-03-02', dataVencimento: '2026-03-12' });
+      component.salvar();
+      fixture.detectChanges();
+
+      expect(pagamentoServiceSpy.criar).not.toHaveBeenCalled();
+      expect(el().querySelector('#aulasPacote ~ .invalid-feedback')?.textContent).toContain('de 1 a 8 sessões');
+    });
+
+    it('should preview the period up to the last class of the reduced package', () => {
+      escolherPlano();
+      component.form.patchValue({ aulasPacote: 5, periodoInicio: '2026-03-02' });
+      fixture.detectChanges();
+
+      expect(component.periodoPrevisto).toEqual({ inicio: '2026-03-02', fim: '2026-03-16', sessoes: 5 });
+      expect(el().querySelector('[data-testid="periodo-previsto"]')?.textContent).toContain('16/03/2026');
+    });
   });
 });
 
@@ -228,13 +338,15 @@ describe('PagamentoFormComponent — pré-preenchimento da renovação (issue #1
     expect(component.form.value).toEqual({
       planoId: 1,
       valor: 250,
+      aulasPacote: 8,
       dataVencimento: '2026-06-11',
       periodoInicio: '2026-06-01'
     });
     expect((fixture.nativeElement.querySelector('#planoId') as HTMLSelectElement).selectedIndex).toBe(1);
     const aviso: HTMLElement = fixture.nativeElement.querySelector('[data-testid="aviso-renovacao"]');
     expect(aviso.textContent).toContain('01/06/2026');
-    expect(aviso.textContent).toContain('30/06/2026');
+    // Última aula do pacote de 8 (segundas e quartas a partir de 01/06), como a API desde a #243.
+    expect(aviso.textContent).toContain('24/06/2026');
   });
 
   it('should keep every prefilled field editable and recompute the notice period', () => {
@@ -244,7 +356,7 @@ describe('PagamentoFormComponent — pré-preenchimento da renovação (issue #1
     });
 
     component.form.patchValue({ periodoInicio: '2026-07-15', valor: 300 });
-    expect(component.periodoRenovacao).toEqual({ inicio: '2026-07-15', fim: '2026-08-14' });
+    expect(component.periodoPrevisto).toEqual({ inicio: '2026-07-15', fim: '2026-08-10', sessoes: 8 });
   });
 
   it('should submit the prefilled values through the existing POST', () => {
@@ -257,6 +369,7 @@ describe('PagamentoFormComponent — pré-preenchimento da renovação (issue #1
       pacienteId: 10,
       planoId: 1,
       valor: 250,
+      aulasPacote: 8,
       dataVencimento: '2026-06-11',
       periodoInicio: '2026-06-01'
     });
@@ -269,6 +382,7 @@ describe('PagamentoFormComponent — pré-preenchimento da renovação (issue #1
     expect(component.form.value).toEqual({
       planoId: null,
       valor: null,
+      aulasPacote: null,
       dataVencimento: '2026-06-11',
       periodoInicio: ''
     });

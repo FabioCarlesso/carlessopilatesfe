@@ -1,2 +1,6 @@
 .alert-warning { background: var(--c-warning-bg); border: 1px solid var(--border-default); color: var(--c-warning); padding: 12px; border-radius: var(--radius); }
 .alert-warning a { color: var(--text-brand); }
+
+// Dica abaixo do campo (sessões, valor por sessão e sugestão proporcional, issue #320).
+.campo-dica { margin-top: 4px; font-size: 0.85rem; color: var(--text-light); }
+.campo-dica .btn { margin-left: 6px; }

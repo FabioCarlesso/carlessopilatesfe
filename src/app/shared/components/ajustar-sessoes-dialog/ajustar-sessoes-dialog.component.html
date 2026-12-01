@@ -1,0 +1,66 @@
+<app-confirmar-dialog
+  titulo="Ajustar sessões"
+  variante="primaria"
+  textoConfirmar="Salvar ajuste"
+  [processando]="processando()"
+  [confirmarDesabilitado]="carregando() || !plano()"
+  [fecharAoClicarFora]="false"
+  (confirmar)="confirmar()"
+  (cancelar)="fechar()">
+  <p class="ajuste-sessoes__contexto">
+    Cobrança de {{ pagamento().periodoInicio | localDate }} com vencimento em {{ pagamento().dataVencimento | localDate }}.
+  </p>
+
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger" role="alert" data-testid="erro-ajuste">{{ mensagem }}</div>
+  }
+
+  @if (carregando()) {
+    <p>Carregando o plano da cobrança...</p>
+  } @else if (plano(); as p) {
+    <form [formGroup]="form" (ngSubmit)="confirmar()">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="ajusteSessoes">Sessões no mês *</label>
+          <input id="ajusteSessoes" formControlName="sessoes" type="number" min="1" [max]="pacoteDoPlano()"
+            step="1" class="form-control" aria-describedby="ajusteSessoesDica"
+            [class.is-invalid]="sessoesForaDaFaixa() && form.controls.sessoes.touched" />
+          <div id="ajusteSessoesDica" class="campo-dica">Pacote do plano: {{ pacoteDoPlano() }} sessões.</div>
+          @if (sessoesForaDaFaixa() && form.controls.sessoes.touched) {
+            <div class="invalid-feedback">Informe de 1 a {{ pacoteDoPlano() }} sessões.</div>
+          }
+        </div>
+        <div class="form-group">
+          <label for="ajusteValor">Valor (R$) *</label>
+          <input id="ajusteValor" formControlName="valor" type="number" min="0" step="0.01" class="form-control"
+            aria-describedby="ajusteValorDica"
+            [class.is-invalid]="(form.controls.valor.invalid || abaixoDoPlano()) && form.controls.valor.touched" />
+          <div id="ajusteValorDica" class="campo-dica">
+            @if (porSessao(); as v) {
+              {{ v | currency:'BRL' }} por sessão.
+            }
+          </div>
+          @if (abaixoDoPlano()) {
+            <div class="invalid-feedback" data-testid="abaixo-do-plano">
+              Com o pacote cheio, o valor não pode ser menor que o do plano ({{ p.valor | currency:'BRL' }}).
+            </div>
+          } @else if (form.controls.valor.invalid && form.controls.valor.touched) {
+            <div class="invalid-feedback">Valor inválido.</div>
+          }
+        </div>
+      </div>
+
+      @if (sugestaoPendente()) {
+        <p class="ajuste-sessoes__sugestao" data-testid="sugestao-pendente">
+          Valor proporcional para {{ form.controls.sessoes.value }} sessões: {{ sugestao() | currency:'BRL' }}.
+          <button type="button" class="btn btn-sm btn-outline" (click)="aplicarSugestao()">Usar sugerido</button>
+        </p>
+      }
+      @if (fimPrevisto(); as fim) {
+        <p class="ajuste-sessoes__periodo" data-testid="periodo-previsto">
+          Período: {{ pagamento().periodoInicio | localDate }} a {{ fim | localDate }} (última aula do pacote).
+        </p>
+      }
+    </form>
+  }
+</app-confirmar-dialog>

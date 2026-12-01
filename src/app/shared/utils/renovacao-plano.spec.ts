@@ -2,7 +2,6 @@ import { convertToParamMap } from '@angular/router';
 import { PagamentoResponseDTO, PlanoResponseDTO } from '../../core/models/plano';
 import {
   DIAS_AVISO_RENOVACAO,
-  calcularPeriodoFim,
   calcularSituacaoPlano,
   descreverPrazoRenovacao,
   ehDataIsoValida,
@@ -136,15 +135,6 @@ describe('renovacao-plano utils', () => {
       expect(descreverPrazoRenovacao(0)).toBe('Plano vence hoje');
       expect(descreverPrazoRenovacao(-1)).toBe('Período pago terminou há 1 dia');
       expect(descreverPrazoRenovacao(-4)).toBe('Período pago terminou há 4 dias');
-    });
-  });
-
-  describe('calcularPeriodoFim', () => {
-    it('should mirror the API: start + months of the type - 1 day', () => {
-      expect(calcularPeriodoFim('2026-11-01', 'MENSAL')).toBe('2026-11-30');
-      expect(calcularPeriodoFim('2026-11-15', 'TRIMESTRAL')).toBe('2027-02-14');
-      expect(calcularPeriodoFim('2026-01-31', 'MENSAL')).toBe('2026-02-27');
-      expect(calcularPeriodoFim('2026-03-01', 'ANUAL')).toBe('2027-02-28');
     });
   });
 

@@ -1,6 +1,6 @@
 import { ParamMap } from '@angular/router';
 import { PagamentoResponseDTO, PlanoResponseDTO, TipoPagamento } from '../../core/models/plano';
-import { diasEntre, hojeIso, paraData, somarDias, somarMeses } from './calendario';
+import { diasEntre, hojeIso, paraData, somarDias } from './calendario';
 
 /**
  * Renovação assistida de plano pela equipe (issue #133). Tudo aqui é função
@@ -141,15 +141,6 @@ export function descreverPrazoRenovacao(diasRestantes: number): string {
   if (diasRestantes === 0) return 'Plano vence hoje';
   if (diasRestantes === 1) return 'Plano vence amanhã';
   return `Plano vence em ${diasRestantes} dias`;
-}
-
-/**
- * Fim do período cobrado, como a API calcula no `POST /pagamentos`:
- * `periodoInicio + meses do tipo - 1 dia`. O `somarMeses` limita o dia ao fim
- * do mês, como o `plusMonths` do Java.
- */
-export function calcularPeriodoFim(periodoInicio: string, tipo: TipoPagamento): string {
-  return somarDias(somarMeses(periodoInicio, MESES_POR_TIPO[tipo]), -1);
 }
 
 /** Verdadeiro para `yyyy-MM-dd` que existe no calendário (recusa `2026-02-30`). */

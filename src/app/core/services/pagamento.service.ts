@@ -7,7 +7,12 @@ import {
   ContatoCobrancaRequestDTO,
   PagamentoFiltro
 } from '../models/inadimplencia';
-import { FormaPagamento, PagamentoRequestDTO, PagamentoResponseDTO } from '../models/plano';
+import {
+  FormaPagamento,
+  PagamentoPacoteRequestDTO,
+  PagamentoRequestDTO,
+  PagamentoResponseDTO
+} from '../models/plano';
 import { buscarTodasAsPaginas, paramsPaginaHistorico } from '../models/paginacao';
 
 @Injectable({ providedIn: 'root' })
@@ -45,6 +50,15 @@ export class PagamentoService {
       dataPagamento,
       formaPagamento
     });
+  }
+
+  /**
+   * Ajusta as sessões de uma cobrança `PENDENTE` ou `VENCIDO` (issue #320,
+   * carlessopilatesapi#262). A API recusa com `409` a cobrança já paga e com
+   * `422` a que não é a mais recente do plano, sempre com o motivo em `detail`.
+   */
+  ajustarPacote(pagamentoId: number, dto: PagamentoPacoteRequestDTO): Observable<PagamentoResponseDTO> {
+    return this.http.patch<PagamentoResponseDTO>(`${this.apiUrl}/pagamentos/${pagamentoId}/pacote`, dto);
   }
 
   /**

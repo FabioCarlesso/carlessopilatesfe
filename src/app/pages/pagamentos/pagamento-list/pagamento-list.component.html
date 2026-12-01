@@ -46,6 +46,7 @@
           <th>Status</th>
           <th>Valor</th>
           <th>Período</th>
+          <th>Aulas</th>
           <th>Vencimento</th>
           <th>Pago em</th>
           <th>Forma</th>
@@ -62,6 +63,20 @@
             </td>
             <td>{{ p.valor | currency:'BRL' }}</td>
             <td>{{ p.periodoInicio | date:'dd/MM/yyyy' }} – {{ p.periodoFim | date:'dd/MM/yyyy' }}</td>
+            <!-- Pacote da própria cobrança (issue #320): menor que o do plano no mês proporcional. -->
+            <td class="coluna-aulas">
+              @if (ehComplemento(p)) {
+                <!-- Complemento de aula convertida (carlessopilatesapi#263): sem pacote de aulas. -->
+                Complemento
+              } @else if (p.aulasPacote) {
+                {{ p.aulasRealizadas ?? 0 }} de {{ p.aulasPacote }}
+                @if (temReserva(p)) {
+                  <span class="cobranca-com-reserva" title="Cobrança com reserva de horário: ajuste pela tela da reserva">· com reserva</span>
+                }
+              } @else {
+                —
+              }
+            </td>
             <td>{{ p.dataVencimento | date:'dd/MM/yyyy' }}</td>
             <td>{{ p.dataPagamento ? (p.dataPagamento | date:'dd/MM/yyyy') : '-' }}</td>
             <td>{{ p.formaPagamento ? formaPagamentoLabel[p.formaPagamento] : '—' }}</td>
@@ -69,6 +84,13 @@
               @if (p.status === 'PENDENTE') {
                 <button class="btn btn-secondary btn-sm" (click)="abrirPagar(p.id)">
                   Confirmar Pagamento
+                </button>
+              }
+              @if (podeAjustarSessoes(p)) {
+                <button type="button" class="btn btn-sm btn-outline acao-ajustar"
+                  [attr.aria-label]="'Ajustar sessões da cobrança com vencimento em ' + (p.dataVencimento | date:'dd/MM/yyyy')"
+                  (click)="abrirAjuste(p)">
+                  Ajustar sessões
                 </button>
               }
               @if (authService.hasAnyRole(papeis.agenda)) {
@@ -88,6 +110,13 @@
       </tbody>
     </table>
   </div>
+}
+
+@if (ajustar; as cobranca) {
+  <app-ajustar-sessoes-dialog
+    [pagamento]="cobranca"
+    (ajustado)="aoAjustarSessoes($event)"
+    (cancelar)="cancelarAjuste()" />
 }
 
 @if (pagarId !== null) {
