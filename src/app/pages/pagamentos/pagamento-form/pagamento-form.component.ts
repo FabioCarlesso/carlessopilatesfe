@@ -7,17 +7,21 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { PagamentoService } from '../../../core/services/pagamento.service';
 import { PlanoService } from '../../../core/services/plano.service';
-import { PlanoResponseDTO, TIPO_LABEL } from '../../../core/models/plano';
+import { PagamentoRequestDTO, PlanoResponseDTO, TIPO_LABEL } from '../../../core/models/plano';
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { focarPrimeiroCampo, focarPrimeiroInvalido } from '../../../shared/utils/form-focus';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
 import { ehDataIsoValida, lerPreenchimentoRenovacao } from '../../../shared/utils/renovacao-plano';
 import {
+  PERCENTUAL_RESERVA_ESTIMADO,
+  contarReservadas,
   fimDoPacote,
   sessoesValidas,
   tamanhoDoPacote,
+  valorDaReservada,
   valorPorSessao,
-  valorProporcional
+  valorProporcional,
+  valorSugerido
 } from '../../../shared/utils/cobranca-proporcional';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 
@@ -48,6 +52,12 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly tipoLabel = TIPO_LABEL;
+  /**
+   * Percentual da reserva para a estimativa da tela (issue #321): a API não
+   * expõe a configuração, então, com reserva e sem valor digitado, o `POST` vai
+   * sem `valor` e a API calcula com o percentual verdadeiro.
+   */
+  readonly percentualReserva = PERCENTUAL_RESERVA_ESTIMADO;
 
   constructor(
     private fb: FormBuilder,
@@ -70,7 +80,11 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
       // Sessões desta cobrança (issue #320): começa no pacote do plano e pode ser reduzida no mês proporcional.
       aulasPacote: [null, Validators.required],
       dataVencimento: ['', Validators.required],
-      periodoInicio: ['', Validators.required]
+      periodoInicio: ['', Validators.required],
+      // Reserva de horário na ausência (issue #321, carlessopilatesapi#263): as datas do pacote no período ficam reservadas.
+      comReserva: [false],
+      reservaInicio: [''],
+      reservaFim: ['']
     });
     this.form.get('valor')!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       // Só a digitação chega aqui: a sugestão é aplicada com `emitEvent: false`.
@@ -82,9 +96,12 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
       this.form.get('aulasPacote')!.setValue(plano ? tamanhoDoPacote(plano) : null, { emitEvent: false });
       if (!this.valorEditado) this.aplicarSugestao();
     });
-    this.form.get('aulasPacote')!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (!this.valorEditado) this.aplicarSugestao();
-    });
+    // Sessões, início e ausência mudam as aulas reservadas, e com elas a sugestão.
+    for (const campo of ['aulasPacote', 'periodoInicio', 'comReserva', 'reservaInicio', 'reservaFim']) {
+      this.form.get(campo)!.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        if (!this.valorEditado) this.aplicarSugestao();
+      });
+    }
     if (this.pacienteId === null) {
       this.erro = 'Identificador inválido.';
       return;
@@ -145,12 +162,69 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
     return pacote !== null && sessoesValidas(sessoes, pacote) ? sessoes : null;
   }
 
-  /** Valor proporcional às sessões: valor do plano × sessões ÷ pacote, como a API (carlessopilatesapi#262). */
+  // Os getters da reserva leem os controles (`getRawValue`), e não `form.value`: num `patchValue`, o
+  // `valueChanges` de cada campo dispara antes de o valor do grupo ser atualizado.
+  get comReserva(): boolean {
+    return this.form.get('comReserva')!.value === true;
+  }
+
+  /** Ausência marcada sem as duas datas válidas. */
+  get reservaIncompleta(): boolean {
+    const { reservaInicio, reservaFim } = this.form.getRawValue();
+    return this.comReserva && (!ehDataIsoValida(reservaInicio) || !ehDataIsoValida(reservaFim));
+  }
+
+  get reservaInvertida(): boolean {
+    const { reservaInicio, reservaFim } = this.form.getRawValue();
+    return this.comReserva && ehDataIsoValida(reservaInicio) && ehDataIsoValida(reservaFim) && reservaFim < reservaInicio;
+  }
+
+  /** Aulas do pacote que caem na ausência: as que nascem reservadas. `0` sem plano, sessões, início ou ausência válidos. */
+  get reservadas(): number {
+    const plano = this.planoSelecionado;
+    const sessoes = this.sessoes;
+    const { periodoInicio, reservaInicio, reservaFim } = this.form.getRawValue();
+    if (!this.comReserva || !plano || sessoes === null || !ehDataIsoValida(periodoInicio)) return 0;
+    return contarReservadas(plano, periodoInicio, sessoes, reservaInicio, reservaFim);
+  }
+
+  /** A API recusa (`422`) a ausência que não contém nenhuma aula do pacote. */
+  get reservaSemAula(): boolean {
+    return (
+      this.comReserva &&
+      !this.reservaIncompleta &&
+      !this.reservaInvertida &&
+      this.sessoes !== null &&
+      ehDataIsoValida(this.form.getRawValue().periodoInicio) &&
+      this.reservadas === 0
+    );
+  }
+
+  /**
+   * Valor sugerido como a API (carlessopilatesapi#262, #263): proporcional às sessões e, com reserva, as reservadas
+   * pelo percentual — `valor × (normais × 100 + reservadas × percentual) ÷ (pacote × 100)`.
+   */
   get valorSugerido(): number | null {
     const plano = this.planoSelecionado;
     const sessoes = this.sessoes;
     if (!plano || sessoes === null) return null;
-    return valorProporcional(plano.valor, sessoes, tamanhoDoPacote(plano));
+    const reservadas = this.reservadas;
+    return valorSugerido(plano.valor, tamanhoDoPacote(plano), sessoes - reservadas, reservadas, this.percentualReserva);
+  }
+
+  /** "5 aulas × R$ 50 + 3 reservadas × R$ 35", no lugar do valor por sessão médio. */
+  get detalhamento(): { normais: number; reservadas: number; valorNormal: number; valorReservada: number } | null {
+    const plano = this.planoSelecionado;
+    const sessoes = this.sessoes;
+    const reservadas = this.reservadas;
+    if (!plano || sessoes === null || reservadas === 0) return null;
+    const pacote = tamanhoDoPacote(plano);
+    return {
+      normais: sessoes - reservadas,
+      reservadas,
+      valorNormal: valorProporcional(plano.valor, 1, pacote),
+      valorReservada: valorDaReservada(plano.valor, pacote, this.percentualReserva)
+    };
   }
 
   get valorPorSessao(): number | null {
@@ -169,12 +243,16 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
     return pacote !== null && sessoes !== null && sessoes !== '' && !sessoesValidas(sessoes, pacote);
   }
 
-  /** Com o pacote cheio, a API exige no mínimo o valor do plano; no proporcional, o valor é livre. */
+  /** Com o pacote cheio e sem reserva, a API exige no mínimo o valor do plano; no proporcional e na reserva, é livre. */
   get valorAbaixoDoPlano(): boolean {
     const plano = this.planoSelecionado;
     const valor = this.form.get('valor')!.value;
     return (
-      !!plano && this.sessoes === tamanhoDoPacote(plano) && typeof valor === 'number' && valor < plano.valor
+      !!plano &&
+      !this.comReserva &&
+      this.sessoes === tamanhoDoPacote(plano) &&
+      typeof valor === 'number' &&
+      valor < plano.valor
     );
   }
 
@@ -208,7 +286,13 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
       this.erro = 'Identificador inválido.';
       return;
     }
-    if (this.form.invalid || this.sessoesForaDaFaixa || this.valorAbaixoDoPlano) {
+    if (
+      this.form.invalid ||
+      this.sessoesForaDaFaixa ||
+      this.valorAbaixoDoPlano ||
+      this.reservaIncompleta ||
+      this.reservaInvertida
+    ) {
       this.form.markAllAsTouched();
       focarPrimeiroInvalido(this.form, this.host);
       return;
@@ -216,11 +300,21 @@ export class PagamentoFormComponent implements OnInit, AfterViewInit {
     this.salvando = true;
     this.erro = null;
     this.conflitoPeriodo = false;
-    this.pagamentoService.criar({
-      ...this.form.value,
+    const { planoId, valor, aulasPacote, dataVencimento, periodoInicio, reservaInicio, reservaFim } = this.form.value;
+    const dto: PagamentoRequestDTO = {
       pacienteId: this.pacienteId,
-      planoId: +this.form.value.planoId
-    }).subscribe({
+      planoId: +planoId,
+      aulasPacote,
+      dataVencimento,
+      periodoInicio
+    };
+    if (this.comReserva) {
+      dto.reservaInicio = reservaInicio;
+      dto.reservaFim = reservaFim;
+    }
+    // Com reserva e o valor sugerido intocado, o percentual da tela é estimativa: a API calcula com o verdadeiro.
+    if (!(this.comReserva && !this.valorEditado)) dto.valor = valor;
+    this.pagamentoService.criar(dto).subscribe({
       next: () => this.router.navigate(['/pagamentos/paciente', this.pacienteId]),
       // A API explica o motivo: no `409`, já existe pagamento do plano com esse
       // início de período (em geral gerado pelo job enquanto a tela estava

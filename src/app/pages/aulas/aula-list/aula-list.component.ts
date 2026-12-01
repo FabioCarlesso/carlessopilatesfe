@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { DatePipe, formatDate } from '@angular/common';
+import { CurrencyPipe, DatePipe, formatCurrency, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
@@ -26,6 +26,7 @@ import {
   SituacaoAtendimento,
   situacaoAtendimento
 } from '../../../shared/utils/atendimento';
+import { complementoEstimado } from '../../../shared/utils/cobranca-proporcional';
 
 /**
  * Largura a partir da qual a tabela vira cards (mesmo valor do media query do
@@ -45,7 +46,7 @@ const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 @Component({
   selector: 'app-aula-list',
-  imports: [DatePipe, FormsModule, RouterLink, ConfirmarDialogComponent, BreadcrumbComponent, CarregandoComponent, EmptyStateComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ConfirmarDialogComponent, BreadcrumbComponent, CarregandoComponent, EmptyStateComponent],
   templateUrl: './aula-list.component.html',
   styleUrl: './aula-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -78,6 +79,14 @@ export class AulaListComponent implements OnInit, OnDestroy {
   subtitulo: string | null = null;
   /** Pagamento da rota por pagamento, para o pacote e o aviso de aulas sem profissional. */
   pagamento: PagamentoResponseDTO | null = null;
+  /** Aula reservada com o diálogo "Converter em aula" aberto (issue #321). */
+  converterAula: AulaResponseDTO | null = null;
+  /** Cobrança da aula em conversão, para a estimativa do complemento; `null` enquanto carrega ou se falhar. */
+  converterPagamento: PagamentoResponseDTO | null = null;
+  /** Valor do complemento digitado pela recepção; `null` deixa a API calcular a diferença. */
+  converterValor: number | null = null;
+  converterValorInvalido = false;
+  converterErro: string | null = null;
   modoCard = false;
   readonly situacaoLabel = SITUACAO_ATENDIMENTO_LABEL;
   readonly situacaoDescricao = SITUACAO_ATENDIMENTO_DESCRICAO;
@@ -233,12 +242,88 @@ export class AulaListComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * A aula pendente e a de feriado aceitam a atribuição. A de feriado é
-   * realizada sem atendimento: o profissional só define quem recebe o repasse,
-   * e a API não confere vaga nela (carlessopilatesapi#244).
+   * A aula pendente, a de feriado e a reservada aceitam a atribuição. A de
+   * feriado é realizada sem atendimento: o profissional só define quem recebe o
+   * repasse, e a API não confere vaga nela (carlessopilatesapi#244). A reservada
+   * (issue #321) também gera repasse, mas guarda o horário: a API confere a vaga.
    */
   aceitaAtribuicao(aula: AulaResponseDTO): boolean {
-    return !aula.realizada || aula.feriado === true;
+    return !aula.realizada || aula.feriado === true || aula.reservada === true;
+  }
+
+  /**
+   * "Converter em aula" (issue #321, carlessopilatesapi#263): o paciente que
+   * voltou antes usa o horário reservado, e a diferença do percentual vira uma
+   * cobrança complementar. É da área de cobrança, como a rota da API.
+   */
+  podeConverter(aula: AulaResponseDTO): boolean {
+    return aula.reservada === true && this.authService.hasAnyRole(PAPEIS.cobranca);
+  }
+
+  /** Estimativa do complemento, a partir da cobrança da aula; a API calcula o valor exato. */
+  get complementoSugerido(): number | null {
+    return this.converterPagamento ? complementoEstimado(this.converterPagamento) : null;
+  }
+
+  solicitarConverter(aula: AulaResponseDTO): void {
+    if (this.acaoEmAndamento) return;
+    this.converterAula = aula;
+    this.converterValor = null;
+    this.converterValorInvalido = false;
+    this.converterErro = null;
+    this.converterPagamento = this.pagamento?.id === aula.pagamentoId ? this.pagamento : null;
+    if (this.converterPagamento === null) {
+      // Na lista do paciente a cobrança não está carregada: sem ela, o diálogo só perde a estimativa.
+      this.pagamentoService.buscar(aula.pagamentoId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: pagamento => {
+          if (this.converterAula?.id === aula.id) this.converterPagamento = pagamento;
+          this.cdr.markForCheck();
+        },
+        error: () => this.cdr.markForCheck()
+      });
+    }
+  }
+
+  cancelarConverter(): void {
+    if (this.acaoEmAndamento) return;
+    this.converterAula = null;
+  }
+
+  aoAlterarValorConversao(): void {
+    this.converterValorInvalido = false;
+    this.converterErro = null;
+  }
+
+  confirmarConverter(): void {
+    const aula = this.converterAula;
+    if (aula === null || this.acaoEmAndamento) return;
+    const valor = this.converterValor;
+    // Campo vazio chega como `null`; zero ou negativo a API recusaria com 400.
+    if (valor !== null && !(typeof valor === 'number' && valor > 0)) {
+      this.converterValorInvalido = true;
+      return;
+    }
+    this.acaoEmAndamento = true;
+    this.converterErro = null;
+    this.service.converterReserva(aula.id, valor).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ complemento }) => {
+        this.acaoEmAndamento = false;
+        this.converterAula = null;
+        const data = formatDate(aula.data, 'dd/MM/yyyy', 'pt-BR');
+        const valorComplemento = formatCurrency(complemento.valor, 'pt-BR', 'R$', 'BRL');
+        const vencimento = formatDate(complemento.dataVencimento, 'dd/MM/yyyy', 'pt-BR');
+        this.exibirSucesso(
+          `Aula de ${data} convertida. Cobrança complementar de ${valorComplemento} criada, com vencimento em ${vencimento}.`
+        );
+        this.carregar();
+      },
+      error: (err: unknown) => {
+        // O diálogo continua aberto com o motivo: 409 (horário sem vaga ou aula já convertida), 400 (valor inválido).
+        this.acaoEmAndamento = false;
+        this.converterErro = extrairMensagemErro(err, 'Erro ao converter a aula reservada.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   /** Há aula pendente, e com ela o select de profissional por aula. */

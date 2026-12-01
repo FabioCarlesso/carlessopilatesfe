@@ -71,7 +71,9 @@
               } @else if (p.aulasPacote) {
                 {{ p.aulasRealizadas ?? 0 }} de {{ p.aulasPacote }}
                 @if (temReserva(p)) {
-                  <span class="cobranca-com-reserva" title="Cobrança com reserva de horário: ajuste pela tela da reserva">· com reserva</span>
+                  <span class="cobranca-com-reserva" title="Cobrança com reserva de horário: as aulas do período de ausência ficam reservadas">
+                    · {{ p.aulasReservadas ?? 0 }} {{ p.aulasReservadas === 1 ? 'reservada' : 'reservadas' }}
+                  </span>
                 }
               } @else {
                 —

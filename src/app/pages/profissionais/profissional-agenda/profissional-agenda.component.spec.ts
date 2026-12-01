@@ -213,6 +213,16 @@ describe('ProfissionalAgendaComponent', () => {
     expect(component.erro).toBeNull();
   });
 
+  it('should tag a reserved class in the grid and say why in the list (issue #321)', async () => {
+    await setup({
+      sessoes: [],
+      aulas: [aula({ id: 40, data: '2026-05-20', horario: '09:00:00', realizada: true, reservada: true, pacienteNome: 'Ana Silva' })]
+    });
+
+    expect(todos('.calendario-grade .evento-reservada').map(chip => chip.textContent?.trim())).toEqual(['Reservada']);
+    expect(todos('.agenda-status').map(s => s.textContent?.trim())).toContain('Reservada (ausência do paciente)');
+  });
+
   it('should render the weekday header and one cell per day of the week', async () => {
     await setup();
 

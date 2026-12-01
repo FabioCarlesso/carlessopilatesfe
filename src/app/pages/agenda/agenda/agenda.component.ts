@@ -625,13 +625,19 @@ export class AgendaComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * "Atender / Evoluir" (issue #303): só na aula que não é de feriado — a API
-   * recusa o atendimento dela — e só para quem registra atendimento (`ADMIN` e
-   * `PROFISSIONAL`); a recepção continua com o "Marcar como realizada".
+   * "Atender / Evoluir" (issue #303): só na aula que não é de feriado nem
+   * reservada (issue #321) — a API recusa o atendimento das duas — e só para
+   * quem registra atendimento (`ADMIN` e `PROFISSIONAL`); a recepção continua
+   * com o "Marcar como realizada".
    */
   get podeAtender(): boolean {
     const evento = this.eventoSelecionado;
-    return evento?.origem === 'AULA' && !evento.feriado && this.authService.hasAnyRole(PAPEIS.clinica);
+    return (
+      evento?.origem === 'AULA' &&
+      !evento.feriado &&
+      !evento.reservada &&
+      this.authService.hasAnyRole(PAPEIS.clinica)
+    );
   }
 
   get rotuloAtender(): string {

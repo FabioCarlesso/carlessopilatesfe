@@ -135,6 +135,10 @@
                   <span class="evento-hora" aria-hidden="true">{{ evento.horario }}</span>
                 }
                 <span class="evento-titulo" aria-hidden="true">{{ evento.titulo }}</span>
+                <!-- Aula reservada (issue #321): o horário é do paciente ausente; a situação completa está no aria-label. -->
+                @if (evento.reservada) {
+                  <span class="evento-reservada" aria-hidden="true">Reservada</span>
+                }
               </a>
             }
           </div>

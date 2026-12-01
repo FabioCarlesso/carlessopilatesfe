@@ -63,6 +63,27 @@ export function sessoesValidas(sessoes: unknown, pacote: number): sessoes is num
 }
 
 /**
+ * Datas de um pacote de `sessoes` aulas que começa em `inicio` (`yyyy-MM-dd`): as próximas ocorrências dos dias do
+ * plano a partir do início, inclusive — as mesmas que a API gera (#243). Vazio em plano sem dias.
+ */
+export function datasDoPacote(
+  plano: Pick<PlanoResponseDTO, 'diasSemana'>,
+  inicio: string,
+  sessoes: number
+): string[] {
+  const dias = new Set((plano.diasSemana ?? []).map(dia => INDICE_DIA[dia]));
+  if (dias.size === 0 || !(sessoes > 0)) return [];
+  const datas: string[] = [];
+  let data = inicio;
+  // Uma volta completa de semanas por sessão basta: o limite só evita laço infinito com entrada inesperada.
+  for (let passos = 0; passos < sessoes * 7 + 7 && datas.length < sessoes; passos++) {
+    if (dias.has(paraData(data).getDay())) datas.push(data);
+    data = somarDias(data, 1);
+  }
+  return datas.length === sessoes ? datas : [];
+}
+
+/**
  * Última aula de um pacote de `sessoes` aulas que começa em `inicio` (`yyyy-MM-dd`): a `sessoes`-ésima ocorrência dos
  * dias do plano a partir do início, inclusive. É o `periodoFim` que a API grava (#243). `null` em plano sem dias.
  */
@@ -71,19 +92,77 @@ export function fimDoPacote(
   inicio: string,
   sessoes: number
 ): string | null {
-  const dias = new Set((plano.diasSemana ?? []).map(dia => INDICE_DIA[dia]));
-  if (dias.size === 0 || !(sessoes > 0)) return null;
-  let data = inicio;
-  let contadas = 0;
-  // Uma volta completa de semanas por sessão basta: o limite só evita laço infinito com entrada inesperada.
-  for (let passos = 0; passos < sessoes * 7 + 7; passos++) {
-    if (dias.has(paraData(data).getDay())) {
-      contadas++;
-      if (contadas === sessoes) return data;
-    }
-    data = somarDias(data, 1);
-  }
-  return null;
+  const datas = datasDoPacote(plano, inicio, sessoes);
+  return datas.length > 0 ? datas[datas.length - 1] : null;
+}
+
+/**
+ * Percentual da reserva usado só para **estimar** o valor numa cobrança que ainda não tem reserva gravada: a API não
+ * expõe a configuração (`app.cobranca.percentual-reserva`, 70 por padrão). Por isso, com reserva e sem valor editado,
+ * a tela não manda `valor` e deixa a API calcular com o percentual verdadeiro. Numa cobrança que já tem reserva, vale
+ * o `percentualReserva` dela.
+ */
+export const PERCENTUAL_RESERVA_ESTIMADO = 70;
+
+/**
+ * Quantas datas do pacote caem no período de ausência (`reservaInicio` a `reservaFim`, inclusivos): as aulas que
+ * nascem reservadas (carlessopilatesapi#263). `0` com o período incompleto ou invertido.
+ */
+export function contarReservadas(
+  plano: Pick<PlanoResponseDTO, 'diasSemana'>,
+  inicio: string,
+  sessoes: number,
+  reservaInicio: string | null | undefined,
+  reservaFim: string | null | undefined
+): number {
+  if (!reservaInicio || !reservaFim || reservaFim < reservaInicio) return 0;
+  return datasDoPacote(plano, inicio, sessoes).filter(data => data >= reservaInicio && data <= reservaFim).length;
+}
+
+/** Percentual em centésimos inteiros (70 → 7000; 66,67 → 6667), para as contas ficarem em inteiros. */
+function emCentesimos(percentual: number): number {
+  return Math.round(percentual * 100);
+}
+
+/**
+ * Valor sugerido com reserva (issue #321), a fórmula da API: `valor do plano × (normais × 100 + reservadas ×
+ * percentual) ÷ (pacote × 100)`, em 2 casas, meio para cima — multiplicando antes de dividir. R$ 400, 8 aulas, 5
+ * normais e 3 reservadas a 70%: R$ 355,00. Sem reservadas, é o {@link valorProporcional}.
+ */
+export function valorSugerido(
+  valorDoPlano: number,
+  pacote: number,
+  normais: number,
+  reservadas: number,
+  percentual: number
+): number {
+  if (!(pacote > 0) || normais < 0 || reservadas < 0 || normais + reservadas <= 0) return 0;
+  const pesos = normais * 10_000 + reservadas * emCentesimos(percentual);
+  return dividirMeioParaCima(emCentavos(valorDoPlano) * pesos, pacote * 10_000) / 100;
+}
+
+/** Valor de uma aula reservada do plano: `valor ÷ pacote × percentual`, na mesma conta da API (R$ 400/8 a 70%: R$ 35). */
+export function valorDaReservada(valorDoPlano: number, pacote: number, percentual: number): number {
+  return valorSugerido(valorDoPlano, pacote, 0, 1, percentual);
+}
+
+/**
+ * Estimativa do complemento ao converter uma aula reservada (issue #321): a diferença para a aula cheia,
+ * `valor × (100 − percentual) ÷ (normais × 100 + reservadas × percentual)`, a partir do valor da cobrança (R$ 355 com
+ * 5 + 3 a 70%: R$ 15,00). É só estimativa: a API calcula sobre o valor de cada aula gerada, e a tela deixa o valor
+ * para ela quando a recepção não informa outro. `null` sem os dados da reserva.
+ */
+export function complementoEstimado(
+  pagamento: Pick<PagamentoResponseDTO, 'valor' | 'aulasPacote' | 'aulasReservadas' | 'percentualReserva'>
+): number | null {
+  const { valor, aulasPacote, aulasReservadas, percentualReserva } = pagamento;
+  if (typeof percentualReserva !== 'number' || percentualReserva <= 0 || percentualReserva >= 100) return null;
+  if (!aulasPacote || !aulasReservadas || aulasReservadas <= 0) return null;
+  const normais = aulasPacote - aulasReservadas;
+  const p = emCentesimos(percentualReserva);
+  const denominador = normais * 10_000 + aulasReservadas * p;
+  if (denominador <= 0) return null;
+  return dividirMeioParaCima(emCentavos(valor) * (10_000 - p), denominador) / 100;
 }
 
 /** Cobrança complementar de uma aula reservada convertida (carlessopilatesapi#263): não tem pacote de aulas. */
@@ -98,15 +177,12 @@ export function temReserva(pagamento: Pick<PagamentoResponseDTO, 'reservaInicio'
 
 /**
  * A cobrança aceita "Ajustar sessões": ainda não paga (depois de paga, as aulas
- * já existem), de pacote e sem reserva. O complemento não tem pacote (a API
- * responde 422), e na cobrança com reserva o ajuste daqui mandaria o pacote sem
- * as datas de ausência — o `PATCH /pagamentos/{id}/pacote` substitui tudo e
- * apagaria a reserva em silêncio. Essa cobrança é ajustada pela tela da reserva
- * (issue #321).
+ * já existem) e de pacote — o complemento não tem pacote (a API responde 422).
+ * A cobrança com reserva também se ajusta: o diálogo reenvia as datas de
+ * ausência (issue #321), porque o `PATCH /pagamentos/{id}/pacote` substitui tudo
+ * e, sem elas, apagaria a reserva.
  */
-export function podeAjustarSessoes(
-  pagamento: Pick<PagamentoResponseDTO, 'status' | 'tipo' | 'reservaInicio'>
-): boolean {
+export function podeAjustarSessoes(pagamento: Pick<PagamentoResponseDTO, 'status' | 'tipo'>): boolean {
   const emAberto = pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
-  return emAberto && !ehComplemento(pagamento) && !temReserva(pagamento);
+  return emAberto && !ehComplemento(pagamento);
 }

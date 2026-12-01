@@ -382,6 +382,18 @@ describe('AulaAtendimentoComponent', () => {
     }));
   });
 
+  it('should not offer atendimento on a reserved class (issue #321)', async () => {
+    await setup({ aula: { ...aulaPendente, realizada: true, reservada: true } });
+
+    expect(el().querySelector('form')).toBeNull();
+    expect(texto('[data-testid="aviso-reservada"]')).toContain('reservada pela ausência do paciente');
+    expect(texto('.resumo .badge--warning')).toBe('Ausência do paciente');
+
+    component.salvar();
+    component.realizarSemEvolucao();
+    expect(aulaServiceSpy.registrarAtendimento).not.toHaveBeenCalled();
+  });
+
   it('should not offer atendimento on a holiday class', async () => {
     await setup({ aula: { ...aulaPendente, realizada: true, feriado: true } });
 

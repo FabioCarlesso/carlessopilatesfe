@@ -182,6 +182,19 @@ describe('calendario', () => {
       expect(semFlag.feriado).toBeFalse();
     });
 
+    it('should flag a reserved class with its own status label (issue #321)', () => {
+      const [reservada, comum] = mapearEventos([], [
+        aula({ id: 1, data: '2026-12-14', realizada: true, reservada: true }),
+        aula({ id: 2, data: '2026-12-16', realizada: true })
+      ]);
+
+      expect(reservada.status).toBe('REALIZADA');
+      expect(reservada.reservada).toBeTrue();
+      expect(reservada.statusLabel).toBe('Reservada (ausência do paciente)');
+      expect(reservada.atendimento).toBeNull();
+      expect(comum.reservada).toBeFalse();
+    });
+
     it('should never flag a session as holiday', () => {
       const [evento] = mapearEventos([sessao({ id: 1, dataHora: '2026-05-20T08:00' })], []);
 
