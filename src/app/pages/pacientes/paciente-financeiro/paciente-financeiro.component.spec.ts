@@ -16,6 +16,7 @@ import { PacienteService } from '../../../core/services/paciente.service';
 import { PagamentoService } from '../../../core/services/pagamento.service';
 import { PlanoService } from '../../../core/services/plano.service';
 import { CobrancaDialogComponent } from '../../../shared/components/cobranca-dialog/cobranca-dialog.component';
+import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
 
 /** Quinta-feira, 29/10/2026: fixa o "hoje" do pacote, das situações e do histórico. */
@@ -103,7 +104,13 @@ describe('PacienteFinanceiroComponent', () => {
     planoSpy = jasmine.createSpyObj('PlanoService', ['buscarAtivo', 'listar']);
     planoSpy.buscarAtivo.and.returnValue(of(opcoes.planoAtivo === undefined ? planoAtivo : opcoes.planoAtivo));
     planoSpy.listar.and.returnValue(opcoes.planos ?? of([planoAntigo, planoAtivo]));
-    pagamentoSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar', 'listarCobrancas', 'registrarCobranca']);
+    pagamentoSpy = jasmine.createSpyObj('PagamentoService', [
+      'listar',
+      'pagar',
+      'ajustarPacote',
+      'listarCobrancas',
+      'registrarCobranca'
+    ]);
     pagamentoSpy.listar.and.returnValue(opcoes.pagamentos ?? of(pagamentos));
     pagamentoSpy.listarCobrancas.and.returnValue(of([]));
     nfseSpy = jasmine.createSpyObj('NfseEmitidaService', ['listarPorPaciente']);
@@ -387,22 +394,22 @@ describe('PacienteFinanceiroComponent', () => {
 
       it('should give ADMIN pay, billing contact and classes', () => {
         const el = criar();
-        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Cobrança', 'Ver aulas']);
+        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Cobrança', 'Ver aulas']);
         expect(acoes(el, 4)).toEqual(['Ver aulas']);
-        // VENCIDO gravado não oferece a confirmação, exatamente como a lista de pagamentos.
-        expect(acoes(el, 3)).toEqual(['Cobrança', 'Ver aulas']);
+        // VENCIDO gravado não oferece a confirmação, exatamente como a lista de pagamentos, mas aceita o ajuste.
+        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Cobrança', 'Ver aulas']);
       });
 
       it('should give RECEPCAO pay and classes, without the ADMIN-only billing contact', () => {
         const el = criar({ papeis: ['RECEPCAO'] });
-        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ver aulas']);
-        expect(acoes(el, 3)).toEqual(['Ver aulas']);
+        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Ver aulas']);
+        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Ver aulas']);
       });
 
       it('should give FINANCEIRO only pay, without classes nor billing contact', () => {
         const el = criar({ papeis: ['FINANCEIRO'] });
-        expect(acoes(el, 5)).toEqual(['Confirmar pagamento']);
-        expect(acoes(el, 3)).toEqual([]);
+        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões']);
+        expect(acoes(el, 3)).toEqual(['Ajustar sessões']);
       });
 
       it('should name each row action with its due date', () => {
@@ -458,6 +465,35 @@ describe('PacienteFinanceiroComponent', () => {
         fixture.detectChanges();
         expect(el.querySelector('app-pagar-pagamento-dialog')).toBeNull();
         expect(pagamentoSpy.pagar).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('ajustar sessões (issue #320)', () => {
+      it('should adjust through the shared dialog, show the success and reload the payments', () => {
+        const el = criar();
+        pagamentoSpy.ajustarPacote.and.returnValue(of({ ...renovacao, aulasPacote: 5, valor: 200 }));
+        (linhaDoPagamento(el, 5).querySelector('.acao-ajustar') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const dialogo: AjustarSessoesDialogComponent =
+          fixture.debugElement.query(By.directive(AjustarSessoesDialogComponent)).componentInstance;
+        expect(dialogo.pagamento().id).toBe(5);
+
+        dialogo.form.controls.sessoes.setValue(5);
+        dialogo.confirmar();
+        fixture.detectChanges();
+
+        // Plano de R$ 320 / 8 aulas: 5 sessões sugerem R$ 200.
+        expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(5, { aulasPacote: 5, valor: 200 });
+        expect(el.querySelector('app-ajustar-sessoes-dialog')).toBeNull();
+        expect(texto(el.querySelector('.alert-success'))).toBe('Cobrança ajustada para 5 sessões.');
+        expect(pagamentoSpy.listar).toHaveBeenCalledTimes(2);
+      });
+
+      it('should name the action with the due date and not offer it for a paid charge', () => {
+        const el = criar();
+        expect(linhaDoPagamento(el, 3).querySelector('.acao-ajustar')?.getAttribute('aria-label'))
+          .toBe('Ajustar sessões do pagamento com vencimento em 10/07/2026');
+        expect(linhaDoPagamento(el, 4).querySelector('.acao-ajustar')).toBeNull();
       });
     });
 

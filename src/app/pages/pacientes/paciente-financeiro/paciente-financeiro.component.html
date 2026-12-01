@@ -221,6 +221,13 @@
                               Confirmar pagamento
                             </button>
                           }
+                          @if (podeAjustarSessoes(linha.pagamento)) {
+                            <button type="button" class="btn btn-sm btn-outline acao-ajustar"
+                              [attr.aria-label]="'Ajustar sessões do pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
+                              (click)="abrirAjuste(linha)">
+                              Ajustar sessões
+                            </button>
+                          }
                           @if (podeCobrar && linha.situacao !== 'PAGO') {
                             <button type="button" class="btn btn-sm btn-outline acao-cobranca"
                               [attr.aria-label]="'Cobrança do pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
@@ -379,6 +386,12 @@
       (pago)="aoConfirmarPagamento()"
       (falhou)="aoFalharPagamento()"
       (cancelar)="fecharPagar()" />
+  }
+  @if (ajustar(); as cobrancaAjuste) {
+    <app-ajustar-sessoes-dialog
+      [pagamento]="cobrancaAjuste"
+      (ajustado)="aoAjustarSessoes($event)"
+      (cancelar)="fecharAjuste()" />
   }
   @if (cobranca(); as linha) {
     <app-cobranca-dialog

@@ -36,7 +36,7 @@
     @if (renovacao) {
       <div class="alert alert-warning" data-testid="aviso-renovacao">
         <strong>Renovação de plano.</strong>
-        @if (periodoRenovacao; as periodo) {
+        @if (periodoPrevisto; as periodo) {
           Esta cobrança cobre o período de {{ periodo.inicio | date:'dd/MM/yyyy' }}
           a {{ periodo.fim | date:'dd/MM/yyyy' }}.
         }
@@ -60,11 +60,45 @@
         }
       </div>
       <div class="form-group">
+        <label for="aulasPacote">Sessões no mês *</label>
+        <input id="aulasPacote" formControlName="aulasPacote" type="number" min="1" [max]="pacoteDoPlano"
+          step="1" class="form-control" aria-describedby="aulasPacoteDica"
+          [class.is-invalid]="(sessoesForaDaFaixa || campo('aulasPacote')?.invalid) && campo('aulasPacote')?.touched" />
+        <div id="aulasPacoteDica" class="campo-dica">
+          @if (pacoteDoPlano) {
+            Pacote do plano: {{ pacoteDoPlano }} sessões. Reduza no mês em que o paciente fará menos.
+          } @else {
+            Escolha o plano para ver o pacote.
+          }
+        </div>
+        @if (sessoesForaDaFaixa && campo('aulasPacote')?.touched) {
+          <div class="invalid-feedback">Informe de 1 a {{ pacoteDoPlano }} sessões.</div>
+        }
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
         <label for="valor">Valor (R$) *</label>
         <input id="valor" formControlName="valor" type="number" min="0" step="0.01" class="form-control"
-          [class.is-invalid]="campo('valor')?.invalid && campo('valor')?.touched" />
-        @if (campo('valor')?.invalid && campo('valor')?.touched) {
+          aria-describedby="valorDica"
+          [class.is-invalid]="(campo('valor')?.invalid || valorAbaixoDoPlano) && campo('valor')?.touched" />
+        <div id="valorDica" class="campo-dica">
+          @if (valorPorSessao !== null) {
+            {{ valorPorSessao | currency:'BRL' }} por sessão.
+          }
+        </div>
+        @if (valorAbaixoDoPlano && campo('valor')?.touched) {
+          <div class="invalid-feedback" data-testid="abaixo-do-plano">
+            Com o pacote cheio, o valor não pode ser menor que o do plano ({{ planoSelecionado?.valor | currency:'BRL' }}).
+          </div>
+        } @else if (campo('valor')?.invalid && campo('valor')?.touched) {
           <div class="invalid-feedback">Valor inválido.</div>
+        }
+        @if (sugestaoPendente) {
+          <p class="campo-dica" data-testid="sugestao-pendente">
+            Valor proporcional para {{ campo('aulasPacote')?.value }} sessões: {{ valorSugerido | currency:'BRL' }}.
+            <button type="button" class="btn btn-sm btn-outline" (click)="aplicarSugestao()">Usar sugerido</button>
+          </p>
         }
       </div>
     </div>
@@ -80,6 +114,12 @@
           [class.is-invalid]="campo('dataVencimento')?.invalid && campo('dataVencimento')?.touched" />
       </div>
     </div>
+    @if (!renovacao && periodoPrevisto; as periodo) {
+      <p class="campo-dica" data-testid="periodo-previsto">
+        Período previsto: {{ periodo.inicio | date:'dd/MM/yyyy' }} a {{ periodo.fim | date:'dd/MM/yyyy' }}
+        ({{ periodo.sessoes }} {{ periodo.sessoes === 1 ? 'sessão' : 'sessões' }}, última aula do pacote).
+      </p>
+    }
     <div class="form-actions">
       <button type="submit" class="btn btn-primary" [disabled]="salvando">
         {{ salvando ? 'Salvando...' : 'Salvar' }}

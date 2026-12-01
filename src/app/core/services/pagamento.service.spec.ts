@@ -83,6 +83,16 @@ describe('PagamentoService', () => {
     });
   });
 
+  describe('ajustarPacote', () => {
+    it('should PATCH the sessions and optional value of the charge', () => {
+      service.ajustarPacote(7, { aulasPacote: 5, valor: 230 }).subscribe(p => expect(p.id).toBe(1));
+      const req = httpMock.expectOne(r => r.url === '/api/pagamentos/7/pacote');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ aulasPacote: 5, valor: 230 });
+      req.flush(mockPagamento);
+    });
+  });
+
   describe('listarTodos', () => {
     const pagina = {
       content: [mockPagamento],

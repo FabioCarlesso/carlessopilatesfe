@@ -26,6 +26,7 @@ import { CarregandoComponent } from '../../../shared/components/carregando/carre
 import { CobrancaDialogComponent } from '../../../shared/components/cobranca-dialog/cobranca-dialog.component';
 import { GraficoProporcaoComponent } from '../../../shared/components/grafico-proporcao/grafico-proporcao.component';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
+import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 import { hojeIso } from '../../../shared/utils/calendario';
 import { SegmentoProporcao } from '../../../shared/utils/grafico-proporcao';
@@ -84,7 +85,8 @@ const TITULO_PACOTE: Record<SituacaoPacote, string> = {
     CobrancaDialogComponent,
     GraficoProporcaoComponent,
     LocalDatePipe,
-    PagarPagamentoDialogComponent
+    PagarPagamentoDialogComponent,
+    AjustarSessoesDialogComponent
   ],
   templateUrl: './paciente-financeiro.component.html',
   styleUrl: './paciente-financeiro.component.scss',
@@ -131,6 +133,8 @@ export class PacienteFinanceiroComponent implements OnInit {
 
   /** Pagamento com o diálogo de confirmação aberto. */
   readonly pagarId = signal<number | null>(null);
+  /** Cobrança com o diálogo "Ajustar sessões" aberto (issue #320). */
+  readonly ajustar = signal<PagamentoResponseDTO | null>(null);
   /** Linha com o diálogo de cobrança aberto. */
   readonly cobranca = signal<PagamentoNoHistorico | null>(null);
 
@@ -237,6 +241,26 @@ export class PacienteFinanceiroComponent implements OnInit {
   aoFalharPagamento(): void {
     this.pagarId.set(null);
     this.erroAcao.set('Erro ao confirmar pagamento.');
+  }
+
+  /** Só a cobrança ainda não paga tem as sessões ajustáveis: depois de paga, as aulas já existem. */
+  podeAjustarSessoes(pagamento: PagamentoResponseDTO): boolean {
+    return pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
+  }
+
+  abrirAjuste(linha: PagamentoNoHistorico): void {
+    this.erroAcao.set(null);
+    this.ajustar.set(linha.pagamento);
+  }
+
+  fecharAjuste(): void {
+    this.ajustar.set(null);
+  }
+
+  aoAjustarSessoes(pagamento: PagamentoResponseDTO): void {
+    this.ajustar.set(null);
+    this.exibirSucesso(`Cobrança ajustada para ${pagamento.aulasPacote ?? '?'} sessões.`);
+    this.recarregarPagamentos();
   }
 
   abrirCobranca(linha: PagamentoNoHistorico): void {

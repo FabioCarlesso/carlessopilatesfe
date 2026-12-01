@@ -8,8 +8,10 @@ import { isOnPush } from '../../../../testing/onpush';
 import { PagamentoListComponent } from './pagamento-list.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { PagamentoService } from '../../../core/services/pagamento.service';
-import { PagamentoResponseDTO } from '../../../core/models/plano';
+import { PlanoService } from '../../../core/services/plano.service';
+import { PagamentoResponseDTO, PlanoResponseDTO } from '../../../core/models/plano';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
+import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
 
 const mockPagamento: PagamentoResponseDTO = {
@@ -18,20 +20,29 @@ const mockPagamento: PagamentoResponseDTO = {
   periodoInicio: '2026-05-01', periodoFim: '2026-05-31'
 };
 
+const mockPlano: PlanoResponseDTO = {
+  id: 1, pacienteId: 10, tipo: 'MENSAL', valor: 400, frequenciaSemanal: 'DUAS_VEZES',
+  dataInicio: '2026-05-01', diasSemana: ['MONDAY', 'WEDNESDAY'], ativo: true, horario: null
+};
+
 describe('PagamentoListComponent', () => {
   let component: PagamentoListComponent;
   let fixture: ComponentFixture<PagamentoListComponent>;
   let serviceSpy: jasmine.SpyObj<PagamentoService>;
+  let planoSpy: jasmine.SpyObj<PlanoService>;
 
   beforeEach(async () => {
-    serviceSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar']);
+    serviceSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar', 'ajustarPacote']);
     serviceSpy.listar.and.returnValue(of([mockPagamento]));
+    planoSpy = jasmine.createSpyObj('PlanoService', ['listar']);
+    planoSpy.listar.and.returnValue(of([mockPlano]));
 
     await TestBed.configureTestingModule({
       imports: [PagamentoListComponent, RouterTestingModule],
       providers: [
         provideLocalePtBr(),
         { provide: PagamentoService, useValue: serviceSpy },
+        { provide: PlanoService, useValue: planoSpy },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: (key: string) => key === 'pacienteId' ? '10' : null } } } }
       ]
     }).compileComponents();
@@ -212,5 +223,63 @@ describe('PagamentoListComponent', () => {
     const cta = el.querySelector('.empty-state__acoes a');
     expect(cta?.textContent?.trim()).toBe('Novo Pagamento');
     expect(cta?.getAttribute('href')).toBe('/pagamentos/novo/10');
+  });
+
+  describe('ajustar sessões (issue #320)', () => {
+    const linhas = () => Array.from(fixture.nativeElement.querySelectorAll('table.table tbody tr') as NodeListOf<HTMLElement>);
+    const botaoAjustar = (linha: HTMLElement) => linha.querySelector('.acao-ajustar') as HTMLButtonElement | null;
+
+    it('should offer the adjustment only for unpaid charges', () => {
+      serviceSpy.listar.and.returnValue(of([
+        mockPagamento,
+        { ...mockPagamento, id: 2, status: 'VENCIDO' as const },
+        { ...mockPagamento, id: 3, status: 'PAGO' as const, dataPagamento: '2026-05-05' }
+      ]));
+      component.carregar();
+      fixture.detectChanges();
+
+      expect(linhas().map(l => !!botaoAjustar(l))).toEqual([true, true, false]);
+      expect(botaoAjustar(linhas()[0])?.getAttribute('aria-label')).toContain('10/05/2026');
+    });
+
+    it('should show the charge package as "X de N"', () => {
+      serviceSpy.listar.and.returnValue(of([
+        { ...mockPagamento, aulasPacote: 5, aulasRealizadas: 2 },
+        { ...mockPagamento, id: 2 }
+      ]));
+      component.carregar();
+      fixture.detectChanges();
+
+      expect(linhas().map(l => l.querySelector('.coluna-aulas')?.textContent?.trim())).toEqual(['2 de 5', '—']);
+    });
+
+    it('should open the dialog, reload the list and confirm after adjusting', () => {
+      const ajustado = { ...mockPagamento, aulasPacote: 5, valor: 250, periodoFim: '2026-05-18' };
+      serviceSpy.ajustarPacote.and.returnValue(of(ajustado));
+      botaoAjustar(linhas()[0])!.click();
+      fixture.detectChanges();
+
+      const dialogo: AjustarSessoesDialogComponent =
+        fixture.debugElement.query(By.directive(AjustarSessoesDialogComponent)).componentInstance;
+      dialogo.form.controls.sessoes.setValue(5);
+      dialogo.confirmar();
+      fixture.detectChanges();
+
+      expect(serviceSpy.ajustarPacote).toHaveBeenCalledOnceWith(1, { aulasPacote: 5, valor: 250 });
+      expect(component.ajustar).toBeNull();
+      expect(component.sucesso).toBe('Cobrança ajustada para 5 sessões.');
+      expect(serviceSpy.listar).toHaveBeenCalledTimes(2);
+    });
+
+    it('should close the dialog on cancel without reloading', () => {
+      botaoAjustar(linhas()[0])!.click();
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('app-ajustar-sessoes-dialog .dialog-actions .btn-outline') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.ajustar).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-ajustar-sessoes-dialog')).toBeNull();
+      expect(serviceSpy.listar).toHaveBeenCalledTimes(1);
+    });
   });
 });
