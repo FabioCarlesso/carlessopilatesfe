@@ -28,6 +28,7 @@ import { GraficoProporcaoComponent } from '../../../shared/components/grafico-pr
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
 import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
+import { ExcluirPagamentoDialogComponent } from '../../../shared/components/excluir-pagamento-dialog/excluir-pagamento-dialog.component';
 import { LocalDatePipe } from '../../../shared/pipes/local-date.pipe';
 import { hojeIso } from '../../../shared/utils/calendario';
 import { SegmentoProporcao } from '../../../shared/utils/grafico-proporcao';
@@ -44,7 +45,7 @@ import {
 import { normalizarHora } from '../../../shared/utils/hora';
 import { descreverAtraso, diasEmAtraso } from '../../../shared/utils/inadimplencia';
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
-import { podeAjustarSessoes } from '../../../shared/utils/cobranca-proporcional';
+import { podeAjustarSessoes, podeExcluirPagamento } from '../../../shared/utils/cobranca-proporcional';
 import { podeCorrigirPagamento } from '../../../shared/utils/correcao-pagamento';
 
 /** Linha das tabelas de pagamentos com a situação já calculada para hoje. */
@@ -90,7 +91,8 @@ const TITULO_PACOTE: Record<SituacaoPacote, string> = {
     LocalDatePipe,
     PagarPagamentoDialogComponent,
     AjustarSessoesDialogComponent,
-    CorrigirPagamentoDialogComponent
+    CorrigirPagamentoDialogComponent,
+    ExcluirPagamentoDialogComponent
   ],
   templateUrl: './paciente-financeiro.component.html',
   styleUrl: './paciente-financeiro.component.scss',
@@ -141,6 +143,8 @@ export class PacienteFinanceiroComponent implements OnInit {
   readonly ajustar = signal<PagamentoResponseDTO | null>(null);
   /** Pagamento pago com o diálogo "Corrigir" aberto (issue #322). */
   readonly corrigir = signal<PagamentoResponseDTO | null>(null);
+  /** Cobrança com o diálogo "Excluir" aberto (issue #330). */
+  readonly excluir = signal<PagamentoResponseDTO | null>(null);
   /** Linha com o diálogo de cobrança aberto. */
   readonly cobranca = signal<PagamentoNoHistorico | null>(null);
 
@@ -286,6 +290,26 @@ export class PacienteFinanceiroComponent implements OnInit {
   aoCorrigirPagamento(): void {
     this.corrigir.set(null);
     this.exibirSucesso('Pagamento corrigido.');
+    this.recarregarPagamentos();
+  }
+
+  /** "Excluir" (issue #330): cobrança em aberto de pacote; a rota já é só da área de cobrança. */
+  podeExcluir(pagamento: PagamentoResponseDTO): boolean {
+    return podeExcluirPagamento(pagamento);
+  }
+
+  abrirExclusao(linha: PagamentoNoHistorico): void {
+    this.erroAcao.set(null);
+    this.excluir.set(linha.pagamento);
+  }
+
+  fecharExclusao(): void {
+    this.excluir.set(null);
+  }
+
+  aoExcluirPagamento(): void {
+    this.excluir.set(null);
+    this.exibirSucesso('Cobrança excluída.');
     this.recarregarPagamentos();
   }
 

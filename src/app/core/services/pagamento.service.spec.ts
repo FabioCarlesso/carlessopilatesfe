@@ -93,6 +93,17 @@ describe('PagamentoService', () => {
     });
   });
 
+  describe('excluir', () => {
+    it('should DELETE /api/pagamentos/:id (issue #330)', () => {
+      let concluido = false;
+      service.excluir(7).subscribe(() => (concluido = true));
+      const req = httpMock.expectOne('/api/pagamentos/7');
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      expect(concluido).toBeTrue();
+    });
+  });
+
   describe('corrigir', () => {
     it('should PATCH the corrected value, the reduced package and the reason', () => {
       service.corrigir(34, { valor: 800, aulasPacote: 4, motivo: 'Importado com 5 aulas' }).subscribe(p => expect(p.id).toBe(1));

@@ -17,6 +17,7 @@ import { PagamentoService } from '../../../core/services/pagamento.service';
 import { PlanoService } from '../../../core/services/plano.service';
 import { CobrancaDialogComponent } from '../../../shared/components/cobranca-dialog/cobranca-dialog.component';
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
+import { ExcluirPagamentoDialogComponent } from '../../../shared/components/excluir-pagamento-dialog/excluir-pagamento-dialog.component';
 import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
 import { AulaService } from '../../../core/services/aula.service';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
@@ -114,7 +115,8 @@ describe('PacienteFinanceiroComponent', () => {
       'listarCobrancas',
       'registrarCobranca',
       'corrigir',
-      'listarCorrecoes'
+      'listarCorrecoes',
+      'excluir'
     ]);
     pagamentoSpy.listar.and.returnValue(opcoes.pagamentos ?? of(pagamentos));
     pagamentoSpy.listarCobrancas.and.returnValue(of([]));
@@ -403,23 +405,23 @@ describe('PacienteFinanceiroComponent', () => {
 
       it('should give ADMIN pay, billing contact and classes', () => {
         const el = criar();
-        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Cobrança', 'Ver aulas']);
+        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Cobrança', 'Excluir', 'Ver aulas']);
         expect(acoes(el, 4)).toEqual(['Corrigir', 'Ver aulas']);
         // VENCIDO gravado não oferece a confirmação, exatamente como a lista de pagamentos, mas aceita o ajuste.
-        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Cobrança', 'Ver aulas']);
+        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Cobrança', 'Excluir', 'Ver aulas']);
       });
 
       it('should give RECEPCAO pay and classes, without the ADMIN-only billing contact', () => {
         const el = criar({ papeis: ['RECEPCAO'] });
-        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Ver aulas']);
-        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Ver aulas']);
+        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Excluir', 'Ver aulas']);
+        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Excluir', 'Ver aulas']);
         expect(acoes(el, 4)).toEqual(['Ver aulas']);
       });
 
       it('should give FINANCEIRO only pay, without classes nor billing contact', () => {
         const el = criar({ papeis: ['FINANCEIRO'] });
-        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões']);
-        expect(acoes(el, 3)).toEqual(['Ajustar sessões']);
+        expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Excluir']);
+        expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Excluir']);
         expect(acoes(el, 4)).toEqual([]);
       });
 
@@ -517,6 +519,69 @@ describe('PacienteFinanceiroComponent', () => {
         expect(linhaDoPagamento(el, 3).querySelector('.acao-ajustar')?.getAttribute('aria-label'))
           .toBe('Ajustar sessões do pagamento com vencimento em 10/07/2026');
         expect(linhaDoPagamento(el, 4).querySelector('.acao-ajustar')).toBeNull();
+      });
+    });
+
+    describe('excluir cobrança (issue #330)', () => {
+      function abrirExclusao(el: HTMLElement, id: number): void {
+        (linhaDoPagamento(el, id).querySelector('.acao-excluir') as HTMLButtonElement).click();
+        fixture.detectChanges();
+      }
+
+      it('should offer it only for open package charges, named with the due date', () => {
+        const el = criar({
+          pagamentos: of([
+            ...pagamentos,
+            pagamento({ id: 6, status: 'PENDENTE', valor: 15, tipo: 'COMPLEMENTO', periodoInicio: '2026-10-15', periodoFim: '2026-10-15' })
+          ])
+        });
+        expect(linhaDoPagamento(el, 3).querySelector('.acao-excluir')?.getAttribute('aria-label'))
+          .toBe('Excluir cobrança com vencimento em 10/07/2026');
+        expect(linhaDoPagamento(el, 5).querySelector('.acao-excluir')).not.toBeNull();
+        expect(linhaDoPagamento(el, 4).querySelector('.acao-excluir')).toBeNull();
+        expect(linhaDoPagamento(el, 6).querySelector('.acao-excluir')).toBeNull();
+      });
+
+      it('should delete through the shared dialog, show the success and reload the payments', () => {
+        const el = criar();
+        pagamentoSpy.excluir.and.returnValue(of(undefined));
+        abrirExclusao(el, 3);
+        const dialogo: ExcluirPagamentoDialogComponent =
+          fixture.debugElement.query(By.directive(ExcluirPagamentoDialogComponent)).componentInstance;
+        expect(dialogo.pagamento().id).toBe(3);
+
+        (el.querySelector('app-excluir-pagamento-dialog .dialog-actions .btn-danger') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(pagamentoSpy.excluir).toHaveBeenCalledOnceWith(3);
+        expect(el.querySelector('app-excluir-pagamento-dialog')).toBeNull();
+        expect(texto(el.querySelector('.alert-success'))).toBe('Cobrança excluída.');
+        expect(pagamentoSpy.listar).toHaveBeenCalledTimes(2);
+      });
+
+      it('should close on cancel without calling the API', () => {
+        const el = criar();
+        abrirExclusao(el, 5);
+        (el.querySelector('app-excluir-pagamento-dialog .dialog-actions .btn-outline') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(el.querySelector('app-excluir-pagamento-dialog')).toBeNull();
+        expect(pagamentoSpy.excluir).not.toHaveBeenCalled();
+        expect(pagamentoSpy.listar).toHaveBeenCalledTimes(1);
+      });
+
+      it('should keep the dialog with the API reason and reload the list behind it on a refusal', () => {
+        const el = criar();
+        pagamentoSpy.excluir.and.returnValue(
+          throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'Pagamento já pago não pode ser excluído' } }))
+        );
+        abrirExclusao(el, 5);
+        (el.querySelector('app-excluir-pagamento-dialog .dialog-actions .btn-danger') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(texto(el.querySelector('app-excluir-pagamento-dialog .alert-danger')))
+          .toBe('Pagamento já pago não pode ser excluído');
+        expect(pagamentoSpy.listar).toHaveBeenCalledTimes(2);
       });
     });
 

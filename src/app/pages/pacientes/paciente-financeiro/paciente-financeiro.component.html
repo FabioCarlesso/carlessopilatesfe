@@ -220,7 +220,7 @@
                       <td>{{ linha.pagamento.dataVencimento | localDate }}</td>
                       <td>{{ linha.pagamento.dataPagamento ? (linha.pagamento.dataPagamento | localDate) : '—' }}</td>
                       <td>{{ linha.atraso }}</td>
-                      <td>
+                      <td class="acoes-cell">
                         <div class="acoes">
                           @if (linha.pagamento.status === 'PENDENTE') {
                             <button type="button" class="btn btn-sm btn-secondary acao-pagar"
@@ -248,6 +248,13 @@
                               [attr.aria-label]="'Cobrança do pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
                               (click)="abrirCobranca(linha)">
                               Cobrança
+                            </button>
+                          }
+                          @if (podeExcluir(linha.pagamento)) {
+                            <button type="button" class="btn btn-sm btn-danger acao-excluir"
+                              [attr.aria-label]="'Excluir cobrança com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
+                              (click)="abrirExclusao(linha)">
+                              Excluir
                             </button>
                           }
                           @if (podeVerAulas) {
@@ -432,6 +439,13 @@
       [pagamento]="cobrancaAjuste"
       (ajustado)="aoAjustarSessoes($event)"
       (cancelar)="fecharAjuste()" />
+  }
+  @if (excluir(); as pagamentoExcluir) {
+    <app-excluir-pagamento-dialog
+      [pagamento]="pagamentoExcluir"
+      (excluido)="aoExcluirPagamento()"
+      (recusado)="recarregarPagamentos()"
+      (cancelar)="fecharExclusao()" />
   }
   @if (corrigir(); as pagamentoCorrigir) {
     <app-corrigir-pagamento-dialog
