@@ -88,8 +88,11 @@
     itemLabel="pacientes"
     [pageSizeOptions]="pageSizeOptions"
     (pageSizeChange)="alterarTamanhoPagina($event)" />
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap paciente-table-wrap" tabindex="0" role="region" aria-label="Lista de pacientes">
-    <table class="table paciente-table">
+    <table class="table table-sticky-first-col paciente-table">
       <thead>
         <tr>
           <th app-sortable campo="nome" [ordenacao]="ordenacao" (ordenar)="ordenar($event)">Nome</th>

@@ -66,6 +66,13 @@
       do paciente não muda.
     </p>
   }
+  <!-- Entre 641px e 768px a tabela ainda não virou card e rola: o aviso só
+  existe enquanto ela é tabela (issue #327). -->
+  @if (!modoCard) {
+    <p class="table-scroll-hint">
+      Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+    </p>
+  }
   <div class="table-wrap" [attr.tabindex]="modoCard ? null : 0"
     [attr.role]="modoCard ? null : 'region'" [attr.aria-label]="modoCard ? null : 'Lista de aulas'">
     <table class="table">

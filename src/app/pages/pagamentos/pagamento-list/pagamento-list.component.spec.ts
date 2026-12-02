@@ -15,6 +15,7 @@ import { AjustarSessoesDialogComponent } from '../../../shared/components/ajusta
 import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
 import { AulaService } from '../../../core/services/aula.service';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
+import { problemasNaTabela } from '../../../../testing/tabela';
 
 const mockPagamento: PagamentoResponseDTO = {
   id: 1, pacienteId: 10, pacienteNome: 'Ana Silva', planoId: 1, valor: 250, status: 'PENDENTE',
@@ -108,6 +109,11 @@ describe('PagamentoListComponent', () => {
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table.table');
     expect(table).toBeTruthy();
     expect(table.parentElement?.classList.contains('table-wrap')).toBeTrue();
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', () => {
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   it('should load pagamentos on init', () => {

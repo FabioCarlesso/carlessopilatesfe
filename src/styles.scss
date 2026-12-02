@@ -574,10 +574,34 @@ select.form-control-sm {
     background: var(--bg-sunken);
   }
 
+  // Ações da linha (issue #327): `<td class="acoes-cell"><div class="acoes">`.
+  // O flex mora no `div`, nunca no `td`: com `display: flex` a célula deixa de
+  // ser `table-cell`, a altura dela para de empurrar a da linha e os botões que
+  // quebram vazam por cima da linha seguinte — e o `.table-wrap`, que já tem
+  // `overflow-x: auto` (e por isso `overflow-y` automático), ganha uma barra de
+  // rolagem vertical. Dentro de uma célula de verdade a quebra é segura: a linha
+  // cresce junto. Por isso o padrão é `wrap` — com quatro ou cinco ações (o
+  // financeiro do paciente) a coluna passaria de 500px e faria a tabela rolar
+  // no desktop —, e a tela que prefere uma linha só, com `min-width` na tabela
+  // e rolagem no `.table-wrap`, acrescenta `flex-wrap: nowrap` no próprio SCSS.
+  // O `nowrap` da célula só impede que o rótulo de um botão quebre no meio.
+  .acoes-cell {
+    white-space: nowrap;
+  }
+
   .acoes {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--sp-2);
+  }
+
+  // Guarda: se uma tela nova voltar a pôr `class="acoes"` no próprio `td`, a
+  // célula continua célula — os botões ficam em linha, sem vazar. O padrão
+  // continua sendo o `div` acima; `src/testing/tabela.ts` acusa o desvio.
+  td.acoes,
+  th.acoes {
+    display: table-cell;
   }
 }
 

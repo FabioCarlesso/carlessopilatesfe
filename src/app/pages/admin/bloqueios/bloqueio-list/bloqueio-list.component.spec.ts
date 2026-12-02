@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../../core/models/bloqueio-agenda';
 import { BloqueioAgendaService } from '../../../../core/services/bloqueio-agenda.service';
 import { BloqueioListComponent } from './bloqueio-list.component';
+import { problemasNaTabela } from '../../../../../testing/tabela';
 
 /** Quarta-feira, 20/05/2026: fixa o ano corrente que abre a tela. */
 const HOJE = new Date(2026, 4, 20, 9, 0);
@@ -91,6 +92,13 @@ describe('BloqueioListComponent', () => {
       .toEqual(['01/06/2026 a 03/06/2026', 'Outro', 'Das 08:00 às 12:00', 'Manutenção dos equipamentos']);
     expect(Array.from(linhas[1].querySelectorAll('td')).map(td => td.textContent?.trim()).slice(0, 4))
       .toEqual(['25/12/2026', 'Feriado', 'Dia inteiro', 'Natal']);
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', async () => {
+    await setup();
+
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   // Bloqueio sem tipo (API anterior à #244) é "Outro"; o feriado ganha a cor

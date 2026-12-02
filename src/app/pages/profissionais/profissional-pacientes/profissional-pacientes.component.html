@@ -22,8 +22,11 @@
     <p class="pacientes-total" role="status">
       {{ totalElementos }} {{ totalElementos === 1 ? 'paciente' : 'pacientes' }}
     </p>
+    <p class="table-scroll-hint">
+      Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+    </p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Pacientes do profissional">
-      <table class="table">
+      <table class="table table-sticky-first-col">
         <thead>
           <tr>
             <th>Nome</th>

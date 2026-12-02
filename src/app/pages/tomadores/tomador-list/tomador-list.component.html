@@ -51,8 +51,11 @@
 }
 
 @if (!loading && tomadores.length > 0) {
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Lista de tomadores">
-    <table class="table">
+    <table class="table table-sticky-first-col">
       <thead>
         <tr>
           <th>Nome</th>
@@ -69,9 +72,11 @@
             <td>{{ documento(t.cpfCnpj) }}</td>
             <td>{{ t.quantidadePacientes }}</td>
             <td>{{ t.ativo ? 'Ativo' : 'Inativo' }}</td>
-            <td class="acoes">
-              <a [routerLink]="['/tomadores', t.id]" class="btn btn-sm btn-outline">Ver</a>
-              <a [routerLink]="['/tomadores', t.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
+            <td class="acoes-cell">
+              <div class="acoes">
+                <a [routerLink]="['/tomadores', t.id]" class="btn btn-sm btn-outline">Ver</a>
+                <a [routerLink]="['/tomadores', t.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
+              </div>
             </td>
           </tr>
         }

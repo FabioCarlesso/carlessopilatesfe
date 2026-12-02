@@ -28,8 +28,11 @@
     itemLabel="usuários"
     [pageSizeOptions]="pageSizeOptions"
     (pageSizeChange)="alterarTamanhoPagina($event)" />
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Lista de usuários">
-    <table class="table">
+    <table class="table table-sticky-first-col">
       <thead>
         <tr>
           <th app-sortable campo="name" [ordenacao]="ordenacao" (ordenar)="ordenar($event)">Nome</th>
@@ -53,23 +56,25 @@
                 <span class="status status--inativo">Inativo</span>
               }
             </td>
-            <td class="acoes">
-              <a [routerLink]="['/admin/usuarios', u.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
-              @if (u.ativo) {
-                <button
-                  class="btn btn-sm btn-warning"
-                  [disabled]="isUsuarioAtual(u)"
-                  [title]="isUsuarioAtual(u) ? 'Você não pode inativar a própria conta' : ''"
-                  (click)="confirmarAcao('inativar', u)">
-                  Inativar
-                </button>
-              } @else {
-                <button
-                  class="btn btn-sm btn-success"
-                  (click)="confirmarAcao('ativar', u)">
-                  Reativar
-                </button>
-              }
+            <td class="acoes-cell">
+              <div class="acoes">
+                <a [routerLink]="['/admin/usuarios', u.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
+                @if (u.ativo) {
+                  <button
+                    class="btn btn-sm btn-warning"
+                    [disabled]="isUsuarioAtual(u)"
+                    [title]="isUsuarioAtual(u) ? 'Você não pode inativar a própria conta' : ''"
+                    (click)="confirmarAcao('inativar', u)">
+                    Inativar
+                  </button>
+                } @else {
+                  <button
+                    class="btn btn-sm btn-success"
+                    (click)="confirmarAcao('ativar', u)">
+                    Reativar
+                  </button>
+                }
+              </div>
             </td>
           </tr>
         }
