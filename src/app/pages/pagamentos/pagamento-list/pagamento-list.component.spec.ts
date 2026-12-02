@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, DestroyRef } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -12,6 +13,7 @@ import { PlanoService } from '../../../core/services/plano.service';
 import { PagamentoResponseDTO, PlanoResponseDTO } from '../../../core/models/plano';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
+import { ExcluirPagamentoDialogComponent } from '../../../shared/components/excluir-pagamento-dialog/excluir-pagamento-dialog.component';
 import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
 import { AulaService } from '../../../core/services/aula.service';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
@@ -36,7 +38,7 @@ describe('PagamentoListComponent', () => {
   let aulaSpy: jasmine.SpyObj<AulaService>;
 
   beforeEach(async () => {
-    serviceSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar', 'ajustarPacote', 'corrigir', 'listarCorrecoes']);
+    serviceSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar', 'ajustarPacote', 'corrigir', 'listarCorrecoes', 'excluir']);
     serviceSpy.listarCorrecoes.and.returnValue(of([]));
     aulaSpy = jasmine.createSpyObj('AulaService', ['listarPorPagamento']);
     aulaSpy.listarPorPagamento.and.returnValue(of([]));
@@ -356,6 +358,74 @@ describe('PagamentoListComponent', () => {
       expect(component.sucesso).toBe('Pagamento corrigido.');
       // Carga inicial, a do `listar()` do teste e a recarga depois da correção.
       expect(serviceSpy.listar).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('excluir cobrança (issue #330)', () => {
+    const linhas = () => Array.from(fixture.nativeElement.querySelectorAll('table.table tbody tr') as NodeListOf<HTMLElement>);
+    const botaoExcluir = (linha: HTMLElement) => linha.querySelector('.acao-excluir') as HTMLButtonElement | null;
+    const dialogoEl = () => fixture.nativeElement.querySelector('app-excluir-pagamento-dialog') as HTMLElement | null;
+
+    function abrir(): void {
+      botaoExcluir(linhas()[0])!.click();
+      fixture.detectChanges();
+    }
+
+    it('should offer it only for open package charges', () => {
+      serviceSpy.listar.and.returnValue(of([
+        mockPagamento,
+        { ...mockPagamento, id: 2, status: 'VENCIDO' as const },
+        { ...mockPagamento, id: 3, status: 'PAGO' as const, dataPagamento: '2026-05-05' },
+        { ...mockPagamento, id: 4, tipo: 'COMPLEMENTO' as const }
+      ]));
+      component.carregar();
+      fixture.detectChanges();
+
+      expect(linhas().map(l => !!botaoExcluir(l))).toEqual([true, true, false, false]);
+      expect(botaoExcluir(linhas()[0])?.getAttribute('aria-label')).toBe('Excluir cobrança com vencimento em 10/05/2026');
+      expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
+    });
+
+    it('should open the dialog for the row and close it on cancel without calling the API', () => {
+      abrir();
+      const dialogo: ExcluirPagamentoDialogComponent =
+        fixture.debugElement.query(By.directive(ExcluirPagamentoDialogComponent)).componentInstance;
+      expect(dialogo.pagamento()).toEqual(mockPagamento);
+
+      (dialogoEl()!.querySelector('.dialog-actions .btn-outline') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.excluir).toBeNull();
+      expect(dialogoEl()).toBeNull();
+      expect(serviceSpy.excluir).not.toHaveBeenCalled();
+      expect(serviceSpy.listar).toHaveBeenCalledTimes(1);
+    });
+
+    it('should delete, reload the list and confirm', () => {
+      serviceSpy.excluir.and.returnValue(of(undefined));
+      abrir();
+      serviceSpy.listar.and.returnValue(of([]));
+      (dialogoEl()!.querySelector('.dialog-actions .btn-danger') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(serviceSpy.excluir).toHaveBeenCalledOnceWith(1);
+      expect(component.excluir).toBeNull();
+      expect(component.sucesso).toBe('Cobrança excluída.');
+      expect(serviceSpy.listar).toHaveBeenCalledTimes(2);
+      expect(component.pagamentos).toEqual([]);
+    });
+
+    it('should keep the dialog with the API reason and reload the list on a refusal', () => {
+      serviceSpy.excluir.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 422, error: { detail: 'Cobrança complementar não pode ser excluída' } }))
+      );
+      abrir();
+      (dialogoEl()!.querySelector('.dialog-actions .btn-danger') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(dialogoEl()!.querySelector('.alert-danger')?.textContent?.trim()).toBe('Cobrança complementar não pode ser excluída');
+      expect(component.excluir).not.toBeNull();
+      expect(serviceSpy.listar).toHaveBeenCalledTimes(2);
     });
   });
 });

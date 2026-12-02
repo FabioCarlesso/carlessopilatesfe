@@ -8,6 +8,7 @@ import {
   valorSugerido,
   ehComplemento,
   podeAjustarSessoes,
+  podeExcluirPagamento,
   temReserva,
   fimDoPacote,
   sessoesValidas,
@@ -95,6 +96,18 @@ describe('cobranca-proporcional', () => {
     it('devolve null sem dias ou sem sessões', () => {
       expect(fimDoPacote({ diasSemana: [] }, '2026-03-02', 5)).toBeNull();
       expect(fimDoPacote({ diasSemana: ['MONDAY'] }, '2026-03-02', 0)).toBeNull();
+    });
+  });
+
+  describe('podeExcluirPagamento (issue #330)', () => {
+    it('aceita só cobrança de pacote ainda não paga', () => {
+      expect(podeExcluirPagamento({ status: 'PENDENTE' })).toBeTrue();
+      expect(podeExcluirPagamento({ status: 'VENCIDO', tipo: 'PACOTE' })).toBeTrue();
+      expect(podeExcluirPagamento({ status: 'PAGO', tipo: 'PACOTE' })).toBeFalse();
+    });
+
+    it('recusa o complemento, que a API responde com 422', () => {
+      expect(podeExcluirPagamento({ status: 'PENDENTE', tipo: 'COMPLEMENTO' })).toBeFalse();
     });
   });
 

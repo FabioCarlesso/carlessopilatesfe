@@ -109,6 +109,13 @@
                     Corrigir
                   </button>
                 }
+                @if (podeExcluir(p)) {
+                  <button type="button" class="btn btn-sm btn-danger acao-excluir"
+                    [attr.aria-label]="'Excluir cobrança com vencimento em ' + (p.dataVencimento | date:'dd/MM/yyyy')"
+                    (click)="abrirExclusao(p)">
+                    Excluir
+                  </button>
+                }
                 @if (authService.hasAnyRole(papeis.agenda)) {
                   <a [routerLink]="['/aulas/pagamento', p.id]" class="btn btn-sm btn-outline">Ver Aulas</a>
                 }
@@ -141,6 +148,14 @@
     [pagamento]="pagamentoCorrigir"
     (corrigido)="aoCorrigirPagamento()"
     (cancelar)="cancelarCorrecao()" />
+}
+
+@if (excluir; as pagamentoExcluir) {
+  <app-excluir-pagamento-dialog
+    [pagamento]="pagamentoExcluir"
+    (excluido)="aoExcluirPagamento()"
+    (recusado)="carregar()"
+    (cancelar)="cancelarExclusao()" />
 }
 
 @if (pagarId !== null) {

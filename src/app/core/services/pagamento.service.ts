@@ -64,6 +64,16 @@ export class PagamentoService {
   }
 
   /**
+   * Apaga uma cobrança `PENDENTE` ou `VENCIDO` de pacote, junto com os contatos
+   * de cobrança dela (issue #330, carlessopilatesapi#272). A API responde `409`
+   * ao pagamento pago ou com aula vinculada, `422` ao complemento e `404` ao que
+   * já não existe, sempre com o motivo no corpo do erro.
+   */
+  excluir(pagamentoId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/pagamentos/${pagamentoId}`);
+  }
+
+  /**
    * Corrige valor e, opcionalmente, reduz o pacote de um pagamento já `PAGO`
    * (issue #322, carlessopilatesapi#267, só `ADMIN`). A API recusa com `409` a
    * redução que apagaria aula realizada, de feriado, com sessão ou convertida, e

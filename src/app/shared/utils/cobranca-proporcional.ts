@@ -186,3 +186,14 @@ export function podeAjustarSessoes(pagamento: Pick<PagamentoResponseDTO, 'status
   const emAberto = pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
   return emAberto && !ehComplemento(pagamento);
 }
+
+/**
+ * A cobrança aceita "Excluir" (issue #330, carlessopilatesapi#272): ainda não
+ * paga e de pacote. Pagamento pago não sai (a API responde `409`; para mudá-lo
+ * há a correção) e o complemento de aula convertida também não (`422`), porque o
+ * valor dele já compõe a aula de outro pagamento.
+ */
+export function podeExcluirPagamento(pagamento: Pick<PagamentoResponseDTO, 'status' | 'tipo'>): boolean {
+  const emAberto = pagamento.status === 'PENDENTE' || pagamento.status === 'VENCIDO';
+  return emAberto && !ehComplemento(pagamento);
+}
