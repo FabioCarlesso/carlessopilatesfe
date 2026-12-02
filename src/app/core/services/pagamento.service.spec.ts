@@ -93,6 +93,25 @@ describe('PagamentoService', () => {
     });
   });
 
+  describe('corrigir', () => {
+    it('should PATCH the corrected value, the reduced package and the reason', () => {
+      service.corrigir(34, { valor: 800, aulasPacote: 4, motivo: 'Importado com 5 aulas' }).subscribe(p => expect(p.id).toBe(1));
+      const req = httpMock.expectOne(r => r.url === '/api/pagamentos/34/correcao');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ valor: 800, aulasPacote: 4, motivo: 'Importado com 5 aulas' });
+      req.flush(mockPagamento);
+    });
+  });
+
+  describe('listarCorrecoes', () => {
+    it('should GET the correction history of the payment', () => {
+      service.listarCorrecoes(34).subscribe(lista => expect(lista.length).toBe(0));
+      const req = httpMock.expectOne('/api/pagamentos/34/correcoes');
+      expect(req.request.method).toBe('GET');
+      req.flush([]);
+    });
+  });
+
   describe('listarTodos', () => {
     const pagina = {
       content: [mockPagamento],

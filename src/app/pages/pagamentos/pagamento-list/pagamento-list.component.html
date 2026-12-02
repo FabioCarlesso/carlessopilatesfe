@@ -60,6 +60,9 @@
               <span class="badge" [ngClass]="'badge-' + p.status.toLowerCase()">
                 {{ statusLabel[p.status] }}
               </span>
+              @if (p.corrigido) {
+                <span class="badge badge--info selo-corrigido" title="Pagamento corrigido depois de pago (ver histórico em Corrigir)">Corrigido</span>
+              }
             </td>
             <td>{{ p.valor | currency:'BRL' }}</td>
             <td>{{ p.periodoInicio | date:'dd/MM/yyyy' }} – {{ p.periodoFim | date:'dd/MM/yyyy' }}</td>
@@ -95,6 +98,13 @@
                   Ajustar sessões
                 </button>
               }
+              @if (podeCorrigir(p)) {
+                <button type="button" class="btn btn-sm btn-outline acao-corrigir"
+                  [attr.aria-label]="'Corrigir pagamento com vencimento em ' + (p.dataVencimento | date:'dd/MM/yyyy')"
+                  (click)="abrirCorrecao(p)">
+                  Corrigir
+                </button>
+              }
               @if (authService.hasAnyRole(papeis.agenda)) {
                 <a [routerLink]="['/aulas/pagamento', p.id]" class="btn btn-sm btn-outline">Ver Aulas</a>
               }
@@ -119,6 +129,13 @@
     [pagamento]="cobranca"
     (ajustado)="aoAjustarSessoes($event)"
     (cancelar)="cancelarAjuste()" />
+}
+
+@if (corrigir; as pagamentoCorrigir) {
+  <app-corrigir-pagamento-dialog
+    [pagamento]="pagamentoCorrigir"
+    (corrigido)="aoCorrigirPagamento()"
+    (cancelar)="cancelarCorrecao()" />
 }
 
 @if (pagarId !== null) {

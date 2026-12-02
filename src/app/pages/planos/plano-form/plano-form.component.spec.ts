@@ -236,6 +236,7 @@ describe('PlanoFormComponent', () => {
       expect(el.querySelector('[data-testid="periodo-cobrado"]')).toBeNull();
       const orientacao = el.querySelector('[data-testid="orientacao-correcao"]')!;
       expect(orientacao.textContent).toContain('não altera pagamentos já lançados');
+      expect(orientacao.textContent).toContain('use "Corrigir"');
       expect(orientacao.querySelector('a')?.getAttribute('href')).toBe('/pagamentos/paciente/10');
     });
 

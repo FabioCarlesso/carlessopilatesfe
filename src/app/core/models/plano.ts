@@ -83,6 +83,43 @@ export interface PagamentoResponseDTO {
    * (issue #300, carlessopilatesapi#245). Maior que zero pede atribuição manual.
    */
   aulasSemProfissional?: number;
+  /**
+   * O pagamento tem correção registrada pelo `ADMIN` (issue #322,
+   * carlessopilatesapi#267). Ausente na API anterior: não corrigido.
+   */
+  corrigido?: boolean;
+}
+
+/** Teto do `motivo` da correção, o mesmo da API. */
+export const CORRECAO_MOTIVO_MAX = 500;
+
+/**
+ * Corpo de `PATCH /pagamentos/{id}/correcao` (carlessopilatesapi#267): corrige
+ * um pagamento já `PAGO`. `aulasPacote` só reduz (de 1 até o pacote atual) e,
+ * ausente, mantém o pacote e as aulas.
+ */
+export interface PagamentoCorrecaoRequestDTO {
+  valor: number;
+  aulasPacote?: number;
+  motivo: string;
+}
+
+/** Uma correção do histórico (`GET /pagamentos/{id}/correcoes`), da mais recente para a mais antiga. */
+export interface PagamentoCorrecaoDTO {
+  id: number;
+  pagamentoId: number;
+  valorAnterior: number;
+  valorNovo: number;
+  aulasAnterior: number;
+  aulasNovo: number;
+  periodoFimAnterior: string;
+  periodoFimNovo: string;
+  aulasRemovidas: number;
+  motivo: string;
+  /** E-mail de quem corrigiu, gravado na hora. */
+  registradoPor: string;
+  /** `yyyy-MM-ddTHH:mm:ss` na hora do estúdio. */
+  registradoEm: string;
 }
 
 export interface PagamentoRequestDTO {

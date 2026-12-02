@@ -12,6 +12,8 @@ import { PlanoService } from '../../../core/services/plano.service';
 import { PagamentoResponseDTO, PlanoResponseDTO } from '../../../core/models/plano';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
+import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
+import { AulaService } from '../../../core/services/aula.service';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
 
 const mockPagamento: PagamentoResponseDTO = {
@@ -30,9 +32,13 @@ describe('PagamentoListComponent', () => {
   let fixture: ComponentFixture<PagamentoListComponent>;
   let serviceSpy: jasmine.SpyObj<PagamentoService>;
   let planoSpy: jasmine.SpyObj<PlanoService>;
+  let aulaSpy: jasmine.SpyObj<AulaService>;
 
   beforeEach(async () => {
-    serviceSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar', 'ajustarPacote']);
+    serviceSpy = jasmine.createSpyObj('PagamentoService', ['listar', 'pagar', 'ajustarPacote', 'corrigir', 'listarCorrecoes']);
+    serviceSpy.listarCorrecoes.and.returnValue(of([]));
+    aulaSpy = jasmine.createSpyObj('AulaService', ['listarPorPagamento']);
+    aulaSpy.listarPorPagamento.and.returnValue(of([]));
     serviceSpy.listar.and.returnValue(of([mockPagamento]));
     planoSpy = jasmine.createSpyObj('PlanoService', ['listar']);
     planoSpy.listar.and.returnValue(of([mockPlano]));
@@ -43,6 +49,7 @@ describe('PagamentoListComponent', () => {
         provideLocalePtBr(),
         { provide: PagamentoService, useValue: serviceSpy },
         { provide: PlanoService, useValue: planoSpy },
+        { provide: AulaService, useValue: aulaSpy },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: (key: string) => key === 'pacienteId' ? '10' : null } } } }
       ]
     }).compileComponents();
@@ -294,6 +301,55 @@ describe('PagamentoListComponent', () => {
       expect(component.ajustar).toBeNull();
       expect(fixture.nativeElement.querySelector('app-ajustar-sessoes-dialog')).toBeNull();
       expect(serviceSpy.listar).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('corrigir pagamento pago (issue #322)', () => {
+    const linhas = () => Array.from(fixture.nativeElement.querySelectorAll('table.table tbody tr') as NodeListOf<HTMLElement>);
+    const botaoCorrigir = (linha: HTMLElement) => linha.querySelector('.acao-corrigir') as HTMLButtonElement | null;
+    const pago = { ...mockPagamento, id: 3, status: 'PAGO' as const, dataPagamento: '2026-05-05', aulasPacote: 5, aulasRealizadas: 1 };
+
+    function listar(pagamentos: PagamentoResponseDTO[], admin: boolean): void {
+      spyOn(TestBed.inject(AuthService), 'isAdmin').and.returnValue(admin);
+      serviceSpy.listar.and.returnValue(of(pagamentos));
+      component.carregar();
+      fixture.detectChanges();
+    }
+
+    it('should offer "Corrigir" to ADMIN only on paid package charges', () => {
+      listar([mockPagamento, pago, { ...pago, id: 4, tipo: 'COMPLEMENTO' as const }], true);
+      expect(linhas().map(l => !!botaoCorrigir(l))).toEqual([false, true, false]);
+      expect(botaoCorrigir(linhas()[1])?.getAttribute('aria-label')).toContain('10/05/2026');
+    });
+
+    it('should not offer it to other roles', () => {
+      listar([pago], false);
+      expect(botaoCorrigir(linhas()[0])).toBeNull();
+    });
+
+    it('should show the "Corrigido" seal next to the status', () => {
+      listar([{ ...pago, corrigido: true }, mockPagamento], false);
+      expect(linhas().map(l => l.querySelector('.selo-corrigido')?.textContent?.trim() ?? null)).toEqual(['Corrigido', null]);
+    });
+
+    it('should open the dialog, reload the list and confirm after correcting', () => {
+      listar([pago], true);
+      serviceSpy.corrigir.and.returnValue(of({ ...pago, valor: 200, aulasPacote: 4, corrigido: true }));
+      botaoCorrigir(linhas()[0])!.click();
+      fixture.detectChanges();
+
+      const dialogo: CorrigirPagamentoDialogComponent =
+        fixture.debugElement.query(By.directive(CorrigirPagamentoDialogComponent)).componentInstance;
+      dialogo.form.patchValue({ valor: 200, motivo: 'Valor errado' });
+      dialogo.avancar();
+      dialogo.avancar();
+      fixture.detectChanges();
+
+      expect(serviceSpy.corrigir).toHaveBeenCalledOnceWith(3, { valor: 200, motivo: 'Valor errado' });
+      expect(component.corrigir).toBeNull();
+      expect(component.sucesso).toBe('Pagamento corrigido.');
+      // Carga inicial, a do `listar()` do teste e a recarga depois da correção.
+      expect(serviceSpy.listar).toHaveBeenCalledTimes(3);
     });
   });
 });

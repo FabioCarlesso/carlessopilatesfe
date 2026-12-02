@@ -9,6 +9,8 @@ import {
 } from '../models/inadimplencia';
 import {
   FormaPagamento,
+  PagamentoCorrecaoDTO,
+  PagamentoCorrecaoRequestDTO,
   PagamentoPacoteRequestDTO,
   PagamentoRequestDTO,
   PagamentoResponseDTO
@@ -59,6 +61,22 @@ export class PagamentoService {
    */
   ajustarPacote(pagamentoId: number, dto: PagamentoPacoteRequestDTO): Observable<PagamentoResponseDTO> {
     return this.http.patch<PagamentoResponseDTO>(`${this.apiUrl}/pagamentos/${pagamentoId}/pacote`, dto);
+  }
+
+  /**
+   * Corrige valor e, opcionalmente, reduz o pacote de um pagamento já `PAGO`
+   * (issue #322, carlessopilatesapi#267, só `ADMIN`). A API recusa com `409` a
+   * redução que apagaria aula realizada, de feriado, com sessão ou convertida, e
+   * com `422` o pagamento não pago, o complemento ou a redução fora da cobrança
+   * mais recente do plano — sempre com o motivo no corpo do erro.
+   */
+  corrigir(pagamentoId: number, dto: PagamentoCorrecaoRequestDTO): Observable<PagamentoResponseDTO> {
+    return this.http.patch<PagamentoResponseDTO>(`${this.apiUrl}/pagamentos/${pagamentoId}/correcao`, dto);
+  }
+
+  /** Histórico de correções do pagamento, da mais recente para a mais antiga (só `ADMIN`). */
+  listarCorrecoes(pagamentoId: number): Observable<PagamentoCorrecaoDTO[]> {
+    return this.http.get<PagamentoCorrecaoDTO[]>(`${this.apiUrl}/pagamentos/${pagamentoId}/correcoes`);
   }
 
   /**
