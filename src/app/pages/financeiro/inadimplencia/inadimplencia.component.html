@@ -129,8 +129,11 @@
     itemLabel="pagamentos"
     [pageSizeOptions]="pageSizeOptions"
     (pageSizeChange)="alterarTamanhoPagina($event)" />
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Lista de pagamentos em aberto">
-    <table class="table">
+    <table class="table table-sticky-first-col">
       <thead>
         <tr>
           <th app-sortable campo="paciente.nome" [ordenacao]="ordenacao" (ordenar)="ordenar($event)">Paciente</th>
@@ -157,20 +160,22 @@
                 {{ statusLabel[linha.pagamento.status] }}
               </span>
             </td>
-            <td class="acoes">
-              <button
-                type="button"
-                class="btn btn-sm btn-secondary"
-                [attr.aria-label]="'Cobrança de ' + linha.pagamento.pacienteNome + ', vencimento ' + (linha.pagamento.dataVencimento | localDate)"
-                (click)="abrirCobranca(linha)">
-                Cobrança
-              </button>
-              <a
-                [routerLink]="['/pacientes', linha.pagamento.pacienteId, 'financeiro']"
-                class="btn btn-sm btn-outline"
-                [attr.aria-label]="'Financeiro de ' + linha.pagamento.pacienteNome">
-                Financeiro
-              </a>
+            <td class="acoes-cell">
+              <div class="acoes">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-secondary"
+                  [attr.aria-label]="'Cobrança de ' + linha.pagamento.pacienteNome + ', vencimento ' + (linha.pagamento.dataVencimento | localDate)"
+                  (click)="abrirCobranca(linha)">
+                  Cobrança
+                </button>
+                <a
+                  [routerLink]="['/pacientes', linha.pagamento.pacienteId, 'financeiro']"
+                  class="btn btn-sm btn-outline"
+                  [attr.aria-label]="'Financeiro de ' + linha.pagamento.pacienteNome">
+                  Financeiro
+                </a>
+              </div>
             </td>
           </tr>
         }

@@ -6,6 +6,7 @@ import { UsuarioListComponent } from './usuario-list.component';
 import { UsuarioAdminService } from '../../../../core/services/usuario-admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { UsuarioAdminPage, UsuarioAdminResponseDTO } from '../../../../core/models/usuario-admin';
+import { problemasNaTabela } from '../../../../../testing/tabela';
 
 const mockUsuario: UsuarioAdminResponseDTO = {
   version: 0,
@@ -120,6 +121,11 @@ describe('UsuarioListComponent', () => {
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table.table');
     expect(table).toBeTruthy();
     expect(table.parentElement?.classList.contains('table-wrap')).toBeTrue();
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', () => {
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   it('should render the new user button linking to /admin/usuarios/novo', () => {

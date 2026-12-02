@@ -17,6 +17,6 @@
 .table { min-width: 900px; }
 // Gap alinhado ao --sp-2 (8px) usado nos demais contêineres de ação de linha,
 // espaçamento mínimo recomendado entre alvos de toque vizinhos (issue #162).
-.acoes-col { display: flex; gap: var(--sp-2); white-space: nowrap; }
+.acoes-cell .acoes { flex-wrap: nowrap; }
 // Plano sem horário gera aulas sem horário; fica discreto para não competir com os que têm.
 .sem-horario { color: var(--text-light); }

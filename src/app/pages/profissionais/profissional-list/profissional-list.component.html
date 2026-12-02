@@ -96,8 +96,11 @@ exibida, porque a API não filtra por registro ausente. -->
     itemLabel="profissionais"
     [pageSizeOptions]="pageSizeOptions"
     (pageSizeChange)="alterarTamanhoPagina($event)" />
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Lista de profissionais">
-    <table class="table">
+    <table class="table table-sticky-first-col">
       <thead>
         <tr>
           <th app-sortable campo="nome" [ordenacao]="ordenacao" (ordenar)="ordenar($event)">Nome</th>
@@ -123,10 +126,12 @@ exibida, porque a API não filtra por registro ausente. -->
                   title="Sem número no CREFITO: edite o cadastro para completar">Sem CREFITO</span>
               }
             </td>
-            <td class="acoes">
-              <a [routerLink]="['/profissionais', p.id]" class="btn btn-sm btn-outline">Ver</a>
-              <a [routerLink]="['/profissionais', p.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
-              <button class="btn btn-sm btn-danger" (click)="confirmarInativar(p.id)">Inativar</button>
+            <td class="acoes-cell">
+              <div class="acoes">
+                <a [routerLink]="['/profissionais', p.id]" class="btn btn-sm btn-outline">Ver</a>
+                <a [routerLink]="['/profissionais', p.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
+                <button class="btn btn-sm btn-danger" (click)="confirmarInativar(p.id)">Inativar</button>
+              </div>
             </td>
           </tr>
         }

@@ -88,6 +88,9 @@
         <p class="grafico-nota">Ocupação é a parcela das aulas do mês que foram realizadas.</p>
         <details class="grafico-valores">
           <summary>Valores mês a mês</summary>
+          <p class="table-scroll-hint">
+            Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+          </p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Aulas por mês">
             <table class="table">
               <thead>
@@ -127,6 +130,9 @@
         <ng-container *ngTemplateOutlet="desenho; context: { $implicit: grafico }" />
         <details class="grafico-valores">
           <summary>Valores mês a mês</summary>
+          <p class="table-scroll-hint">
+            Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+          </p>
           <div class="table-wrap" tabindex="0" role="region" aria-label="Pacientes novos e inativados por mês">
             <table class="table">
               <thead>
@@ -187,6 +193,9 @@
     @if (ranking.length === 0) {
       <div class="empty-state">Nenhuma aula realizada com profissional no período.</div>
     } @else {
+      <p class="table-scroll-hint">
+        Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+      </p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Ranking de aulas realizadas por profissional">
         <table class="table ranking-tabela">
           <thead>

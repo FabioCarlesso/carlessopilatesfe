@@ -4,6 +4,7 @@ import { of, throwError } from 'rxjs';
 import { TomadorListComponent } from './tomador-list.component';
 import { TomadorService } from '../../../core/services/tomador.service';
 import { TomadorResponseDTO } from '../../../core/models/tomador';
+import { problemasNaTabela } from '../../../../testing/tabela';
 
 const empresa: TomadorResponseDTO = {
   id: 3, nome: 'Empresa Ltda', cpfCnpj: '11222333000181', email: null, telefone: null, observacoes: null,
@@ -35,6 +36,11 @@ describe('TomadorListComponent', () => {
     const celulas = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody td'))
       .map(td => td.textContent?.trim());
     expect(celulas.slice(0, 4)).toEqual(['Empresa Ltda', '11.222.333/0001-81', '2', 'Ativo']);
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', () => {
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   it('should search inactive tomadores by name', () => {

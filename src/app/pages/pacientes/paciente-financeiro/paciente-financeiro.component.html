@@ -190,6 +190,9 @@
           @if (pagamentosVigentes().length === 0) {
             <div class="empty-state">Nenhum pagamento em aberto ou vigente.</div>
           } @else {
+            <p class="table-scroll-hint">
+              Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+            </p>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Pagamentos em aberto e vigentes">
               <table class="table tabela-vigentes">
                 <thead>
@@ -292,6 +295,9 @@
           @if (notas.length === 0) {
             <div class="empty-state">Nenhuma NFSE registrada.</div>
           } @else {
+            <p class="table-scroll-hint">
+              Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+            </p>
             <div class="table-wrap" tabindex="0" role="region" aria-label="NFSEs emitidas do paciente">
               <table class="table tabela-nfse">
                 <thead>
@@ -344,6 +350,9 @@
       } @else if (pagamentosAnteriores().length === 0) {
         <div class="empty-state">Nenhum pagamento anterior.</div>
       } @else {
+        <p class="table-scroll-hint">
+          Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+        </p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Pagamentos anteriores">
           <table class="table tabela-anteriores">
             <thead>

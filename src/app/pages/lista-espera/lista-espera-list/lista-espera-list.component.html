@@ -66,6 +66,9 @@ que a inscrição vale para uma data só. -->
 }
 
 @if (!loading && linhas.length > 0) {
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Lista de espera por horário">
     <table class="table">
       <thead>
@@ -90,20 +93,22 @@ que a inscrição vale para uma data só. -->
             <td>{{ linha.faixa }}</td>
             <td>{{ linha.entrada.dataEntrada | date:'dd/MM/yyyy HH:mm' }}</td>
             <td>{{ linha.entrada.observacao || '—' }}</td>
-            <td class="acoes">
-              <!-- Abre o formulário de sessão já preenchido com a próxima
-              ocorrência do dia da semana e a duração da faixa; a inscrição
-              continua na fila até ser removida, porque só a recepção sabe se a
-              sessão foi mesmo marcada. -->
-              <a
-                [routerLink]="['/pacientes', linha.entrada.pacienteId, 'sessoes', 'nova']"
-                [queryParams]="linha.conversao"
-                class="btn btn-sm btn-secondary"
-              >Converter em sessão</a>
-              <button type="button" class="btn btn-sm btn-danger"
-                (click)="confirmarRemocao(linha.entrada)">
-                Remover
-              </button>
+            <td class="acoes-cell">
+              <div class="acoes">
+                <!-- Abre o formulário de sessão já preenchido com a próxima
+                ocorrência do dia da semana e a duração da faixa; a inscrição
+                continua na fila até ser removida, porque só a recepção sabe se a
+                sessão foi mesmo marcada. -->
+                <a
+                  [routerLink]="['/pacientes', linha.entrada.pacienteId, 'sessoes', 'nova']"
+                  [queryParams]="linha.conversao"
+                  class="btn btn-sm btn-secondary"
+                >Converter em sessão</a>
+                <button type="button" class="btn btn-sm btn-danger"
+                  (click)="confirmarRemocao(linha.entrada)">
+                  Remover
+                </button>
+              </div>
             </td>
           </tr>
         }

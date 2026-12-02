@@ -10,6 +10,7 @@ import { PacienteService } from '../../../core/services/paciente.service';
 import { PagamentoService } from '../../../core/services/pagamento.service';
 import { InadimplenciaComponent } from './inadimplencia.component';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
+import { problemasNaTabela } from '../../../../testing/tabela';
 
 /** Segunda-feira, 12/10/2026: fixa o "hoje" dos dias em atraso. */
 const HOJE = new Date(2026, 9, 12, 9, 0);
@@ -178,6 +179,13 @@ describe('InadimplenciaComponent', () => {
       expect(celulas[4]).toBe('Vencido');
       expect(linhas[0].querySelector('.dias-atraso--em-atraso')).toBeTruthy();
       expect(linhas[0].querySelector('.badge-vencido')).toBeTruthy();
+    });
+
+    it('should keep the row actions inside the table cell (issue #327)', () => {
+      criar();
+
+      expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+      expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
     });
 
     it('should show a dash for payments that are not overdue or already paid', () => {

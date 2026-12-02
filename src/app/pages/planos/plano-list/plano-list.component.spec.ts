@@ -10,6 +10,7 @@ import { PacienteService } from '../../../core/services/paciente.service';
 import { PlanoResponseDTO } from '../../../core/models/plano';
 import { PacienteResponseDTO } from '../../../core/models/paciente';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
+import { problemasNaTabela } from '../../../../testing/tabela';
 
 const mockPlano: PlanoResponseDTO = {
   id: 1, pacienteId: 10, tipo: 'MENSAL', valor: 250,
@@ -79,6 +80,11 @@ describe('PlanoListComponent', () => {
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table.table');
     expect(table).toBeTruthy();
     expect(table.parentElement?.classList.contains('table-wrap')).toBeTrue();
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', () => {
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   it('should load planos on init', () => {

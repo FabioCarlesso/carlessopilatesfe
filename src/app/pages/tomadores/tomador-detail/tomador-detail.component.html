@@ -55,8 +55,11 @@
     @if (pacientes.length === 0) {
       <p class="field-hint">Nenhum paciente vinculado. O vínculo é feito no cadastro do paciente, em "Nota fiscal".</p>
     } @else {
+      <p class="table-scroll-hint">
+        Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+      </p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Pacientes vinculados ao tomador">
-        <table class="table">
+        <table class="table table-sticky-first-col">
           <thead>
             <tr>
               <th>Paciente</th>
