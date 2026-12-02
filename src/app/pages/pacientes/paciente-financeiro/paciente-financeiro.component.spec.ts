@@ -483,13 +483,13 @@ describe('PacienteFinanceiroComponent', () => {
         fixture.detectChanges();
 
         // Plano de R$ 320 / 8 aulas: 5 sessões sugerem R$ 200.
-        expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(5, { aulasPacote: 5, valor: 200 });
+        expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(5, { aulasPacote: 5, valor: 200, reservaInicio: null, reservaFim: null });
         expect(el.querySelector('app-ajustar-sessoes-dialog')).toBeNull();
         expect(texto(el.querySelector('.alert-success'))).toBe('Cobrança ajustada para 5 sessões.');
         expect(pagamentoSpy.listar).toHaveBeenCalledTimes(2);
       });
 
-      it('should not offer it for a charge with reservation or a complement (carlessopilatesapi#263)', () => {
+      it('should offer it for a charge with reservation, but not for a complement (issue #321)', () => {
         const el = criar({
           pagamentos: of([
             pacoteEmCurso,
@@ -497,7 +497,7 @@ describe('PacienteFinanceiroComponent', () => {
             pagamento({ id: 6, status: 'PENDENTE', valor: 15, tipo: 'COMPLEMENTO', periodoInicio: '2026-10-15', periodoFim: '2026-10-15' })
           ])
         });
-        expect(linhaDoPagamento(el, 5).querySelector('.acao-ajustar')).toBeNull();
+        expect(linhaDoPagamento(el, 5).querySelector('.acao-ajustar')).not.toBeNull();
         expect(linhaDoPagamento(el, 6).querySelector('.acao-ajustar')).toBeNull();
       });
 

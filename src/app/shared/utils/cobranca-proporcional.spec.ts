@@ -1,5 +1,11 @@
+import { PlanoResponseDTO } from '../../core/models/plano';
 import {
   AULAS_POR_MES,
+  complementoEstimado,
+  contarReservadas,
+  datasDoPacote,
+  valorDaReservada,
+  valorSugerido,
   ehComplemento,
   podeAjustarSessoes,
   temReserva,
@@ -92,21 +98,56 @@ describe('cobranca-proporcional', () => {
     });
   });
 
-  describe('podeAjustarSessoes (carlessopilatesapi#263)', () => {
-    it('aceita só cobrança de pacote em aberto e sem reserva', () => {
+  describe('podeAjustarSessoes (carlessopilatesapi#263, issue #321)', () => {
+    it('aceita cobrança de pacote em aberto, com ou sem reserva', () => {
       expect(podeAjustarSessoes({ status: 'PENDENTE' })).toBeTrue();
-      expect(podeAjustarSessoes({ status: 'VENCIDO', tipo: 'PACOTE', reservaInicio: null })).toBeTrue();
+      expect(podeAjustarSessoes({ status: 'VENCIDO', tipo: 'PACOTE' })).toBeTrue();
       expect(podeAjustarSessoes({ status: 'PAGO' })).toBeFalse();
+      expect(temReserva({ reservaInicio: '2026-12-14' })).toBeTrue();
     });
 
     it('recusa o complemento, que não tem pacote', () => {
       expect(ehComplemento({ tipo: 'COMPLEMENTO' })).toBeTrue();
       expect(podeAjustarSessoes({ status: 'PENDENTE', tipo: 'COMPLEMENTO' })).toBeFalse();
     });
+  });
 
-    it('recusa a cobrança com reserva, para o ajuste não apagar o período de ausência', () => {
-      expect(temReserva({ reservaInicio: '2026-12-14' })).toBeTrue();
-      expect(podeAjustarSessoes({ status: 'PENDENTE', reservaInicio: '2026-12-14' })).toBeFalse();
+  describe('reserva de horário (issue #321)', () => {
+    const segQua = { diasSemana: ['MONDAY', 'WEDNESDAY'] as const } as unknown as Pick<PlanoResponseDTO, 'diasSemana'>;
+
+    it('datasDoPacote lista as datas do pacote, como a API', () => {
+      expect(datasDoPacote(segQua, '2026-12-07', 8)).toEqual([
+        '2026-12-07', '2026-12-09', '2026-12-14', '2026-12-16', '2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30'
+      ]);
+      expect(datasDoPacote({ diasSemana: [] }, '2026-12-07', 8)).toEqual([]);
+    });
+
+    it('contarReservadas conta as datas do pacote dentro da ausência, pontas inclusivas', () => {
+      expect(contarReservadas(segQua, '2026-12-07', 8, '2026-12-14', '2026-12-21')).toBe(3);
+      expect(contarReservadas(segQua, '2026-12-07', 8, '2027-02-01', '2027-02-05')).toBe(0);
+      expect(contarReservadas(segQua, '2026-12-07', 8, '2026-12-21', '2026-12-14')).toBe(0);
+      expect(contarReservadas(segQua, '2026-12-07', 8, '2026-12-14', null)).toBe(0);
+    });
+
+    it('valorSugerido segue a fórmula da API, multiplicando antes de dividir', () => {
+      // R$ 400, 8 aulas, 5 normais e 3 reservadas a 70%: R$ 355,00.
+      expect(valorSugerido(400, 8, 5, 3, 70)).toBe(355);
+      // Pacote inteiro reservado: R$ 280,00.
+      expect(valorSugerido(400, 8, 0, 8, 70)).toBe(280);
+      // Sem reservadas, é o proporcional.
+      expect(valorSugerido(200, 12, 5, 0, 70)).toBe(valorProporcional(200, 5, 12));
+      expect(valorSugerido(400, 8, 0, 0, 70)).toBe(0);
+    });
+
+    it('valorDaReservada é a sessão pelo percentual', () => {
+      expect(valorDaReservada(400, 8, 70)).toBe(35);
+    });
+
+    it('complementoEstimado é a diferença para a aula cheia, a partir da cobrança', () => {
+      expect(complementoEstimado({ valor: 355, aulasPacote: 8, aulasReservadas: 3, percentualReserva: 70 })).toBe(15);
+      // Valor digitado diferente do sugerido: a estimativa acompanha o valor da cobrança.
+      expect(complementoEstimado({ valor: 400, aulasPacote: 8, aulasReservadas: 2, percentualReserva: 70 })).toBe(16.22);
+      expect(complementoEstimado({ valor: 400, aulasPacote: 8, aulasReservadas: 0, percentualReserva: null })).toBeNull();
     });
   });
 });

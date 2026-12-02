@@ -62,9 +62,12 @@
       <div class="detail-item">
         <span class="label">Situação</span>
         <span class="situacao">
-          {{ aula.realizada ? 'Realizada' : 'Pendente' }}
+          {{ reservada ? 'Reservada' : aula.realizada ? 'Realizada' : 'Pendente' }}
           @if (feriado) {
             <span class="badge badge--info">Feriado</span>
+          }
+          @if (reservada) {
+            <span class="badge badge--warning">Ausência do paciente</span>
           }
           @if (situacao; as s) {
             <span [class]="situacaoClasse[s]" [title]="situacaoDescricao[s]">{{ situacaoLabel[s] }}</span>
@@ -100,6 +103,12 @@
     <div class="alert alert-warning" role="status">
       Aula de feriado: conta como realizada para o repasse, mas não houve atendimento — não há o que realizar
       nem evoluir.
+    </div>
+  } @else if (reservada) {
+    <!-- Aula reservada (issue #321): o horário é do paciente ausente; a API recusa o atendimento (422). -->
+    <div class="alert alert-warning" role="status" data-testid="aviso-reservada">
+      Aula reservada pela ausência do paciente: não há atendimento. Se ele voltou antes, a recepção converte a aula
+      na lista de aulas do paciente, e a diferença do percentual da reserva vira uma cobrança complementar.
     </div>
   } @else {
     <form [formGroup]="form" (ngSubmit)="salvar()" class="form-card atendimento-form" novalidate>

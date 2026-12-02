@@ -87,7 +87,7 @@ describe('PagamentoFormComponent', () => {
       valor: 250,
       aulasPacote: 8,
       dataVencimento: '2026-05-10',
-      periodoInicio: '2026-05-01'
+      periodoInicio: '2026-05-01', comReserva: false, reservaInicio: '', reservaFim: ''
     });
 
     component.salvar();
@@ -121,7 +121,7 @@ describe('PagamentoFormComponent', () => {
       valor: 250,
       aulasPacote: 8,
       dataVencimento: '2026-05-10',
-      periodoInicio: '2026-05-01'
+      periodoInicio: '2026-05-01', comReserva: false, reservaInicio: '', reservaFim: ''
     });
 
     component.salvar();
@@ -153,7 +153,7 @@ describe('PagamentoFormComponent', () => {
   it('should open without renewal prefill when there are no query params', () => {
     expect(component.renovacao).toBeFalse();
     expect(component.form.value).toEqual({
-      planoId: null, valor: null, aulasPacote: null, dataVencimento: '', periodoInicio: ''
+      planoId: null, valor: null, aulasPacote: null, dataVencimento: '', periodoInicio: '', comReserva: false, reservaInicio: '', reservaFim: ''
     });
     expect(fixture.nativeElement.querySelector('[data-testid="aviso-renovacao"]')).toBeNull();
   });
@@ -164,7 +164,7 @@ describe('PagamentoFormComponent', () => {
       error: { type: 'https://carlesso/problemas/conflict', detail: 'Já existe um pagamento para este plano no período iniciado em 2026-05-01' }
     })));
     component.form.setValue({
-      planoId: '1', valor: 250, aulasPacote: 8, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01'
+      planoId: '1', valor: 250, aulasPacote: 8, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01', comReserva: false, reservaInicio: '', reservaFim: ''
     });
 
     component.salvar();
@@ -184,7 +184,7 @@ describe('PagamentoFormComponent', () => {
       error: { detail: 'aulasPacote (9) deve estar entre 1 e o pacote do plano (8)' }
     })));
     component.form.setValue({
-      planoId: '1', valor: 100, aulasPacote: 5, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01'
+      planoId: '1', valor: 100, aulasPacote: 5, dataVencimento: '2026-05-10', periodoInicio: '2026-05-01', comReserva: false, reservaInicio: '', reservaFim: ''
     });
 
     component.salvar();
@@ -192,6 +192,87 @@ describe('PagamentoFormComponent', () => {
     expect(component.erro).toBe('aulasPacote (9) deve estar entre 1 e o pacote do plano (8)');
     expect(component.conflitoPeriodo).toBeFalse();
     expect(component.salvando).toBeFalse();
+  });
+
+  describe('reserva de horário (issue #321)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    beforeEach(() => {
+      planoServiceSpy.listar.and.returnValue(of([{ ...mockPlano, valor: 400 }]));
+      component.carregarPlanos();
+      component.form.get('planoId')!.setValue('1');
+      // 8 aulas a partir de 07/12 (seg/qua): 07, 09, 14, 16, 21, 23, 28 e 30.
+      component.form.patchValue({ periodoInicio: '2026-12-07', dataVencimento: '2026-12-17' });
+      fixture.detectChanges();
+    });
+
+    it('should suggest R$ 355 for 5 normal and 3 reserved classes, with the breakdown, and accept it below the plan', () => {
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-12-14', reservaFim: '2026-12-21' });
+      fixture.detectChanges();
+
+      expect(component.reservadas).toBe(3);
+      expect(component.form.get('valor')!.value).toBe(355);
+      expect(component.valorAbaixoDoPlano).toBeFalse();
+      // O TestBed não registra o locale pt-BR: a moeda sai em en-US, e o teste confere os números.
+      expect(el().querySelector('[data-testid="detalhamento"]')?.textContent?.replace(/\s+/g, ' '))
+        .toMatch(/5 aula\(s\) × R\$\s?50[.,]00 \+ 3 reservada\(s\) × R\$\s?35[.,]00 = R\$\s?355[.,]00/);
+      expect(el().querySelector('[data-testid="reservadas"]')?.textContent).toContain('3 aula(s)');
+    });
+
+    it('should send the absence and leave the value to the API when it was not typed', () => {
+      pagamentoServiceSpy.criar.and.returnValue(of(mockPagamento));
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-12-14', reservaFim: '2026-12-21' });
+
+      component.salvar();
+
+      expect(pagamentoServiceSpy.criar).toHaveBeenCalledWith({
+        pacienteId: 10, planoId: 1, aulasPacote: 8, dataVencimento: '2026-12-17', periodoInicio: '2026-12-07',
+        reservaInicio: '2026-12-14', reservaFim: '2026-12-21'
+      });
+    });
+
+    it('should send a typed value together with the absence', () => {
+      pagamentoServiceSpy.criar.and.returnValue(of(mockPagamento));
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-12-14', reservaFim: '2026-12-21' });
+      const input = el().querySelector('#valor') as HTMLInputElement;
+      input.value = '340';
+      input.dispatchEvent(new Event('input'));
+
+      component.salvar();
+
+      expect(pagamentoServiceSpy.criar).toHaveBeenCalledWith(jasmine.objectContaining({
+        valor: 340, reservaInicio: '2026-12-14', reservaFim: '2026-12-21'
+      }));
+    });
+
+    it('should not send the absence fields without the box checked', () => {
+      pagamentoServiceSpy.criar.and.returnValue(of(mockPagamento));
+      component.form.patchValue({ reservaInicio: '2026-12-14', reservaFim: '2026-12-21' });
+
+      component.salvar();
+
+      const dto = pagamentoServiceSpy.criar.calls.mostRecent().args[0];
+      expect(dto.reservaInicio).toBeUndefined();
+      expect(dto.valor).toBe(400);
+    });
+
+    it('should block an incomplete or inverted absence and warn when no class falls in it', () => {
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-12-21' });
+      component.salvar();
+      fixture.detectChanges();
+      expect(pagamentoServiceSpy.criar).not.toHaveBeenCalled();
+      expect(el().querySelector('[data-testid="reserva-incompleta"]')).not.toBeNull();
+
+      component.form.patchValue({ reservaFim: '2026-12-14' });
+      component.salvar();
+      fixture.detectChanges();
+      expect(pagamentoServiceSpy.criar).not.toHaveBeenCalled();
+      expect(el().querySelector('[data-testid="reserva-invertida"]')).not.toBeNull();
+
+      component.form.patchValue({ reservaInicio: '2027-02-01', reservaFim: '2027-02-05' });
+      fixture.detectChanges();
+      expect(component.reservaSemAula).toBeTrue();
+      expect(el().querySelector('[data-testid="reserva-sem-aula"]')).not.toBeNull();
+    });
   });
 
   describe('sessões no mês (issue #320)', () => {
@@ -340,7 +421,7 @@ describe('PagamentoFormComponent — pré-preenchimento da renovação (issue #1
       valor: 250,
       aulasPacote: 8,
       dataVencimento: '2026-06-11',
-      periodoInicio: '2026-06-01'
+      periodoInicio: '2026-06-01', comReserva: false, reservaInicio: '', reservaFim: ''
     });
     expect((fixture.nativeElement.querySelector('#planoId') as HTMLSelectElement).selectedIndex).toBe(1);
     const aviso: HTMLElement = fixture.nativeElement.querySelector('[data-testid="aviso-renovacao"]');
@@ -384,7 +465,7 @@ describe('PagamentoFormComponent — pré-preenchimento da renovação (issue #1
       valor: null,
       aulasPacote: null,
       dataVencimento: '2026-06-11',
-      periodoInicio: ''
+      periodoInicio: '', comReserva: false, reservaInicio: '', reservaFim: ''
     });
     expect(fixture.nativeElement.querySelector('[data-testid="aviso-renovacao"]')).toBeNull();
   });

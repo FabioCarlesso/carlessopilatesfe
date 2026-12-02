@@ -64,7 +64,7 @@ describe('AjustarSessoesDialogComponent', () => {
   it('should load the charge plan and start with its current sessions and value', () => {
     expect(planoSpy.listar).toHaveBeenCalledWith(10);
     expect(component.plano()).toEqual(plano);
-    expect(component.form.getRawValue()).toEqual({ sessoes: 8, valor: 400 });
+    expect(component.form.getRawValue()).toEqual({ sessoes: 8, valor: 400, comReserva: false, reservaInicio: '', reservaFim: '' });
     expect(el().querySelector('#ajusteSessoesDica')?.textContent).toContain('8 sessões');
   });
 
@@ -115,7 +115,7 @@ describe('AjustarSessoesDialogComponent', () => {
 
     component.confirmar();
 
-    expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(7, { aulasPacote: 5, valor: 250 });
+    expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(7, { aulasPacote: 5, valor: 250, reservaInicio: null, reservaFim: null });
     expect(emitidos.ajustado).toEqual([ajustado]);
   });
 
@@ -166,5 +166,112 @@ describe('AjustarSessoesDialogComponent', () => {
   it('should ask to close on cancel', () => {
     (el().querySelector('.dialog-actions .btn-outline') as HTMLButtonElement).click();
     expect(emitidos.cancelar).toBe(1);
+  });
+
+  describe('reserva de horário (issue #321)', () => {
+    // Plano de R$ 400, 2x/semana (seg/qua), 8 aulas a partir de 02/03: 02, 04, 09, 11, 16, 18, 23, 25.
+    const comReserva: PagamentoResponseDTO = {
+      ...pendente, valor: 355, reservaInicio: '2026-03-09', reservaFim: '2026-03-16',
+      aulasReservadas: 3, percentualReserva: 70
+    };
+
+    it('should open with the current reservation and accept a value below the plan', () => {
+      criar(comReserva);
+      fixture.detectChanges();
+      expect(component.form.getRawValue()).toEqual({
+        sessoes: 8, valor: 355, comReserva: true, reservaInicio: '2026-03-09', reservaFim: '2026-03-16'
+      });
+      expect(component.reservadas()).toBe(3);
+      expect(component.abaixoDoPlano()).toBeFalse();
+      expect(component.valorEditado()).toBeFalse();
+      // O TestBed não registra o locale pt-BR: a moeda sai em en-US, e o teste confere os números.
+      expect(el().querySelector('[data-testid="detalhamento"]')?.textContent?.replace(/\s+/g, ' '))
+        .toMatch(/5 aula\(s\) × R\$\s?50[.,]00 \+ 3 reservada\(s\) × R\$\s?35[.,]00 \(70%\) = R\$\s?355[.,]00/);
+      // O valor por sessão médio (R$ 44,38) some no lugar do detalhamento.
+      expect(el().querySelector('#ajusteValorDica')?.textContent?.trim()).toBe('');
+    });
+
+    it('should resend the reservation dates when adjusting only the sessions', () => {
+      criar(comReserva);
+      pagamentoSpy.ajustarPacote.and.returnValue(of(comReserva));
+      component.form.controls.sessoes.setValue(7);
+
+      component.confirmar();
+
+      // 7 aulas: 02 a 23/03, com 09, 11 e 16 reservadas — 4 × R$ 50 + 3 × R$ 35 = R$ 305.
+      expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(7, {
+        aulasPacote: 7, valor: 305, reservaInicio: '2026-03-09', reservaFim: '2026-03-16'
+      });
+    });
+
+    it('should remove the reservation only when the box is unchecked, sending null dates', () => {
+      criar(comReserva);
+      pagamentoSpy.ajustarPacote.and.returnValue(of(pendente));
+      component.form.controls.comReserva.setValue(false);
+
+      component.confirmar();
+
+      expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(7, {
+        aulasPacote: 8, valor: 400, reservaInicio: null, reservaFim: null
+      });
+    });
+
+    it('should leave the value to the API on a new reservation, whose percent is only an estimate', () => {
+      pagamentoSpy.ajustarPacote.and.returnValue(of(comReserva));
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-03-09', reservaFim: '2026-03-16' });
+      fixture.detectChanges();
+
+      expect(component.percentualEstimado()).toBeTrue();
+      expect(component.form.controls.valor.value).toBe(355);
+      expect(el().querySelector('[data-testid="detalhamento"]')?.textContent).toContain('Estimativa com 70%');
+
+      component.confirmar();
+
+      expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(7, {
+        aulasPacote: 8, reservaInicio: '2026-03-09', reservaFim: '2026-03-16'
+      });
+    });
+
+    it('should send a typed value even on a new reservation', () => {
+      pagamentoSpy.ajustarPacote.and.returnValue(of(comReserva));
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-03-09', reservaFim: '2026-03-16' });
+      digitarValor('340');
+
+      component.confirmar();
+
+      expect(pagamentoSpy.ajustarPacote).toHaveBeenCalledOnceWith(7, {
+        aulasPacote: 8, valor: 340, reservaInicio: '2026-03-09', reservaFim: '2026-03-16'
+      });
+    });
+
+    it('should block an incomplete or inverted absence and warn when no class falls in it', () => {
+      component.form.patchValue({ comReserva: true, reservaInicio: '2026-03-16' });
+      component.confirmar();
+      fixture.detectChanges();
+      expect(pagamentoSpy.ajustarPacote).not.toHaveBeenCalled();
+      expect(el().querySelector('[data-testid="reserva-incompleta"]')).not.toBeNull();
+
+      component.form.patchValue({ reservaFim: '2026-03-09' });
+      component.confirmar();
+      fixture.detectChanges();
+      expect(pagamentoSpy.ajustarPacote).not.toHaveBeenCalled();
+      expect(el().querySelector('[data-testid="reserva-invertida"]')).not.toBeNull();
+
+      component.form.patchValue({ reservaInicio: '2026-04-06', reservaFim: '2026-04-10' });
+      fixture.detectChanges();
+      expect(component.reservaSemAula()).toBeTrue();
+      expect(el().querySelector('[data-testid="reserva-sem-aula"]')).not.toBeNull();
+    });
+
+    it('should keep the dialog open with the API message on 422', () => {
+      criar(comReserva);
+      pagamentoSpy.ajustarPacote.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 422, error: { detail: 'O período de ausência (2026-04-06 a 2026-04-10) não contém nenhuma aula do pacote' }
+      })));
+      component.confirmar();
+      fixture.detectChanges();
+      expect(el().querySelector('[data-testid="erro-ajuste"]')?.textContent).toContain('não contém nenhuma aula');
+      expect(emitidos.ajustado).toEqual([]);
+    });
   });
 });

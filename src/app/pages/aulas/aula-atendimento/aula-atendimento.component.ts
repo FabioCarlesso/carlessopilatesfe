@@ -189,6 +189,11 @@ export class AulaAtendimentoComponent implements OnInit, OnDestroy {
     return this.aula?.feriado === true;
   }
 
+  /** Aula reservada pela ausência do paciente (issue #321): a API recusa o atendimento até ela ser convertida. */
+  get reservada(): boolean {
+    return this.aula?.reservada === true;
+  }
+
   get evolucao(): EvolucaoSessaoResponseDTO | null {
     return this.atendimento?.evolucao ?? null;
   }
@@ -229,7 +234,7 @@ export class AulaAtendimentoComponent implements OnInit, OnDestroy {
 
   /** Salva a evolução: registra o atendimento, a evolução de um atendimento já feito ou edita a existente. */
   salvar(): void {
-    if (this.salvando || this.aula === null || this.feriado) return;
+    if (this.salvando || this.aula === null || this.feriado || this.reservada) return;
 
     const registroValido = this.validarRegistro();
     if (this.form.invalid || !registroValido) {
@@ -270,7 +275,7 @@ export class AulaAtendimentoComponent implements OnInit, OnDestroy {
 
   /** Realiza a aula e cria o atendimento sem evolução, que pode ser registrada depois nesta mesma tela. */
   realizarSemEvolucao(): void {
-    if (this.salvando || this.aula === null || this.feriado || this.atendimento !== null) return;
+    if (this.salvando || this.aula === null || this.feriado || this.reservada || this.atendimento !== null) return;
     if (!this.validarRegistro()) {
       this.focarProfissional();
       return;

@@ -119,6 +119,12 @@ export interface CalendarioEvento {
    */
   feriado: boolean;
   /**
+   * Aula reservada pela ausência do paciente (issue #321, carlessopilatesapi#263):
+   * também `REALIZADA` para a API — ocupa a vaga e gera repasse —, mas não foi
+   * dada. A tela a distingue com a badge "Reservada". Sempre `false` na sessão.
+   */
+  reservada: boolean;
+  /**
    * Tipo da sessão, `null` na aula — que não tem tipo na API. É o que a agenda
    * do estúdio filtra; o `titulo` não serve, porque lá ele é o nome do paciente.
    */
@@ -304,6 +310,7 @@ function eventoDaSessao(sessao: SessaoResponseDTO, comPaciente: boolean): Calend
     status: sessao.status,
     statusLabel: CALENDARIO_STATUS_LABEL[sessao.status] ?? sessao.status,
     feriado: false,
+    reservada: false,
     tipo: sessao.tipo,
     profissional: sessao.nomeProfissional,
     profissionalId: sessao.profissionalId,
@@ -317,8 +324,12 @@ function eventoDaSessao(sessao: SessaoResponseDTO, comPaciente: boolean): Calend
 /** Situação por extenso da aula de feriado, para a descrição e o painel. */
 export const AULA_FERIADO_STATUS_LABEL = 'Realizada (feriado)';
 
+/** Situação por extenso da aula reservada pela ausência do paciente (issue #321). */
+export const AULA_RESERVADA_STATUS_LABEL = 'Reservada (ausência do paciente)';
+
 function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEvento {
   const feriado = aula.feriado === true;
+  const reservada = aula.reservada === true;
   const base = {
     chave: `aula-${aula.id}`,
     origem: 'AULA' as const,
@@ -331,10 +342,13 @@ function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEv
     titulo: comPaciente ? aula.pacienteNome : CALENDARIO_ORIGEM_LABEL.AULA,
     rotulo: rotular(CALENDARIO_ORIGEM_LABEL.AULA, CALENDARIO_ORIGEM_LABEL.AULA),
     status: (aula.realizada ? 'REALIZADA' : 'AGENDADA') as CalendarioStatus,
-    statusLabel: feriado
-      ? AULA_FERIADO_STATUS_LABEL
-      : aula.realizada ? CALENDARIO_STATUS_LABEL.REALIZADA : CALENDARIO_STATUS_LABEL.AGENDADA,
+    statusLabel: reservada
+      ? AULA_RESERVADA_STATUS_LABEL
+      : feriado
+        ? AULA_FERIADO_STATUS_LABEL
+        : aula.realizada ? CALENDARIO_STATUS_LABEL.REALIZADA : CALENDARIO_STATUS_LABEL.AGENDADA,
     feriado,
+    reservada,
     tipo: null,
     profissional: aula.profissionalNome ?? null,
     profissionalId: aula.profissionalId ?? null,

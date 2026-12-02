@@ -54,7 +54,7 @@ describe('AulaListComponent', () => {
     let profissionalServiceSpy: jasmine.SpyObj<ProfissionalService>;
 
     beforeEach(async () => {
-      serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente', 'listarPorPagamento', 'realizar', 'remarcar', 'atribuirProfissional']);
+      serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente', 'listarPorPagamento', 'realizar', 'remarcar', 'atribuirProfissional', 'converterReserva']);
       pagamentoServiceSpy = jasmine.createSpyObj('PagamentoService', ['buscar']);
       profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
       serviceSpy.listarPorPaciente.and.returnValue(of([mockAula]));
@@ -701,6 +701,96 @@ describe('AulaListComponent', () => {
 
         expect(statusDasLinhas()).toEqual([['Realizada', 'Feriado'], ['Realizada'], ['Pendente']]);
         expect(fixture.nativeElement.querySelector('.badge-feriado').classList).toContain('badge--info');
+      });
+    });
+
+    describe('aula reservada (issue #321)', () => {
+      const reservada: AulaResponseDTO = {
+        ...mockAula, id: 7, pagamentoId: 3, data: '2026-12-14', horario: '08:00:00', realizada: true, reservada: true,
+        profissionalId: 5, profissionalNome: 'Paula Mendes', sessaoId: null, temEvolucao: false
+      };
+      const cobranca: PagamentoResponseDTO = {
+        ...mockPagamento, id: 3, valor: 355, status: 'PAGO', aulasPacote: 8, aulasReservadas: 3, percentualReserva: 70,
+        reservaInicio: '2026-12-14', reservaFim: '2026-12-21'
+      };
+      const complemento: PagamentoResponseDTO = {
+        ...mockPagamento, id: 9, valor: 15, tipo: 'COMPLEMENTO', dataVencimento: '2026-12-11',
+        periodoInicio: '2026-12-14', periodoFim: '2026-12-14'
+      };
+
+      function carregarComo(papeis: UserRole[]): void {
+        spyOn(TestBed.inject(AuthService), 'hasAnyRole')
+          .and.callFake((aceitos: readonly UserRole[]) => aceitos.some(papel => papeis.includes(papel)));
+        pagamentoServiceSpy.buscar.and.returnValue(of(cobranca));
+        serviceSpy.listarPorPaciente.and.returnValue(of([reservada, { ...mockAula, id: 8 }]));
+        component.carregar();
+        fixture.detectChanges();
+      }
+
+      const el = () => fixture.nativeElement as HTMLElement;
+      const botoesConverter = () => Array.from(el().querySelectorAll<HTMLButtonElement>('.converter-btn'));
+      const linha = (i: number) => el().querySelectorAll<HTMLElement>('tbody tr')[i];
+
+      it('should show "Reservada" instead of "Realizada", without the atendimento state nor actions to realize', () => {
+        carregarComo(['RECEPCAO']);
+        const status = linha(0).querySelector('td[data-label="Status"]')!;
+        expect(Array.from(status.querySelectorAll('.badge')).map(b => b.textContent?.trim())).toEqual(['Reservada']);
+        expect(status.querySelector('.badge-reservada')?.classList).toContain('badge--warning');
+        expect(linha(0).textContent).not.toContain('Marcar como Realizada');
+        expect(linha(0).querySelector('a.atender-btn')).toBeNull();
+        // Gera repasse: o profissional ainda pode ser trocado.
+        expect(linha(0).querySelector('td[data-label="Profissional"] select')).not.toBeNull();
+      });
+
+      it('should offer "Converter em aula" only to the billing roles', () => {
+        carregarComo(['PROFISSIONAL']);
+        expect(botoesConverter().length).toBe(0);
+      });
+
+      it('should show the estimated complement and convert leaving the value to the API', () => {
+        carregarComo(['RECEPCAO']);
+        serviceSpy.converterReserva.and.returnValue(of({ aula: { ...reservada, realizada: false, reservada: false }, complemento }));
+        expect(botoesConverter().length).toBe(1);
+        expect(botoesConverter()[0].getAttribute('aria-label')).toContain('14/12/2026');
+
+        botoesConverter()[0].click();
+        fixture.detectChanges();
+        expect(pagamentoServiceSpy.buscar).toHaveBeenCalledWith(3);
+        expect(el().querySelector('[data-testid="complemento-sugerido"]')?.textContent).toMatch(/R\$\s?15,00/);
+
+        component.confirmarConverter();
+        fixture.detectChanges();
+
+        expect(serviceSpy.converterReserva).toHaveBeenCalledOnceWith(7, null);
+        expect(component.converterAula).toBeNull();
+        expect(el().querySelector('.alert-success')?.textContent?.replace(/\s+/g, ' '))
+          .toMatch(/Aula de 14\/12\/2026 convertida\. Cobrança complementar de R\$\s?15,00 criada, com vencimento em 11\/12\/2026\./);
+      });
+
+      it('should send a typed complement and reject zero', () => {
+        carregarComo(['FINANCEIRO']);
+        serviceSpy.converterReserva.and.returnValue(of({ aula: reservada, complemento }));
+        component.solicitarConverter(reservada);
+        component.converterValor = 0;
+        component.confirmarConverter();
+        expect(component.converterValorInvalido).toBeTrue();
+        expect(serviceSpy.converterReserva).not.toHaveBeenCalled();
+
+        component.converterValor = 12.5;
+        component.confirmarConverter();
+        expect(serviceSpy.converterReserva).toHaveBeenCalledOnceWith(7, 12.5);
+      });
+
+      it('should keep the dialog open with the API message on 409', () => {
+        carregarComo(['ADMIN']);
+        serviceSpy.converterReserva.and.returnValue(throwError(() => new HttpErrorResponse({
+          status: 409, error: { detail: 'Profissional Paula Mendes já atende 3 aula(s) em 2026-12-14 às 08:00' }
+        })));
+        component.solicitarConverter(reservada);
+        component.confirmarConverter();
+        fixture.detectChanges();
+        expect(component.converterAula).not.toBeNull();
+        expect(el().querySelector('.converter-erro')?.textContent).toContain('já atende 3 aula(s)');
       });
     });
 

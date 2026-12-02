@@ -12,6 +12,12 @@ describe('atendimento utils', () => {
     expect(aceitaAtendimento({})).toBeTrue();
   });
 
+  it('should not indicate anything on a reserved class, which has no atendimento (issue #321)', () => {
+    expect(situacaoAtendimento({ realizada: true, reservada: true, sessaoId: null, temEvolucao: false })).toBeNull();
+    expect(aceitaAtendimento({ reservada: true })).toBeFalse();
+    expect(aceitaAtendimento({ reservada: false })).toBeTrue();
+  });
+
   it('should not indicate anything with the API before #246', () => {
     expect(situacaoAtendimento({ realizada: false })).toBeNull();
     expect(rotuloAcaoAtendimento({ realizada: false })).toBe('Atender / Evoluir');

@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { AtendimentoRequestDTO, AtendimentoResponseDTO } from '../models/atendimento';
 import { EvolucaoSessaoResponseDTO } from '../models/evolucao-sessao';
-import { AulaResponseDTO } from '../models/plano';
+import { AulaResponseDTO, ConversaoReservaResponseDTO } from '../models/plano';
 import { SessaoApiResponseDTO, sessaoDaApi } from './sessao.service';
 import { Page } from '../models/common';
 import { buscarTodasAsPaginas, paramsPaginaHistorico } from '../models/paginacao';
@@ -91,6 +91,17 @@ export class AulaService {
   remarcar(aulaId: number, data: string, horario?: string | null): Observable<AulaResponseDTO> {
     const corpo = horario ? { data, horario } : { data };
     return this.http.patch<AulaResponseDTO>(`${this.apiUrl}/aulas/${aulaId}/remarcar`, corpo);
+  }
+
+  /**
+   * Converte a aula reservada em aula normal e pendente (issue #321,
+   * carlessopilatesapi#263) e cria a cobrança complementar da diferença.
+   * `valorComplemento` ausente deixa a API calcular a diferença para a aula
+   * cheia; o corpo só leva o valor quando a recepção informou outro.
+   */
+  converterReserva(aulaId: number, valorComplemento?: number | null): Observable<ConversaoReservaResponseDTO> {
+    const corpo = typeof valorComplemento === 'number' ? { valorComplemento } : {};
+    return this.http.patch<ConversaoReservaResponseDTO>(`${this.apiUrl}/aulas/${aulaId}/converter-reserva`, corpo);
   }
 
   buscar(aulaId: number): Observable<AulaResponseDTO> {

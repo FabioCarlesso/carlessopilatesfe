@@ -32,7 +32,8 @@ export const SITUACAO_ATENDIMENTO_CLASSE: Record<SituacaoAtendimento, string> = 
   EVOLUIDA: 'badge badge--success badge-atendimento'
 };
 
-type AulaDoAtendimento = Pick<AulaResponseDTO, 'realizada' | 'feriado' | 'sessaoId' | 'temEvolucao'>;
+type AulaDoAtendimento = Pick<AulaResponseDTO, 'realizada' | 'feriado' | 'sessaoId' | 'temEvolucao'> &
+  Partial<Pick<AulaResponseDTO, 'reservada'>>;
 
 /**
  * `null` quando não há o que indicar: na aula de feriado, que não tem
@@ -40,16 +41,21 @@ type AulaDoAtendimento = Pick<AulaResponseDTO, 'realizada' | 'feriado' | 'sessao
  * campos — ali "sem atendimento" seria afirmar o que a tela não sabe.
  */
 export function situacaoAtendimento(aula: AulaDoAtendimento): SituacaoAtendimento | null {
-  if (aula.feriado === true) return null;
+  // A de feriado e a reservada (issue #321) contam como realizadas, mas não tiveram atendimento.
+  if (aula.feriado === true || aula.reservada === true) return null;
   if (aula.sessaoId === undefined && aula.temEvolucao === undefined) return null;
   if (aula.temEvolucao === true) return 'EVOLUIDA';
   if (aula.realizada || (aula.sessaoId ?? null) !== null) return 'SEM_EVOLUCAO';
   return 'SEM_ATENDIMENTO';
 }
 
-/** A aula de feriado conta como realizada, mas ninguém compareceu: a API recusa o atendimento (`422`). */
-export function aceitaAtendimento(aula: Pick<AulaResponseDTO, 'feriado'>): boolean {
-  return aula.feriado !== true;
+/**
+ * A aula de feriado conta como realizada, mas ninguém compareceu, e a reservada
+ * guarda o horário do paciente ausente (issue #321): a API recusa o atendimento
+ * das duas (`422`). A reservada precisa ser convertida antes.
+ */
+export function aceitaAtendimento(aula: Pick<AulaResponseDTO, 'feriado'> & Partial<Pick<AulaResponseDTO, 'reservada'>>): boolean {
+  return aula.feriado !== true && aula.reservada !== true;
 }
 
 /** Rótulo da ação que leva à tela de atendimento, de acordo com o que falta registrar. */

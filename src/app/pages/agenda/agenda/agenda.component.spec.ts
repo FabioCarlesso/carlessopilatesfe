@@ -872,6 +872,34 @@ describe('AgendaComponent', () => {
       expect(todos('.calendario-celula .celula-bloqueio').length).toBe(1);
     });
   });
+  describe('reserved classes (issue #321)', () => {
+    const aulaReservada = aula({
+      id: 21,
+      data: '2026-05-20',
+      horario: '08:00:00',
+      realizada: true,
+      reservada: true,
+      profissionalId: 3,
+      profissionalNome: 'Carla Fisio'
+    });
+
+    it('should mark the reserved class in the grid, the list and the panel, without atendimento', async () => {
+      await setup({ sessoes: [], aulas: [aulaReservada] });
+
+      const chips = todos('.calendario-grade .evento');
+      expect(chips[0].querySelector('.evento-reservada')?.textContent?.trim()).toBe('Reservada');
+      expect(chips[0].getAttribute('aria-label')).toContain('reservada (ausência do paciente)');
+      expect(todos('.calendario-lista .badge-reservada').map(b => b.textContent?.trim())).toEqual(['Reservada']);
+
+      clicar('.calendario-grade .evento');
+
+      expect(texto('.detalhe-painel .badge-reservada')).toBe('Reservada');
+      expect(texto('[data-testid="dica-reservada"]')).toContain('converta a aula');
+      expect(component.podeAtender).toBeFalse();
+      expect(todos('.detalhe-acoes .btn-primary').length).toBe(0);
+    });
+  });
+
   describe('holiday classes (issue #299)', () => {
     const aulaDeFeriado = aula({
       id: 11,

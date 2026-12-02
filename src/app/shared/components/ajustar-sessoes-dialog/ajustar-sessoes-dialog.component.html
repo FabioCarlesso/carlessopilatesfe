@@ -36,7 +36,8 @@
             aria-describedby="ajusteValorDica"
             [class.is-invalid]="(form.controls.valor.invalid || abaixoDoPlano()) && form.controls.valor.touched" />
           <div id="ajusteValorDica" class="campo-dica">
-            @if (porSessao(); as v) {
+            <!-- Com reserva, o valor por sessão médio não diz nada: o detalhamento abaixo o substitui. -->
+            @if (!detalhamento() && porSessao(); as v) {
               {{ v | currency:'BRL' }} por sessão.
             }
           </div>
@@ -50,9 +51,56 @@
         </div>
       </div>
 
+      <!-- Reserva de horário (issue #321): o PATCH substitui tudo, então a reserva da cobrança vem preenchida e é reenviada. -->
+      <div class="form-group form-group--checkbox">
+        <label for="ajusteComReserva">
+          <input id="ajusteComReserva" type="checkbox" formControlName="comReserva" />
+          Reservar horários na ausência
+        </label>
+        <div class="campo-dica">
+          As aulas do período ficam reservadas para o paciente e são cobradas a {{ percentual() }}% do valor da sessão.
+        </div>
+      </div>
+      @if (form.controls.comReserva.value) {
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ajusteReservaInicio">Ausência de *</label>
+            <input id="ajusteReservaInicio" formControlName="reservaInicio" type="date" class="form-control"
+              [class.is-invalid]="(reservaIncompleta() || reservaInvertida()) && form.controls.reservaInicio.touched" />
+          </div>
+          <div class="form-group">
+            <label for="ajusteReservaFim">até *</label>
+            <input id="ajusteReservaFim" formControlName="reservaFim" type="date" class="form-control"
+              aria-describedby="ajusteReservaDica"
+              [class.is-invalid]="(reservaIncompleta() || reservaInvertida() || reservaSemAula()) && form.controls.reservaFim.touched" />
+          </div>
+        </div>
+        <div id="ajusteReservaDica" aria-live="polite">
+          @if (reservaInvertida()) {
+            <div class="invalid-feedback" data-testid="reserva-invertida">A data final não pode ser anterior à inicial.</div>
+          } @else if (reservaIncompleta() && (form.controls.reservaInicio.touched || form.controls.reservaFim.touched)) {
+            <div class="invalid-feedback" data-testid="reserva-incompleta">Informe o início e o fim da ausência.</div>
+          } @else if (reservaSemAula()) {
+            <div class="invalid-feedback" data-testid="reserva-sem-aula">Nenhuma aula do pacote cai nesse período.</div>
+          } @else if (reservadas() > 0) {
+            <div class="campo-dica" data-testid="reservadas">{{ reservadas() }} aula(s) do pacote ficam reservadas.</div>
+          }
+        </div>
+      }
+
+      @if (detalhamento(); as d) {
+        <p class="ajuste-sessoes__detalhamento" data-testid="detalhamento">
+          Sugerido: {{ d.normais }} aula(s) × {{ d.valorNormal | currency:'BRL' }} + {{ d.reservadas }} reservada(s) ×
+          {{ d.valorReservada | currency:'BRL' }} ({{ percentual() }}%) = {{ sugestao() | currency:'BRL' }}.
+          @if (percentualEstimado()) {
+            <span class="campo-dica">Estimativa com {{ percentual() }}%: sem valor digitado, a API calcula com o percentual configurado.</span>
+          }
+        </p>
+      }
+
       @if (sugestaoPendente()) {
         <p class="ajuste-sessoes__sugestao" data-testid="sugestao-pendente">
-          Valor proporcional para {{ form.controls.sessoes.value }} sessões: {{ sugestao() | currency:'BRL' }}.
+          Valor sugerido para {{ form.controls.sessoes.value }} sessões: {{ sugestao() | currency:'BRL' }}.
           <button type="button" class="btn btn-sm btn-outline" (click)="aplicarSugestao()">Usar sugerido</button>
         </p>
       }

@@ -90,9 +90,15 @@
               }
             </td>
             <td data-label="Status">
-              <span class="badge" [class.badge-realizada]="aula.realizada" [class.badge-pendente]="!aula.realizada">
-                {{ aula.realizada ? 'Realizada' : 'Pendente' }}
-              </span>
+              <!-- Aula reservada (issue #321): realizada para a API (vaga, pacote, repasse), mas o paciente está ausente. -->
+              @if (aula.reservada) {
+                <span class="badge badge--warning badge-reservada"
+                  title="Horário reservado pela ausência do paciente">Reservada</span>
+              } @else {
+                <span class="badge" [class.badge-realizada]="aula.realizada" [class.badge-pendente]="!aula.realizada">
+                  {{ aula.realizada ? 'Realizada' : 'Pendente' }}
+                </span>
+              }
               <!-- Aula de feriado (issue #299): realizada para a API — repasse,
               sem falta —, mas não dada. A badge a separa da realizada comum. -->
               @if (aula.feriado) {
@@ -145,6 +151,15 @@
               }
             </td>
             <td class="acoes-cell">
+              @if (podeConverter(aula)) {
+                <div class="acoes" aria-label="Ações da aula">
+                  <button type="button" class="btn btn-secondary btn-sm converter-btn"
+                    [attr.aria-label]="'Converter em aula a reserva de ' + (aula.data | date:'dd/MM/yyyy')"
+                    (click)="solicitarConverter(aula)" [disabled]="acaoEmAndamento">
+                    Converter em aula
+                  </button>
+                </div>
+              }
               @if (!aula.realizada || podeAtender(aula)) {
                 <div class="acoes" aria-label="Ações da aula">
                   @if (podeAtender(aula)) {
@@ -232,6 +247,45 @@
     </div>
     @if (remarcarErro) {
       <div class="alert alert-danger remarcar-erro" role="alert">{{ remarcarErro }}</div>
+    }
+  </app-confirmar-dialog>
+}
+
+@if (converterAula; as aula) {
+  <app-confirmar-dialog
+    titulo="Converter em aula"
+    textoConfirmar="Converter em aula"
+    [processando]="acaoEmAndamento"
+    [fecharAoClicarFora]="false"
+    (confirmar)="confirmarConverter()"
+    (cancelar)="cancelarConverter()">
+    <p>
+      A aula de {{ aula.data | date:'dd/MM/yyyy (EEE)' }}{{ horarioDaAula(aula) ? ' às ' + horarioDaAula(aula) : '' }}
+      está reservada pela ausência do paciente. Ao converter, ela volta a ser uma aula pendente e a diferença do
+      percentual da reserva vira uma cobrança complementar.
+    </p>
+    <p data-testid="complemento-sugerido">
+      @if (complementoSugerido !== null) {
+        Complemento sugerido: <strong>{{ complementoSugerido | currency:'BRL' }}</strong> (estimativa; a API calcula a diferença exata).
+      } @else {
+        A API calcula o complemento: a diferença entre a aula cheia e a parte reservada.
+      }
+    </p>
+    <div class="form-group">
+      <label for="converterValor">Outro valor para o complemento (R$)</label>
+      <input id="converterValor" type="number" min="0.01" step="0.01" class="form-control"
+        aria-describedby="converterValorDica"
+        [class.is-invalid]="converterValorInvalido"
+        [attr.aria-invalid]="converterValorInvalido || null"
+        [(ngModel)]="converterValor"
+        (ngModelChange)="aoAlterarValorConversao()" />
+      <div id="converterValorDica" class="field-hint">Em branco usa o valor calculado pela API.</div>
+      @if (converterValorInvalido) {
+        <div class="invalid-feedback">Informe um valor maior que zero ou deixe em branco.</div>
+      }
+    </div>
+    @if (converterErro) {
+      <div class="alert alert-danger converter-erro" role="alert">{{ converterErro }}</div>
     }
   </app-confirmar-dialog>
 }
