@@ -1,0 +1,147 @@
+<app-confirmar-dialog
+  titulo="Corrigir pagamento"
+  variante="primaria"
+  [textoConfirmar]="passo() === 'edicao' ? 'Revisar correção' : 'Confirmar correção'"
+  [textoCancelar]="passo() === 'edicao' ? 'Cancelar' : 'Voltar'"
+  [processando]="processando()"
+  [confirmarDesabilitado]="confirmarDesabilitado()"
+  [fecharAoClicarFora]="false"
+  (confirmar)="avancar()"
+  (cancelar)="fechar()">
+  <p class="correcao__contexto">
+    Pagamento de {{ pagamento().periodoInicio | localDate }} a {{ pagamento().periodoFim | localDate }},
+    pago em {{ pagamento().dataPagamento ? (pagamento().dataPagamento | localDate) : '—' }}:
+    {{ pagamento().valor | currency:'BRL' }}
+    @if (pacoteAtual(); as atual) {
+      · {{ atual }} aulas
+    }
+  </p>
+
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger" role="alert" data-testid="erro-correcao">{{ mensagem }}</div>
+  }
+
+  @if (passo() === 'edicao') {
+    <form [formGroup]="form" (ngSubmit)="avancar()">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="correcaoValor">Valor correto (R$) *</label>
+          <input id="correcaoValor" formControlName="valor" type="number" min="0.01" step="0.01" class="form-control"
+            [class.is-invalid]="form.controls.valor.invalid && form.controls.valor.touched" />
+          @if (form.controls.valor.invalid && form.controls.valor.touched) {
+            <div class="invalid-feedback">Informe um valor maior que zero.</div>
+          }
+        </div>
+        @if (pacoteAtual(); as atual) {
+          <div class="form-group">
+            <label for="correcaoAulas">Aulas do pacote</label>
+            <input id="correcaoAulas" formControlName="aulasPacote" type="number" min="1" [max]="atual" step="1"
+              class="form-control" aria-describedby="correcaoAulasDica"
+              [class.is-invalid]="aulasForaDaFaixa()" />
+            <div id="correcaoAulasDica" class="campo-dica">Só reduz: de 1 a {{ atual }}.</div>
+            @if (aulasForaDaFaixa()) {
+              <div class="invalid-feedback" data-testid="aulas-fora-da-faixa">Informe de 1 a {{ atual }} aulas.</div>
+            }
+          </div>
+        }
+      </div>
+
+      @if (novoPacote() !== null) {
+        <div class="correcao__previa" aria-live="polite" data-testid="previa-removidas">
+          @if (carregandoAulas()) {
+            <p>Carregando as aulas do pagamento...</p>
+          } @else if (erroAulas(); as mensagem) {
+            <p class="invalid-feedback" role="alert">{{ mensagem }} Sem a prévia, a redução fica indisponível.</p>
+          } @else {
+            <p>
+              {{ removidas().length === 1 ? 'Esta aula será removida' : 'Estas aulas serão removidas' }}
+              ({{ removidas().length }}):
+            </p>
+            <ul class="correcao__removidas">
+              @for (item of removidas(); track item.aula.id) {
+                <li [class.correcao__removida--impedida]="item.impedimento">
+                  {{ item.aula.data | localDate }}
+                  @if (item.aula.horario) {
+                    às {{ item.aula.horario.slice(0, 5) }}
+                  }
+                  @if (item.aula.reservada) {
+                    (reservada)
+                  }
+                  @if (item.impedimento; as motivo) {
+                    — não pode sair: {{ motivo }}
+                  }
+                </li>
+              }
+            </ul>
+            @if (temImpedimento()) {
+              <p class="invalid-feedback" data-testid="impedimento">
+                A redução apagaria aula que não pode sair. Remarque ou ajuste a aula antes, ou corrija só o valor.
+              </p>
+            } @else {
+              <p class="campo-dica">O período passa a terminar em {{ periodoFimNovo() | localDate }}.</p>
+            }
+          }
+        </div>
+      }
+
+      <div class="form-group">
+        <label for="correcaoMotivo">Motivo *</label>
+        <textarea id="correcaoMotivo" formControlName="motivo" rows="3" class="form-control" [maxlength]="motivoMax"
+          aria-describedby="correcaoMotivoDica" placeholder="Ex.: importado com 5 aulas; o plano é 4"
+          [class.is-invalid]="form.controls.motivo.invalid && form.controls.motivo.touched"></textarea>
+        <div id="correcaoMotivoDica" class="campo-dica">{{ tamanhoMotivo() }}/{{ motivoMax }} caracteres.</div>
+        @if (form.controls.motivo.touched && (form.controls.motivo.hasError('required') || form.controls.motivo.hasError('emBranco'))) {
+          <div class="invalid-feedback">Informe o motivo da correção.</div>
+        }
+      </div>
+
+      @if (semMudanca() && form.controls.valor.valid) {
+        <p class="campo-dica" data-testid="sem-mudanca">Altere o valor ou reduza as aulas para corrigir.</p>
+      }
+      <p class="correcao__aviso">Se a NFS-e desta competência já foi emitida, ela precisa ser corrigida à parte.</p>
+    </form>
+  } @else {
+    <div class="correcao__resumo" data-testid="resumo-correcao">
+      <p>Confira antes de confirmar:</p>
+      <dl>
+        <dt>Valor</dt>
+        <dd>{{ pagamento().valor | currency:'BRL' }} → <strong>{{ form.controls.valor.value | currency:'BRL' }}</strong></dd>
+        @if (novoPacote(); as novo) {
+          <dt>Aulas</dt>
+          <dd>{{ pacoteAtual() }} → <strong>{{ novo }}</strong> ({{ removidas().length }} removida(s))</dd>
+          <dt>Fim do período</dt>
+          <dd>{{ pagamento().periodoFim | localDate }} → <strong>{{ periodoFimNovo() | localDate }}</strong></dd>
+        }
+        <dt>Motivo</dt>
+        <dd class="correcao__motivo">{{ form.controls.motivo.value }}</dd>
+      </dl>
+      <p class="correcao__aviso">A correção fica registrada no histórico do pagamento e não pode ser desfeita.</p>
+    </div>
+  }
+
+  @if (pagamento().corrigido) {
+    <h3 class="correcao__historico-titulo">Correções registradas</h3>
+    @if (carregandoCorrecoes()) {
+      <p class="correcao__historico-status">Carregando histórico...</p>
+    } @else if (erroCorrecoes(); as mensagem) {
+      <p class="correcao__historico-status" role="alert">{{ mensagem }}</p>
+    } @else if (correcoes().length === 0) {
+      <p class="correcao__historico-status">Nenhuma correção registrada.</p>
+    } @else {
+      <ol class="correcao__historico" data-testid="historico-correcoes">
+        @for (c of correcoes(); track c.id) {
+          <li class="correcao__item">
+            <strong>{{ formatarDataHora(c.registradoEm) }} · {{ c.registradoPor }}</strong>
+            <span>
+              {{ c.valorAnterior | currency:'BRL' }} → {{ c.valorNovo | currency:'BRL' }}
+              @if (c.aulasNovo !== c.aulasAnterior) {
+                · {{ c.aulasAnterior }} → {{ c.aulasNovo }} aulas
+              }
+            </span>
+            <span class="correcao__motivo">{{ c.motivo }}</span>
+          </li>
+        }
+      </ol>
+    }
+  }
+</app-confirmar-dialog>

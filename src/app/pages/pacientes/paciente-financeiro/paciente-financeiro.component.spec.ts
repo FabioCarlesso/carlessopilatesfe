@@ -17,6 +17,8 @@ import { PagamentoService } from '../../../core/services/pagamento.service';
 import { PlanoService } from '../../../core/services/plano.service';
 import { CobrancaDialogComponent } from '../../../shared/components/cobranca-dialog/cobranca-dialog.component';
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
+import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
+import { AulaService } from '../../../core/services/aula.service';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
 
 /** Quinta-feira, 29/10/2026: fixa o "hoje" do pacote, das situações e do histórico. */
@@ -86,6 +88,7 @@ describe('PacienteFinanceiroComponent', () => {
   let planoSpy: jasmine.SpyObj<PlanoService>;
   let pagamentoSpy: jasmine.SpyObj<PagamentoService>;
   let nfseSpy: jasmine.SpyObj<NfseEmitidaService>;
+  let aulaSpy: jasmine.SpyObj<AulaService>;
 
   interface Opcoes {
     id?: string;
@@ -109,10 +112,15 @@ describe('PacienteFinanceiroComponent', () => {
       'pagar',
       'ajustarPacote',
       'listarCobrancas',
-      'registrarCobranca'
+      'registrarCobranca',
+      'corrigir',
+      'listarCorrecoes'
     ]);
     pagamentoSpy.listar.and.returnValue(opcoes.pagamentos ?? of(pagamentos));
     pagamentoSpy.listarCobrancas.and.returnValue(of([]));
+    pagamentoSpy.listarCorrecoes.and.returnValue(of([]));
+    aulaSpy = jasmine.createSpyObj('AulaService', ['listarPorPagamento']);
+    aulaSpy.listarPorPagamento.and.returnValue(of([]));
     nfseSpy = jasmine.createSpyObj('NfseEmitidaService', ['listarPorPaciente']);
     nfseSpy.listarPorPaciente.and.returnValue(opcoes.nfses ?? of(nfses));
     const authSpy = jasmine.createSpyObj('AuthService', ['hasAnyRole']);
@@ -127,6 +135,7 @@ describe('PacienteFinanceiroComponent', () => {
         { provide: PlanoService, useValue: planoSpy },
         { provide: PagamentoService, useValue: pagamentoSpy },
         { provide: NfseEmitidaService, useValue: nfseSpy },
+        { provide: AulaService, useValue: aulaSpy },
         { provide: AuthService, useValue: authSpy },
         {
           provide: ActivatedRoute,
@@ -395,7 +404,7 @@ describe('PacienteFinanceiroComponent', () => {
       it('should give ADMIN pay, billing contact and classes', () => {
         const el = criar();
         expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Cobrança', 'Ver aulas']);
-        expect(acoes(el, 4)).toEqual(['Ver aulas']);
+        expect(acoes(el, 4)).toEqual(['Corrigir', 'Ver aulas']);
         // VENCIDO gravado não oferece a confirmação, exatamente como a lista de pagamentos, mas aceita o ajuste.
         expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Cobrança', 'Ver aulas']);
       });
@@ -404,12 +413,14 @@ describe('PacienteFinanceiroComponent', () => {
         const el = criar({ papeis: ['RECEPCAO'] });
         expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões', 'Ver aulas']);
         expect(acoes(el, 3)).toEqual(['Ajustar sessões', 'Ver aulas']);
+        expect(acoes(el, 4)).toEqual(['Ver aulas']);
       });
 
       it('should give FINANCEIRO only pay, without classes nor billing contact', () => {
         const el = criar({ papeis: ['FINANCEIRO'] });
         expect(acoes(el, 5)).toEqual(['Confirmar pagamento', 'Ajustar sessões']);
         expect(acoes(el, 3)).toEqual(['Ajustar sessões']);
+        expect(acoes(el, 4)).toEqual([]);
       });
 
       it('should name each row action with its due date', () => {
@@ -509,6 +520,47 @@ describe('PacienteFinanceiroComponent', () => {
       });
     });
 
+    describe('corrigir pagamento pago (issue #322)', () => {
+      it('should correct through the shared dialog, show the success and reload the payments', () => {
+        const el = criar();
+        pagamentoSpy.corrigir.and.returnValue(of({ ...pacoteEmCurso, valor: 300, corrigido: true }));
+        (linhaDoPagamento(el, 4).querySelector('.acao-corrigir') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const dialogo: CorrigirPagamentoDialogComponent =
+          fixture.debugElement.query(By.directive(CorrigirPagamentoDialogComponent)).componentInstance;
+        expect(dialogo.pagamento().id).toBe(4);
+
+        dialogo.form.patchValue({ valor: 300, motivo: 'Desconto combinado' });
+        dialogo.avancar();
+        dialogo.avancar();
+        fixture.detectChanges();
+
+        expect(pagamentoSpy.corrigir).toHaveBeenCalledOnceWith(4, { valor: 300, motivo: 'Desconto combinado' });
+        expect(el.querySelector('app-corrigir-pagamento-dialog')).toBeNull();
+        expect(texto(el.querySelector('.alert-success'))).toBe('Pagamento corrigido.');
+        expect(pagamentoSpy.listar).toHaveBeenCalledTimes(2);
+      });
+
+      it('should offer it on ended paid payments only to ADMIN, with an actions column', () => {
+        const admin = criar();
+        expect(linhas(admin, 'tabela-anteriores').map(tr => !!tr.querySelector('.acao-corrigir'))).toEqual([true, true]);
+        TestBed.resetTestingModule();
+        const recepcao = criar({ papeis: ['RECEPCAO'] });
+        expect(recepcao.querySelector('.tabela-anteriores .acao-corrigir')).toBeNull();
+        expect(recepcao.querySelectorAll('.tabela-anteriores th').length).toBe(5);
+      });
+
+      it('should show the "Corrigido" seal to every role', () => {
+        const el = criar({
+          papeis: ['RECEPCAO'],
+          pagamentos: of([{ ...pagoSetembro, corrigido: true }, { ...pacoteEmCurso, corrigido: true }, renovacao])
+        });
+        expect(texto(linhaDoPagamento(el, 4).querySelector('.selo-corrigido'))).toBe('Corrigido');
+        expect(texto(linhas(el, 'tabela-anteriores')[0].querySelector('.selo-corrigido'))).toBe('Corrigido');
+        expect(linhaDoPagamento(el, 5).querySelector('.selo-corrigido')).toBeNull();
+      });
+    });
+
     describe('contato de cobrança', () => {
       function abrirCobranca(el: HTMLElement): CobrancaDialogComponent {
         (linhaDoPagamento(el, 3).querySelector('.acao-cobranca') as HTMLButtonElement).click();
@@ -554,7 +606,7 @@ describe('PacienteFinanceiroComponent', () => {
       const anteriores = linhas(el, 'tabela-anteriores');
       expect(anteriores.map(tr => tr.dataset['pagamento'])).toEqual(['2', '1']);
       expect(Array.from(anteriores[1].querySelectorAll('td')).map(td => texto(td)))
-        .toEqual(['R$ 300,00', '01/12/2025 – 29/12/2025', '10/12/2025', '05/12/2025', 'PIX']);
+        .toEqual(['R$ 300,00', '01/12/2025 – 29/12/2025', '10/12/2025', '05/12/2025', 'PIX', 'Corrigir']);
       expect(texto(anteriores[0].querySelectorAll('td')[4])).toBe('—');
     });
 

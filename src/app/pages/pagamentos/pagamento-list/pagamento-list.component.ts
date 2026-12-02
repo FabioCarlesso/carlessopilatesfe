@@ -14,9 +14,11 @@ import {
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
 import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
+import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { ehComplemento, podeAjustarSessoes, temReserva } from '../../../shared/utils/cobranca-proporcional';
+import { podeCorrigirPagamento } from '../../../shared/utils/correcao-pagamento';
 
 @Component({
   selector: 'app-pagamento-list',
@@ -27,6 +29,7 @@ import { ehComplemento, podeAjustarSessoes, temReserva } from '../../../shared/u
     RouterLink,
     PagarPagamentoDialogComponent,
     AjustarSessoesDialogComponent,
+    CorrigirPagamentoDialogComponent,
     BreadcrumbComponent,
     CarregandoComponent,
     EmptyStateComponent
@@ -46,6 +49,8 @@ export class PagamentoListComponent implements OnInit, OnDestroy {
   pagarId: number | null = null;
   /** Cobrança com o diálogo "Ajustar sessões" aberto (issue #320); `null` com ele fechado. */
   ajustar: PagamentoResponseDTO | null = null;
+  /** Pagamento pago com o diálogo "Corrigir" aberto (issue #322); `null` com ele fechado. */
+  corrigir: PagamentoResponseDTO | null = null;
   private successTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly statusLabel = STATUS_PAGAMENTO_LABEL;
@@ -147,6 +152,25 @@ export class PagamentoListComponent implements OnInit, OnDestroy {
   aoAjustarSessoes(pagamento: PagamentoResponseDTO): void {
     this.ajustar = null;
     this.exibirSucesso(`Cobrança ajustada para ${pagamento.aulasPacote ?? '?'} sessões.`);
+    this.carregar();
+  }
+
+  /** "Corrigir" (issue #322): pagamento `PAGO` de pacote, só para `ADMIN` — a API responde `403` aos demais. */
+  podeCorrigir(pagamento: PagamentoResponseDTO): boolean {
+    return this.authService.isAdmin() && podeCorrigirPagamento(pagamento);
+  }
+
+  abrirCorrecao(pagamento: PagamentoResponseDTO): void {
+    this.corrigir = pagamento;
+  }
+
+  cancelarCorrecao(): void {
+    this.corrigir = null;
+  }
+
+  aoCorrigirPagamento(): void {
+    this.corrigir = null;
+    this.exibirSucesso('Pagamento corrigido.');
     this.carregar();
   }
 

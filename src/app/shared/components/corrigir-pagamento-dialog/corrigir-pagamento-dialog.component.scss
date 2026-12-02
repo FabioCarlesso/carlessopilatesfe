@@ -1,0 +1,59 @@
+.campo-dica { margin-top: 4px; font-size: 0.85rem; color: var(--text-light); }
+
+.correcao__contexto,
+.correcao__previa,
+.correcao__resumo { font-size: 0.9rem; }
+
+.correcao__aviso { font-size: 0.85rem; color: var(--text-secondary); }
+
+/* A prévia e o histórico rolam dentro do diálogo, para não empurrar os botões para fora da tela. */
+.correcao__removidas {
+  max-height: 160px;
+  overflow-y: auto;
+  margin: 0 0 var(--sp-2);
+  padding-left: var(--sp-4);
+}
+
+.correcao__removida--impedida { color: var(--c-danger); }
+
+.correcao__resumo dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-2);
+}
+
+.correcao__resumo dt { color: var(--text-secondary); }
+
+.correcao__resumo dd { margin: 0; }
+
+.correcao__motivo { white-space: pre-line; overflow-wrap: anywhere; }
+
+.correcao__historico-titulo {
+  margin: var(--sp-4) 0 var(--sp-2);
+  font-size: var(--fs-body);
+}
+
+.correcao__historico-status {
+  color: var(--text-secondary);
+  font-size: var(--fs-body-sm);
+}
+
+.correcao__historico {
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.correcao__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-body-sm);
+
+  &:last-child { border-bottom: 0; }
+}
