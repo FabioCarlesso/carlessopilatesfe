@@ -15,7 +15,15 @@ import { ListaEsperaService } from '../../../core/services/lista-espera.service'
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
 import { isOnPush } from '../../../../testing/onpush';
-import { AgendaComponent, CLASSE_BODY_IMPRIMIVEL, ID_ESTILO_PAGINA } from './agenda.component';
+import { RelatorioOcupacaoDTO } from '../../../core/models/relatorio-ocupacao';
+import { RelatorioService } from '../../../core/services/relatorio.service';
+import {
+  AgendaComponent,
+  CHAVE_VISAO_AGENDA,
+  CLASSE_BODY_IMPRIMIVEL,
+  ID_ESTILO_PAGINA,
+  visaoSalva
+} from './agenda.component';
 
 /** Quarta-feira, 20/05/2026 — o dia âncora de todos os cenários. */
 const HOJE = new Date(2026, 4, 20, 9, 0);
@@ -138,8 +146,12 @@ describe('AgendaComponent', () => {
     profissionais?: ProfissionalResponseDTO[];
     papeis?: UserRole[];
     profissionalVinculadoId?: number | null;
+    /** Visão gravada no `localStorage` antes de abrir a tela. */
+    visaoGravada?: string;
   } = {}) {
     const papeis = opcoes.papeis ?? [];
+    localStorage.removeItem(CHAVE_VISAO_AGENDA);
+    if (opcoes.visaoGravada !== undefined) localStorage.setItem(CHAVE_VISAO_AGENDA, opcoes.visaoGravada);
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
     aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar']);
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
@@ -171,6 +183,10 @@ describe('AgendaComponent', () => {
         { provide: ProfissionalService, useValue: profissionalServiceSpy },
         { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
         { provide: ListaEsperaService, useValue: listaEsperaServiceSpy },
+        {
+          provide: RelatorioService,
+          useValue: { relatorioOcupacao: () => of({ capacidadePorHorario: 3 } as RelatorioOcupacaoDTO) }
+        },
         {
           provide: AuthService,
           useValue: {
@@ -216,7 +232,10 @@ describe('AgendaComponent', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    localStorage.removeItem(CHAVE_VISAO_AGENDA);
+    TestBed.resetTestingModule();
+  });
 
   it('should use OnPush change detection', () => {
     expect(isOnPush(AgendaComponent)).toBeTrue();
@@ -321,6 +340,67 @@ describe('AgendaComponent', () => {
       fixture.detectChanges();
 
       expect(sessaoServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-21', '2026-05-21');
+    });
+
+    // Visão Recepção (issue #332): o mesmo período da semanal, com outra leitura.
+    it('should switch to the reception view without fetching the week again', async () => {
+      await setup({ papeis: ['RECEPCAO'] });
+      sessaoServiceSpy.listarPorPeriodo.calls.reset();
+
+      clicar('.calendario-visoes button:nth-child(3)');
+
+      expect(component.visao).toBe('recepcao');
+      expect(sessaoServiceSpy.listarPorPeriodo).not.toHaveBeenCalled();
+      expect(todos('app-agenda-recepcao').length).toBe(1);
+      expect(todos('.calendario-grade').length).toBe(0);
+      expect(todos('.calendario-lista').length).toBe(0);
+      expect(todos('.calendario-legenda').length).toBe(0);
+      expect(texto('.calendario-titulo')).toBe('17 a 23 de maio de 2026');
+      expect(localStorage.getItem(CHAVE_VISAO_AGENDA)).toBe('recepcao');
+      expect(todos('.calendario-visoes button')[2].getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('should open the action panel from a chip of the reception view', async () => {
+      await setup({ visaoGravada: 'recepcao' });
+
+      clicar('app-agenda-recepcao .rc-grade .rc-chip');
+
+      expect(component.eventoSelecionado?.paciente).toBe('Célia Dias');
+      expect(todos('.detalhe-painel').length).toBe(1);
+    });
+
+    it('should reopen on the saved view and move by week in the reception view', async () => {
+      await setup({ visaoGravada: 'recepcao' });
+
+      expect(component.visao).toBe('recepcao');
+      expect(sessaoServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-17', '2026-05-23');
+      sessaoServiceSpy.listarPorPeriodo.calls.reset();
+
+      component.navegar(1);
+
+      expect(sessaoServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-24', '2026-05-30');
+      expect(component.rotuloProximo).toBe('Próxima semana');
+    });
+
+    it('should fetch again when going from the reception view to the daily one', async () => {
+      await setup({ visaoGravada: 'recepcao' });
+      sessaoServiceSpy.listarPorPeriodo.calls.reset();
+
+      component.alterarVisao('diaria');
+
+      expect(sessaoServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-20', '2026-05-20');
+    });
+
+    it('should ignore an unknown saved view', async () => {
+      await setup({ visaoGravada: 'mensal' });
+
+      expect(component.visao).toBe('semanal');
+    });
+
+    it('should fall back to the weekly view when the storage fails', () => {
+      expect(visaoSalva(null)).toBe('semanal');
+      expect(visaoSalva({ getItem: () => { throw new Error('bloqueado'); } })).toBe('semanal');
+      expect(visaoSalva({ getItem: () => 'diaria' })).toBe('diaria');
     });
 
     it('should disable "Hoje" while the current period is on screen', async () => {

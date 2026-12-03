@@ -1,0 +1,256 @@
+/* Cor do fisio (issue #332). O template grava os tons claro e escuro no
+   elemento (`[style]`), e aqui o tema escolhe qual usar. Os valores abaixo são
+   só o ponto de partida, sobrescrito pelo estilo inline. */
+.cor {
+  --rc-fundo-claro: transparent;
+  --rc-texto-claro: currentColor;
+  --rc-destaque-claro: currentColor;
+  --rc-fundo-escuro: transparent;
+  --rc-texto-escuro: currentColor;
+  --rc-destaque-escuro: currentColor;
+  --rc-fundo: var(--rc-fundo-claro);
+  --rc-texto: var(--rc-texto-claro);
+  --rc-destaque: var(--rc-destaque-claro);
+}
+
+:host-context([data-theme="dark"]) .cor {
+  --rc-fundo: var(--rc-fundo-escuro);
+  --rc-texto: var(--rc-texto-escuro);
+  --rc-destaque: var(--rc-destaque-escuro);
+}
+
+.rc-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.rc-legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.rc-amostra {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-sm);
+  background-color: var(--rc-fundo);
+  border-left: 4px solid var(--rc-destaque);
+}
+
+.rc-marca {
+  font-weight: 700;
+}
+
+.rc-grade-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-lg);
+  background-color: var(--bg-elev);
+}
+
+.rc-grade {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: var(--fs-caption);
+
+  th,
+  td {
+    padding: var(--sp-1) var(--sp-2);
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background-color: var(--bg-sunken);
+    color: var(--text-secondary);
+    font-weight: 600;
+  }
+}
+
+.rc-horario-grupo {
+  border-top: 2px solid var(--border-default);
+}
+
+.rc-col-horario {
+  width: 56px;
+}
+
+.rc-col-fisio {
+  width: 110px;
+}
+
+.rc-hoje {
+  box-shadow: inset 0 -3px 0 var(--border-brand);
+}
+
+.rc-horario {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* A faixa do fisio: fundo e borda esquerda na cor dele, como a linha colorida da
+   planilha. */
+.rc-fisio {
+  background-color: var(--rc-fundo);
+  color: var(--rc-texto);
+  border-left: 4px solid var(--rc-destaque);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rc-celula {
+  min-width: 96px;
+}
+
+.rc-celula,
+.rc-turma {
+  > * + * {
+    margin-top: 2px;
+  }
+}
+
+.rc-celula-bloqueada,
+.rc-col-bloqueada {
+  background-color: var(--c-warning-bg);
+  background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--border-subtle) 6px 8px);
+}
+
+.rc-chip {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  width: 100%;
+  min-height: 24px;
+  padding: 2px var(--sp-2);
+  border: 1px solid var(--rc-destaque);
+  border-left-width: 4px;
+  border-radius: var(--r-md);
+  background-color: var(--rc-fundo);
+  color: var(--rc-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Forma diz a origem, como nas outras visões: aula tracejada, sessão sólida. */
+.rc-chip-aula {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.rc-chip-cancelada .rc-chip-nome {
+  text-decoration: line-through;
+}
+
+.rc-chip-selecionado {
+  outline: 2px solid var(--border-brand);
+  outline-offset: 1px;
+}
+
+.rc-chip-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.rc-etiqueta {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.rc-ocupacao {
+  display: inline-block;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.rc-vaga {
+  background-color: var(--c-success-bg);
+  color: var(--c-success-text);
+}
+
+.rc-lotado {
+  color: var(--text-secondary);
+}
+
+.rc-bloqueio,
+.rc-bloqueio-marca {
+  display: block;
+  color: var(--c-warning-text);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+}
+
+.rc-bloqueio-dia {
+  margin: var(--sp-2) 0 0;
+  color: var(--c-warning-text);
+}
+
+.rc-dia {
+  display: none;
+}
+
+.rc-dias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.rc-dia-horario {
+  margin-top: var(--sp-3);
+}
+
+.rc-dia-hora {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-body);
+}
+
+.rc-turma {
+  padding: var(--sp-2);
+  margin-bottom: var(--sp-2);
+  border-radius: var(--r-md);
+  border-left: 4px solid var(--rc-destaque);
+  background-color: var(--bg-elev);
+
+  .rc-fisio {
+    display: inline-block;
+    padding: 0 var(--sp-2);
+    border-radius: var(--r-sm);
+  }
+
+  .rc-chip {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+.rc-vazio {
+  margin-top: var(--sp-3);
+  color: var(--text-secondary);
+}
+
+/* Celular: some a grade de seis colunas e entra o dia (issue #332). */
+@media (max-width: 600px) {
+  .rc-grade-wrap {
+    display: none;
+  }
+
+  .rc-dia {
+    display: block;
+  }
+}

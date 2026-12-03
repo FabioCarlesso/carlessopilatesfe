@@ -457,6 +457,10 @@ Os desenhos novos (musculatura aparente, criados à mão pela clínica — fonte
 ### Proxy de desenvolvimento para CORS
 O browser bloqueia requisições cross-origin de `localhost:4200` para `localhost:8080`. A solução adotada foi o proxy do Angular CLI: `proxy.conf.json` redireciona `/api/*` para `http://localhost:8080/*` no lado do servidor, eliminando o problema de CORS em desenvolvimento. O `PacienteService` usa a URL relativa `/api/pacientes`.
 
+### Visão Recepção da agenda (issue #332)
+
+A planilha da recepção virou uma terceira visão da agenda, e não uma tela nova: ela lê os mesmos dias, filtros e painel de ações, então não há como mostrar outra semana ou outro evento. É um componente próprio (`agenda-recepcao`) porque o SCSS da agenda já beira o orçamento de 8 kB. A capacidade por horário vem do relatório de ocupação porque a API não expõe a configuração; sem acesso a ele, a tela mostra só a contagem, em vez de fixar um 3 que o servidor pode mudar. A cor por fisio é atribuída pela ordem do id até existir a cor configurável (#337).
+
 ### Docker com Nginx
 A imagem Docker usa build multi-stage: `node:22-alpine3.24` instala dependências e executa `npm run build`; `nginx:1.27-alpine3.21` serve o conteúdo de `dist/carlessopilatesfe/browser`. A tag do estágio de build carrega a versão do Alpine porque as tags antigas deixam de ser atualizadas — a `node:22-alpine3.21` anterior parou no Node 22.21.1, abaixo do piso declarado em `engines`.
 

@@ -66,6 +66,10 @@ pequeno demais para o papel. O que a regra protege continua intocado — o conte
 centraliza o rótulo (issue #199) —, e a altura sai de `calc(var(--btn-h) + var(--sp-2))`, e não
 de um valor cravado, para o botão continuar acompanhando `[data-density]`.
 
+### Cor por profissional na agenda (issue #332)
+
+A visão Recepção da agenda pinta cada fisio com uma cor da paleta fixa de `shared/utils/agenda-recepcao.ts` (`PALETA_PROFISSIONAIS`: rosa, azul, verde, âmbar, roxo, turquesa, laranja e índigo, nessa ordem — rosa e azul primeiro porque são as cores que a equipe já usava na planilha). É a única paleta em hexadecimal fora de `_tokens.scss`, porque é dado (uma cor por pessoa), não tema. Cada cor tem os dois temas — `fundo`, `texto` e `destaque` —, e o spec garante texto ≥ 4,5:1 sobre o fundo e destaque ≥ 3:1 sobre `--bg-elev` e sobre o fundo, nos dois. O template grava os seis tons como custom properties no elemento (`--rc-fundo-claro`…`--rc-destaque-escuro`) e o SCSS do componente escolhe o par pelo `:host-context([data-theme="dark"])`. Como a cor é do fisio, a situação da aula vai por forma, marca e texto, nunca só pela cor (WCAG 1.4.1). A cor escolhida no cadastro (#337) substituirá a atribuição automática.
+
 ### Valores monetários e datas
 
 Valores em reais saem do `CurrencyPipe` como `{{ valor | currency:'BRL' }}`, sem outros argumentos: o símbolo, as duas casas e o padrão brasileiro (`R$ 250,00`, `R$ 1.250,00`) vêm do `LOCALE_ID` `pt-BR` do `appConfig` (issue #254). Datas usam formato fixo (`date:'dd/MM/yyyy'`, `'dd/MM/yyyy HH:mm'`) e datas puras `yyyy-MM-dd` da API podem passar pelo `localDate`, que não converte fuso. **Não** passe locale ao pipe (`:'pt-BR'`, `:'pt'`): ele já é o da aplicação, e um argumento explícito vira uma segunda fonte a manter.
