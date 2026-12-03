@@ -486,7 +486,10 @@ export class AulaListComponent implements OnInit, OnDestroy {
         const alcancados = horario === null
           ? doFisio.filter(ehDiaInteiro)
           : bloqueiosDoHorario(doFisio, `${data}T${horario}`);
-        return alcancados.length > 0 ? alcancados.map(descreverBloqueio).join('; ') : null;
+        // O nome do fisio já abre a frase do aviso: descreve sem repeti-lo.
+        return alcancados.length > 0
+          ? alcancados.map(bloqueio => descreverBloqueio({ ...bloqueio, profissionalId: null })).join('; ')
+          : null;
       }),
       catchError(() => of(null))
     );

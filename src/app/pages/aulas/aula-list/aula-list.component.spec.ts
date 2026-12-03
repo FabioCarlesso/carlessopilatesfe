@@ -990,7 +990,7 @@ describe('AulaListComponent', () => {
         expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-12', '2026-05-12', 5);
         expect(serviceSpy.remarcar).not.toHaveBeenCalled();
         expect(component.remarcarConflito)
-          .toBe('Paula Mendes bloqueou este horário: Paula Mendes: Curso — 12/05/2026, dia inteiro.');
+          .toBe('Paula Mendes bloqueou este horário: Curso — 12/05/2026, dia inteiro.');
 
         component.confirmarRemarcar();
         expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', null);
@@ -1021,7 +1021,7 @@ describe('AulaListComponent', () => {
 
         component.atribuirProfissional(mockAula);
         expect(serviceSpy.atribuirProfissional).not.toHaveBeenCalled();
-        expect(component.conflitoAtribuicao?.texto).toBe('Paula Mendes: Curso — 05/05/2026, dia inteiro');
+        expect(component.conflitoAtribuicao?.texto).toBe('Curso — 05/05/2026, dia inteiro');
         expect(component.nomeDoConflitoAtribuicao).toBe('Paula Mendes');
 
         component.confirmarAtribuicaoComConflito();
