@@ -12,6 +12,7 @@ import { PacienteService } from '../../../core/services/paciente.service';
 import { PacienteSessaoFormComponent } from './paciente-sessao-form.component';
 import { MENSAGEM_CONFLITO_CONCORRENCIA } from '../../../shared/utils/api-error';
 import { conflitoConcorrencia } from '../../../../testing/conflito';
+import { ocorrenciasDe } from '../../../../testing/bloqueios';
 
 const mockPaciente: PacienteResponseDTO = {
   version: 0,
@@ -81,8 +82,10 @@ describe('PacienteSessaoFormComponent', () => {
       'realizar',
       'cancelar'
     ]);
-    bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarPorPeriodo']);
-    bloqueioServiceSpy.listarPorPeriodo.and.returnValue(of(bloqueios));
+    bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarPorPeriodo', 'listarOcorrencias']);
+    bloqueioServiceSpy.listarOcorrencias.and.returnValue(of(ocorrenciasDe(bloqueios)));
+    // Só o fallback da API anterior à #274; nos testes, a rota nova responde.
+    bloqueioServiceSpy.listarPorPeriodo.and.returnValue(throwError(() => new Error('sem fallback')));
     disponibilidadeServiceSpy = jasmine.createSpyObj('DisponibilidadeProfissionalService', ['verificar']);
     disponibilidadeServiceSpy.verificar.and.returnValue(of({ dentroDaDisponibilidade: true }));
 
@@ -404,7 +407,7 @@ describe('PacienteSessaoFormComponent', () => {
     it('should not query the blocks before a date is chosen', async () => {
       await setup({ pacienteId: '10' });
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).not.toHaveBeenCalled();
+      expect(bloqueioServiceSpy.listarOcorrencias).not.toHaveBeenCalled();
       expect(component.avisoBloqueio).toBeNull();
     });
 
@@ -415,7 +418,7 @@ describe('PacienteSessaoFormComponent', () => {
       component.form.patchValue({ dataHora: '2026-05-10T09:00' });
       await aguardarDebounce();
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-10', '2026-05-10');
+      expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-10', '2026-05-10');
     });
 
     // O `distinctUntilChanged` é sobre o dia: trocar só a hora não pode custar
@@ -424,12 +427,12 @@ describe('PacienteSessaoFormComponent', () => {
       await setup({ pacienteId: '10' });
       component.form.patchValue({ dataHora: '2026-05-10T09:00' });
       await aguardarDebounce();
-      bloqueioServiceSpy.listarPorPeriodo.calls.reset();
+      bloqueioServiceSpy.listarOcorrencias.calls.reset();
 
       component.form.patchValue({ dataHora: '2026-05-10T15:00' });
       await aguardarDebounce();
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).not.toHaveBeenCalled();
+      expect(bloqueioServiceSpy.listarOcorrencias).not.toHaveBeenCalled();
     });
 
     // O `debounceTime` cobre o que o `distinct` não alcança: digitar o ano do
@@ -442,8 +445,8 @@ describe('PacienteSessaoFormComponent', () => {
       }
       await aguardarDebounce();
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(1);
-      expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-10', '2026-05-10');
+      expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledTimes(1);
+      expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-10', '2026-05-10');
     });
 
     it('should warn when the chosen time falls inside a block', async () => {
@@ -455,8 +458,24 @@ describe('PacienteSessaoFormComponent', () => {
 
       expect(component.avisoBloqueio)
         .toBe('Manutenção dos equipamentos — 10/05/2026, das 08:00 às 12:00');
-      expect(aviso()).toContain('Estúdio bloqueado neste horário.');
+      expect(aviso()).toContain('Horário bloqueado.');
       expect(aviso()).toContain('O agendamento continua permitido');
+    });
+
+    // Issue #333: o bloqueio de um fisio só vale para a sessão com ele.
+    it('should warn about a professional block only when that professional is chosen', async () => {
+      const daCamila = { ...bloqueioDaManha, id: 9, motivo: null, profissionalId: 2, profissionalNome: 'Camila' };
+      await setup({ pacienteId: '10' }, mockSessao, [daCamila]);
+
+      component.form.patchValue({ dataHora: '2026-05-10T09:00', duracao: 60 });
+      await aguardarDebounce();
+      expect(component.avisoBloqueio).toBeNull();
+
+      component.form.patchValue({ profissionalId: 3 });
+      expect(component.avisoBloqueio).toBeNull();
+
+      component.form.patchValue({ profissionalId: 2 });
+      expect(component.avisoBloqueio).toBe('Camila: Bloqueado — 10/05/2026, das 08:00 às 12:00');
     });
 
     it('should not warn when the chosen time is outside the block range', async () => {
@@ -479,19 +498,19 @@ describe('PacienteSessaoFormComponent', () => {
       fixture.detectChanges();
       expect(component.avisoBloqueio).toBeNull();
 
-      bloqueioServiceSpy.listarPorPeriodo.calls.reset();
+      bloqueioServiceSpy.listarOcorrencias.calls.reset();
       component.form.patchValue({ duracao: 120 });
       fixture.detectChanges();
 
       expect(component.avisoBloqueio).not.toBeNull();
-      expect(bloqueioServiceSpy.listarPorPeriodo).not.toHaveBeenCalled();
+      expect(bloqueioServiceSpy.listarOcorrencias).not.toHaveBeenCalled();
     });
 
     // Impedir o agendamento porque a consulta de feriados caiu seria pior do
     // que não avisar.
     it('should stay silent when the blocks request fails', async () => {
       await setup({ pacienteId: '10' });
-      bloqueioServiceSpy.listarPorPeriodo.and.returnValue(throwError(() => new Error('fail')));
+      bloqueioServiceSpy.listarOcorrencias.and.returnValue(throwError(() => new Error('fail')));
 
       component.form.patchValue({ dataHora: '2026-05-10T09:00', duracao: 60 });
       await aguardarDebounce();
@@ -520,7 +539,7 @@ describe('PacienteSessaoFormComponent', () => {
       await aguardarDebounce();
       fixture.detectChanges();
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-10', '2026-05-10');
+      expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-10', '2026-05-10');
       expect(component.avisoBloqueio)
         .toBe('Manutenção dos equipamentos — 10/05/2026, das 08:00 às 12:00');
     });

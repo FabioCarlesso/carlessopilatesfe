@@ -20,7 +20,12 @@ import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.se
 import { DisponibilidadeProfissionalService } from '../../../core/services/disponibilidade-profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
 import { PacienteService } from '../../../core/services/paciente.service';
-import { bloqueiosDoHorario, descreverBloqueio } from '../../../shared/utils/bloqueio-agenda';
+import {
+  bloqueiosDaAgenda,
+  bloqueiosDoHorario,
+  descreverBloqueio,
+  ocorrenciaComoBloqueio
+} from '../../../shared/utils/bloqueio-agenda';
 import { partesDataHora } from '../../../shared/utils/disponibilidade';
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { focarPrimeiroCampo, focarPrimeiroInvalido } from '../../../shared/utils/form-focus';
@@ -195,9 +200,16 @@ export class PacienteSessaoFormComponent implements OnInit, OnDestroy {
         map(valor => (typeof valor === 'string' ? valor.slice(0, 10) : '')),
         debounceTime(250),
         distinctUntilChanged(),
+        // Ocorrências do dia (issue #333): já trazem o bloqueio recorrente e o
+        // de cada fisio; o recorte pelo profissional escolhido é feito no aviso,
+        // para trocar de profissional não exigir outra consulta. Sem a rota (API
+        // anterior à carlessopilatesapi#274), cai na listagem antiga.
         switchMap(dia => (DIA_ISO.test(dia)
-          ? this.bloqueioService.listarPorPeriodo(dia, dia).pipe(
-              catchError(() => of([] as BloqueioAgendaResponseDTO[]))
+          ? this.bloqueioService.listarOcorrencias(dia, dia).pipe(
+              map(ocorrencias => ocorrencias.map(ocorrenciaComoBloqueio)),
+              catchError(() => this.bloqueioService.listarPorPeriodo(dia, dia).pipe(
+                catchError(() => of([] as BloqueioAgendaResponseDTO[]))
+              ))
             )
           : of([] as BloqueioAgendaResponseDTO[]))),
         takeUntilDestroyed(this.destroyRef)
@@ -265,7 +277,14 @@ export class PacienteSessaoFormComponent implements OnInit, OnDestroy {
   get avisoBloqueio(): string | null {
     if (this.bloqueiosDoDia.length === 0) return null;
     const valor = this.form.getRawValue();
-    const alcancados = bloqueiosDoHorario(this.bloqueiosDoDia, valor.dataHora, valor.duracao);
+    // Do estúdio e do profissional escolhido: o bloqueio de outro fisio não
+    // fecha esta sessão (issue #333).
+    const profissionalId = Number(valor.profissionalId);
+    const daAgenda = bloqueiosDaAgenda(
+      this.bloqueiosDoDia,
+      Number.isInteger(profissionalId) && profissionalId > 0 ? profissionalId : null
+    );
+    const alcancados = bloqueiosDoHorario(daAgenda, valor.dataHora, valor.duracao);
     return alcancados.length > 0 ? alcancados.map(descreverBloqueio).join('; ') : null;
   }
 

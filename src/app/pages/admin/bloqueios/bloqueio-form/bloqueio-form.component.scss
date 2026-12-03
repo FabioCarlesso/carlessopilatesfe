@@ -46,3 +46,28 @@
      com variante escura, como manda o design-system. */
   accent-color: var(--text-brand);
 }
+
+.dias-semana {
+  border: 0;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+
+  legend {
+    font-weight: 600;
+    margin-bottom: var(--sp-1);
+  }
+}
+
+.dia-semana {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-height: 36px;
+  cursor: pointer;
+}

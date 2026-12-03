@@ -11,6 +11,11 @@
     DOM, escondida pelo CSS de tela, e o botão só abre o diálogo do navegador. -->
     <button type="button" class="btn btn-secondary" [disabled]="loading || !!erro"
       (click)="imprimir()">Imprimir</button>
+    <!-- Bloqueio da agenda do fisio (issue #333): avulso ou toda semana. Na
+    Recepção também dá para clicar na célula vazia da linha do fisio. -->
+    @if (podeBloquear) {
+      <button type="button" class="btn btn-outline" (click)="abrirNovoBloqueio()">Bloquear horário</button>
+    }
     <a routerLink="/lista-espera" class="btn btn-outline">Lista de espera</a>
   </div>
 </div>
@@ -316,7 +321,8 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
   @if (visao === 'recepcao') {
     <app-agenda-recepcao [dias]="grade.dias" [bloqueios]="bloqueios" [profissionais]="profissionais"
       [hoje]="hoje" [chaveSelecionada]="eventoSelecionado?.chave ?? null"
-      (selecionar)="abrirDetalhe($event)" />
+      (selecionar)="abrirDetalhe($event)" (bloquear)="bloquearCelula($event)"
+      (editarBloqueio)="editarBloqueio($event)" />
   }
 
   <!-- Lista do período: única leitura na visão diária, e substituta da grade no
@@ -512,4 +518,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
       }
     </div>
   </app-confirmar-dialog>
+}
+
+@if (bloqueioDialog; as dialogo) {
+  <app-bloqueio-dialog [bloqueioId]="dialogo.id" [inicial]="dialogo.inicial" [dataOcorrencia]="dialogo.data"
+    [profissionais]="profissionais" (concluido)="aoConcluirBloqueio($event)" (cancelar)="fecharBloqueio()" />
 }

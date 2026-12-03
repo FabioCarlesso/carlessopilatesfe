@@ -9,9 +9,10 @@ do profissional, então a situação da aula vai por marca e texto. -->
   <li class="rc-legenda-item"><span class="rc-marca" aria-hidden="true">✓</span>Realizada</li>
   <li class="rc-legenda-item"><span class="rc-marca" aria-hidden="true">!</span>Aula realizada sem evolução</li>
   <li class="rc-legenda-item"><span class="rc-ocupacao rc-vaga" aria-hidden="true">vaga</span>Horário com vaga</li>
+  <li class="rc-legenda-item"><span class="rc-bloqueio" aria-hidden="true">Bloqueado</span>Horário bloqueado, sem vaga</li>
 </ul>
 
-<ng-template #chips let-celula>
+<ng-template #chips let-celula let-subLinha="subLinha" let-horario="horario" let-coluna="coluna">
   @for (evento of celula.eventos; track evento.chave) {
     <button type="button" class="rc-chip"
       [class.rc-chip-aula]="evento.origem === 'AULA'"
@@ -33,8 +34,33 @@ do profissional, então a situação da aula vai por marca e texto. -->
   @if (rotuloOcupacao(celula); as ocupacao) {
     <span class="rc-ocupacao" [class.rc-vaga]="celula.vagas > 0" [class.rc-lotado]="celula.vagas === 0">{{ ocupacao }}</span>
   }
-  @if (celula.bloqueios.length > 0) {
+  @if (temBloqueioDoEstudio(celula)) {
     <span class="rc-bloqueio" [title]="rotuloBloqueios(celula.bloqueios)">Bloqueado</span>
+  }
+  <!-- O bloqueio do fisio é um botão: abre a edição (ou só a leitura, para quem
+  não pode alterá-lo). -->
+  @for (bloqueio of bloqueiosDoFisio(celula); track bloqueio.id) {
+    <button type="button" class="rc-bloqueio rc-bloqueio-botao" [title]="descreverBloqueio(bloqueio)"
+      [attr.aria-label]="'Bloqueio: ' + descreverBloqueio(bloqueio)" (click)="abrirBloqueio(bloqueio)">
+      {{ bloqueio.motivo?.trim() ? 'Bloqueado · ' + bloqueio.motivo : 'Bloqueado' }}
+    </button>
+  }
+  @if (subLinha && coluna && celula.eventos.length === 0 && celula.bloqueios.length === 0 && podeBloquear(subLinha)) {
+    <button type="button" class="rc-bloquear" [attr.aria-label]="rotuloBloquear(coluna, horario, subLinha)"
+      [title]="rotuloBloquear(coluna, horario, subLinha)" (click)="pedirBloqueio(horario, subLinha, celula)">
+      <span aria-hidden="true">+</span>
+    </button>
+  }
+</ng-template>
+
+<!-- Bloqueios de fisio de dia inteiro: com o nome e a cor do fisio, para não
+parecer o estúdio inteiro fechado. -->
+<ng-template #bloqueiosDeFisio let-coluna>
+  @for (bloqueio of bloqueiosDeFisioNoDia(coluna); track bloqueio.id) {
+    <button type="button" class="rc-bloqueio rc-bloqueio-botao rc-bloqueio-fisio" [title]="descreverBloqueio(bloqueio)"
+      [attr.aria-label]="'Bloqueio: ' + descreverBloqueio(bloqueio)" (click)="abrirBloqueio(bloqueio)">
+      {{ rotuloCurtoBloqueio(bloqueio) }}
+    </button>
   }
 </ng-template>
 
@@ -44,6 +70,11 @@ do profissional, então a situação da aula vai por marca e texto. -->
     @for (coluna of grade().colunas; track coluna.dia) {
       @if (bloqueiosDaColuna(coluna).length > 0) {
         <p class="rc-bloqueio-dia">{{ rotuloColuna(coluna) }} — {{ rotuloBloqueios(bloqueiosDaColuna(coluna)) }}</p>
+      }
+      @if (bloqueiosDeFisioNoDia(coluna).length > 0) {
+        <p class="rc-bloqueio-dia">{{ rotuloColuna(coluna) }} —
+          <ng-container *ngTemplateOutlet="bloqueiosDeFisio; context: { $implicit: coluna }" />
+        </p>
       }
     }
   </div>
@@ -64,9 +95,10 @@ do profissional, então a situação da aula vai por marca e texto. -->
               <span aria-hidden="true">{{ rotuloColuna(coluna) }}</span>
               @if (bloqueiosDaColuna(coluna).length > 0) {
                 <span class="rc-bloqueio-marca" [title]="rotuloBloqueios(bloqueiosDaColuna(coluna))">
-                  {{ bloqueiosDaColuna(coluna)[0].motivo }}
+                  {{ motivoDoBloqueio(bloqueiosDaColuna(coluna)[0]) }}
                 </span>
               }
+              <ng-container *ngTemplateOutlet="bloqueiosDeFisio; context: { $implicit: coluna }" />
             </th>
           }
         </tr>
@@ -80,9 +112,9 @@ do profissional, então a situação da aula vai por marca e texto. -->
               }
               <th scope="row" class="rc-fisio">{{ subLinha.profissional }}</th>
               @for (celula of subLinha.celulas; track celula.dia) {
-                <td class="rc-celula" [class.rc-celula-bloqueada]="celula.bloqueios.length > 0"
+                <td class="rc-celula" [class.rc-celula-bloqueada]="celula.bloqueada"
                   [attr.data-dia]="celula.dia">
-                  <ng-container *ngTemplateOutlet="chips; context: { $implicit: celula }" />
+                  <ng-container *ngTemplateOutlet="chips; context: { $implicit: celula, subLinha, horario: linha.horario, coluna: grade().colunas[$index] }" />
                 </td>
               }
             </tr>
@@ -108,6 +140,9 @@ do profissional, então a situação da aula vai por marca e texto. -->
       @if (bloqueiosDaColuna(coluna).length > 0) {
         <p class="rc-bloqueio-dia">{{ rotuloBloqueios(bloqueiosDaColuna(coluna)) }}</p>
       }
+      @if (bloqueiosDeFisioNoDia(coluna).length > 0) {
+        <p class="rc-bloqueio-dia"><ng-container *ngTemplateOutlet="bloqueiosDeFisio; context: { $implicit: coluna }" /></p>
+      }
     }
     @for (horario of horariosMobile(); track horario.horario) {
       <div class="rc-dia-horario">
@@ -115,7 +150,7 @@ do profissional, então a situação da aula vai por marca e texto. -->
         @for (turma of horario.turmas; track turma.subLinha.profissionalId) {
           <div class="rc-turma cor" [style]="estiloDaCor(turma.subLinha.cor)">
             <span class="rc-fisio">{{ turma.subLinha.profissional }}</span>
-            <ng-container *ngTemplateOutlet="chips; context: { $implicit: turma.celula }" />
+            <ng-container *ngTemplateOutlet="chips; context: { $implicit: turma.celula, subLinha: turma.subLinha, horario: horario.horario, coluna: colunaMobile() }" />
           </div>
         }
       </div>

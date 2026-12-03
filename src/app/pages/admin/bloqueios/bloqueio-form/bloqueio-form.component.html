@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>{{ modoEdicao ? 'Editar' : 'Novo' }} bloqueio</h1>
-    <p class="page-subtitle">Feriado, manutenção ou evento em que o estúdio não funciona</p>
+    <p class="page-subtitle">Feriado, manutenção ou evento do estúdio, ou um bloqueio da agenda de um profissional</p>
   </div>
   <div class="acoes">
     <a routerLink="/admin/bloqueios" class="btn btn-outline">Voltar</a>
@@ -38,6 +38,27 @@
       </div>
     </div>
 
+    @if (erroDeGrupo('feriadoRestrito')) {
+      <div class="invalid-feedback" role="alert">
+        Feriado é sempre do estúdio inteiro e não se repete por semana.
+      </div>
+    }
+
+    <h2 class="form-section-title">Agenda</h2>
+    <div class="form-group">
+      <label for="profissionalId">Agenda bloqueada</label>
+      <select id="profissionalId" formControlName="profissionalId" class="form-control"
+        aria-describedby="profissionalIdHint" (change)="aoMudarAgendaOuRepeticao()">
+        <option [ngValue]="null">Estúdio inteiro</option>
+        @for (profissional of profissionais; track profissional.id) {
+          <option [ngValue]="profissional.id">{{ profissional.nome }}</option>
+        }
+      </select>
+      <div id="profissionalIdHint" class="field-hint">
+        O bloqueio de um profissional só fecha a agenda dele, e o motivo é opcional.
+      </div>
+    </div>
+
     <h2 class="form-section-title">Período</h2>
     <div class="form-row">
       <div class="form-group">
@@ -51,7 +72,7 @@
         }
       </div>
       <div class="form-group">
-        <label for="dataFim">Data final *</label>
+        <label for="dataFim">{{ repetir ? 'Data final (opcional)' : 'Data final *' }}</label>
         <input id="dataFim" type="date" formControlName="dataFim" class="form-control"
           [attr.aria-describedby]="campo('dataFim')?.touched && campo('dataFim')?.invalid
             ? 'dataFimHint dataFimError' : 'dataFimHint'"
@@ -59,7 +80,11 @@
         <!-- A data final é inclusiva na API: um feriado de um dia repete a mesma
         data nas duas pontas, e é isso que a dica diz para quem preencher. -->
         <div id="dataFimHint" class="field-hint">
-          Inclusiva. Para bloquear um único dia, repita a data inicial.
+          @if (repetir) {
+            Inclusiva. Em branco, o bloqueio se repete até ser encerrado.
+          } @else {
+            Inclusiva. Para bloquear um único dia, repita a data inicial.
+          }
         </div>
         @if (campo('dataFim')?.touched && campo('dataFim')?.invalid) {
           <div id="dataFimError" class="invalid-feedback">Data final é obrigatória.</div>
@@ -68,6 +93,29 @@
     </div>
     @if (erroDeGrupo('periodoInvertido')) {
       <div class="invalid-feedback" role="alert">A data final não pode ser anterior à inicial.</div>
+    }
+
+    <div class="form-group form-group--checkbox">
+      <label for="repetir">
+        <input id="repetir" type="checkbox" formControlName="repetir" (change)="aoMudarAgendaOuRepeticao()" />
+        Repetir toda semana
+      </label>
+      <div class="field-hint">Só nos dias da semana escolhidos, dentro do período.</div>
+    </div>
+    @if (repetir) {
+      <fieldset class="dias-semana">
+        <legend>Dias da semana *</legend>
+        @for (dia of dias; track dia.valor) {
+          <label class="dia-semana" [attr.for]="'dia-' + dia.valor">
+            <input type="checkbox" [id]="'dia-' + dia.valor" [checked]="diasSelecionados.includes(dia.valor)"
+              (change)="alternarDia(dia.valor, $any($event.target).checked)" [attr.aria-label]="dia.extenso" />
+            <span aria-hidden="true">{{ dia.abreviado }}</span>
+          </label>
+        }
+      </fieldset>
+      @if (erroDeGrupo('semDias')) {
+        <div class="invalid-feedback" role="alert">Escolha ao menos um dia da semana.</div>
+      }
     }
 
     <h2 class="form-section-title">Horário</h2>
@@ -108,7 +156,7 @@
 
     <h2 class="form-section-title">Motivo</h2>
     <div class="form-group">
-      <label for="motivo">Motivo *</label>
+      <label for="motivo">{{ doEstudio ? 'Motivo *' : 'Motivo (opcional)' }}</label>
       <input id="motivo" type="text" formControlName="motivo" class="form-control"
         [maxlength]="motivoMax" placeholder="Ex.: Natal, manutenção dos equipamentos"
         aria-describedby="motivoHint"

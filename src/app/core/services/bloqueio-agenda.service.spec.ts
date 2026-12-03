@@ -96,4 +96,27 @@ describe('BloqueioAgendaService', () => {
       req.flush(null);
     });
   });
+
+  describe('listarOcorrencias (issue #333)', () => {
+    it('should GET /api/bloqueios/ocorrencias with the professional when informed', () => {
+      service.listarOcorrencias('2026-12-07', '2026-12-13', 4).subscribe();
+
+      const req = httpMock.expectOne(request =>
+        request.url === '/api/bloqueios/ocorrencias'
+        && request.params.get('inicio') === '2026-12-07'
+        && request.params.get('fim') === '2026-12-13'
+        && request.params.get('profissionalId') === '4'
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush([]);
+    });
+
+    it('should omit the professional to bring every block', () => {
+      service.listarOcorrencias('2026-12-07', '2026-12-13').subscribe();
+
+      const req = httpMock.expectOne(request => request.url === '/api/bloqueios/ocorrencias');
+      expect(req.request.params.has('profissionalId')).toBeFalse();
+      req.flush([]);
+    });
+  });
 });

@@ -77,8 +77,10 @@ describe('AgendaRecepcaoComponent', () => {
     papeis?: UserRole[];
     erroOcupacao?: boolean;
     capacidade?: number;
+    vinculado?: number | null;
   } = {}) {
     const papeis = opcoes.papeis ?? ['RECEPCAO'];
+    const vinculado = opcoes.vinculado ?? null;
     relatorioSpy = jasmine.createSpyObj('RelatorioService', ['relatorioOcupacao']);
     relatorioSpy.relatorioOcupacao.and.returnValue(
       opcoes.erroOcupacao
@@ -92,7 +94,11 @@ describe('AgendaRecepcaoComponent', () => {
         { provide: RelatorioService, useValue: relatorioSpy },
         {
           provide: AuthService,
-          useValue: { hasAnyRole: (aceitos: readonly UserRole[]) => aceitos.some(p => papeis.includes(p)) }
+          useValue: {
+            hasAnyRole: (aceitos: readonly UserRole[]) => aceitos.some(p => papeis.includes(p)),
+            getCurrentUserRoles: () => papeis,
+            getProfissionalVinculadoId: () => vinculado
+          }
         }
       ]
     }).compileComponents();
@@ -249,5 +255,91 @@ describe('AgendaRecepcaoComponent', () => {
 
     expect(el().querySelector('[data-testid="recepcao-vazia"]')).not.toBeNull();
     expect(el().querySelector('.rc-grade')).toBeNull();
+  });
+
+  describe('bloqueio do fisio (issue #333)', () => {
+    /** Ocorrência da Camila na quarta 09/12, 07h–08h. */
+    const curso: BloqueioAgendaResponseDTO = {
+      id: 9, dataInicio: '2026-12-09', dataFim: '2026-12-09', horaInicio: '07:00:00', horaFim: '08:00:00',
+      diaInteiro: false, motivo: 'Curso', tipo: 'OUTRO', profissionalId: 2, profissionalNome: 'Camila',
+      diasSemana: [], recorrente: false, dataCriacao: '', dataAtualizacao: null
+    };
+
+    it('blocks only the professional own line, not the column nor the other professional', async () => {
+      await setup({ bloqueios: [curso] });
+
+      const daQuarta = todos('.rc-grade .rc-celula[data-dia="2026-12-09"]');
+      // 07:00 Claudia, 07:00 Camila, 18:00 Claudia.
+      expect(daQuarta.map(td => td.classList.contains('rc-celula-bloqueada'))).toEqual([false, true, false]);
+      expect(el().querySelector('.rc-col-bloqueada')).toBeNull();
+      expect(el().querySelector('.rc-bloqueio-marca')).toBeNull();
+      expect(daQuarta[1].querySelector('.rc-bloqueio-botao')?.textContent?.trim()).toBe('Bloqueado · Curso');
+    });
+
+    it('offers no free slot in a blocked cell', async () => {
+      await setup({ bloqueios: [curso] });
+
+      const camila = todos('.rc-grade .rc-celula[data-dia="2026-12-09"]')[1];
+      expect(camila.querySelector('.rc-ocupacao')?.textContent?.trim()).toBe('1/3');
+      expect(component.grade().linhas[0].subLinhas[1].celulas.find(c => c.dia === '2026-12-09')?.vagas).toBe(0);
+    });
+
+    it('creates the line of a block time even without classes in it', async () => {
+      await setup({
+        bloqueios: [{ ...curso, id: 10, dataInicio: '2026-12-08', dataFim: '2026-12-08', horaInicio: '18:00:00',
+          horaFim: '19:00:00', motivo: null, recorrente: true }]
+      });
+
+      expect(todos('.rc-grade tbody .rc-fisio').map(th => th.textContent?.trim()))
+        .toEqual(['Claudia', 'Camila', 'Claudia', 'Camila']);
+      const camila18 = todos('.rc-grade tbody tr')[3];
+      expect(camila18.querySelector('.rc-celula[data-dia="2026-12-08"] .rc-bloqueio-botao')?.textContent?.trim())
+        .toBe('Bloqueado');
+    });
+
+    it('shows a full-day professional block in the header with the professional name', async () => {
+      await setup({ bloqueios: [{ ...curso, horaInicio: null, horaFim: null, diaInteiro: true, motivo: null }] });
+
+      expect(el().querySelector('.rc-col-bloqueada')).toBeNull();
+      expect(el().querySelector('thead .rc-bloqueio-fisio')?.textContent?.trim()).toBe('Camila: bloqueado');
+    });
+
+    it('emits the block clicked to open its edition', async () => {
+      await setup({ bloqueios: [curso] });
+      const editados: { id: number; data: string }[] = [];
+      component.editarBloqueio.subscribe(alvo => editados.push(alvo));
+
+      (el().querySelector('.rc-grade .rc-bloqueio-botao') as HTMLElement).click();
+
+      expect(editados).toEqual([{ id: 9, data: '2026-12-09' }]);
+    });
+
+    it('lets the reception block an empty cell of any professional, prefilled', async () => {
+      await setup();
+      const pedidos: unknown[] = [];
+      component.bloquear.subscribe(pedido => pedidos.push(pedido));
+
+      // Uma por célula sem aula: 3 sub-linhas × 6 dias − 3 células com aula.
+      expect(todos('.rc-grade .rc-bloquear').length).toBe(15);
+      const segundaCamila = todos('.rc-grade tbody tr')[1].querySelector('.rc-celula[data-dia="2026-12-07"] .rc-bloquear');
+      (segundaCamila as HTMLElement).click();
+
+      expect(pedidos).toEqual([{ profissionalId: 2, data: '2026-12-07', horaInicio: '07:00', horaFim: '08:00' }]);
+    });
+
+    it('offers blocking only in the professional own lines', async () => {
+      await setup({ papeis: ['PROFISSIONAL'], vinculado: 1 });
+
+      const linhas = todos('.rc-grade tbody tr');
+      expect(linhas[0].querySelectorAll('.rc-bloquear').length).toBeGreaterThan(0);
+      expect(linhas[1].querySelectorAll('.rc-bloquear').length).toBe(0);
+      expect(linhas[2].querySelectorAll('.rc-bloquear').length).toBeGreaterThan(0);
+    });
+
+    it('does not offer blocking to who cannot change agendas', async () => {
+      await setup({ papeis: ['FINANCEIRO'] });
+
+      expect(todos('.rc-bloquear').length).toBe(0);
+    });
   });
 });

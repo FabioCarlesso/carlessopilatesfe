@@ -15,6 +15,9 @@ import { SessaoService } from '../../../core/services/sessao.service';
 import { isOnPush } from '../../../../testing/onpush';
 import { ProfissionalAgendaComponent } from './profissional-agenda.component';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
+import { ocorrenciasDe } from '../../../../testing/bloqueios';
+import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
+import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
 
 /** Quarta-feira, 20/05/2026 — o dia âncora de todos os cenários. */
 const HOJE = new Date(2026, 4, 20, 9, 0);
@@ -108,9 +111,11 @@ describe('ProfissionalAgendaComponent', () => {
   let profissionalServiceSpy: jasmine.SpyObj<ProfissionalService>;
   let sessaoServiceSpy: jasmine.SpyObj<SessaoService>;
   let aulaServiceSpy: jasmine.SpyObj<AulaService>;
+  let bloqueioServiceSpy: jasmine.SpyObj<BloqueioAgendaService>;
 
   async function setup(opcoes: {
     id?: string;
+    bloqueios?: BloqueioAgendaResponseDTO[];
     sessoes?: SessaoResponseDTO[];
     aulas?: AulaResponseDTO[];
     erroProfissional?: HttpErrorResponse;
@@ -120,6 +125,9 @@ describe('ProfissionalAgendaComponent', () => {
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['buscar', 'relatorioPagamento']);
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo']);
     aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo']);
+    bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
+    bloqueioServiceSpy.listarOcorrencias.and.callFake((inicio: string) =>
+      of(inicio === SEMANA_DE_HOJE ? ocorrenciasDe(opcoes.bloqueios ?? []) : []));
 
     profissionalServiceSpy.buscar.and.returnValue(
       opcoes.erroProfissional ? throwError(() => opcoes.erroProfissional) : of(profissional));
@@ -143,6 +151,7 @@ describe('ProfissionalAgendaComponent', () => {
         provideLocalePtBr(),
         { provide: ProfissionalService, useValue: profissionalServiceSpy },
         { provide: SessaoService, useValue: sessaoServiceSpy },
+        { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
         { provide: AulaService, useValue: aulaServiceSpy },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: opcoes.id ?? '3' }) } } }
       ]

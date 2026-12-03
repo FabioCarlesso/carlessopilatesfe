@@ -2,7 +2,11 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { TRATA_403_LOCALMENTE } from '../interceptors/forbidden.interceptor';
-import { BloqueioAgendaRequestDTO, BloqueioAgendaResponseDTO } from '../models/bloqueio-agenda';
+import {
+  BloqueioAgendaOcorrenciaDTO,
+  BloqueioAgendaRequestDTO,
+  BloqueioAgendaResponseDTO
+} from '../models/bloqueio-agenda';
 
 /**
  * As **leituras** saem marcadas para o `forbiddenInterceptor` não agir sozinho.
@@ -16,11 +20,20 @@ import { BloqueioAgendaRequestDTO, BloqueioAgendaResponseDTO } from '../models/b
  */
 const LEITURA_TRATADA_LOCALMENTE = () => new HttpContext().set(TRATA_403_LOCALMENTE, true);
 
+function parametrosDoPeriodo(inicio: string, fim: string, profissionalId?: number | null): HttpParams {
+  const params = new HttpParams().set('inicio', inicio).set('fim', fim);
+  return profissionalId === null || profissionalId === undefined
+    ? params
+    : params.set('profissionalId', String(profissionalId));
+}
+
 /**
  * Bloqueios de agenda (issue #135). A **leitura** é aberta a qualquer usuário
  * autenticado — é ela que alimenta o aviso de feriado na agenda e no formulário
- * de sessão, usados pela recepção —, enquanto cadastro, edição e exclusão
- * exigem `ADMIN` no backend, o mesmo perfil da tela `/admin/bloqueios`.
+ * de sessão, usados pela recepção. A escrita (carlessopilatesapi#274) é dos
+ * papéis da agenda: o `ADMIN` altera qualquer bloqueio, a `RECEPCAO` os de
+ * qualquer profissional (nunca o do estúdio) e o `PROFISSIONAL` só os da própria
+ * agenda — a API responde `403` fora disso.
  */
 @Injectable({ providedIn: 'root' })
 export class BloqueioAgendaService {
@@ -33,10 +46,25 @@ export class BloqueioAgendaService {
    * `inicio` ou terminam depois de `fim`. As duas pontas são obrigatórias, em
    * `yyyy-MM-dd`, e a API limita o período a 366 dias.
    */
-  listarPorPeriodo(inicio: string, fim: string): Observable<BloqueioAgendaResponseDTO[]> {
-    const params = new HttpParams().set('inicio', inicio).set('fim', fim);
+  listarPorPeriodo(inicio: string, fim: string, profissionalId?: number | null): Observable<BloqueioAgendaResponseDTO[]> {
     return this.http.get<BloqueioAgendaResponseDTO[]>(this.apiUrl, {
-      params,
+      params: parametrosDoPeriodo(inicio, fim, profissionalId),
+      context: LEITURA_TRATADA_LOCALMENTE()
+    });
+  }
+
+  /**
+   * Um item por dia bloqueado no período (carlessopilatesapi#274): a API expande
+   * o avulso de vários dias e o recorrente. Com `profissionalId`, vêm os do
+   * estúdio e os desse profissional; sem ele, todos.
+   */
+  listarOcorrencias(
+    inicio: string,
+    fim: string,
+    profissionalId?: number | null
+  ): Observable<BloqueioAgendaOcorrenciaDTO[]> {
+    return this.http.get<BloqueioAgendaOcorrenciaDTO[]>(`${this.apiUrl}/ocorrencias`, {
+      params: parametrosDoPeriodo(inicio, fim, profissionalId),
       context: LEITURA_TRATADA_LOCALMENTE()
     });
   }

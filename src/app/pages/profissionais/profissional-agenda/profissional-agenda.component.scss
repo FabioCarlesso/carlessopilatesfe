@@ -384,3 +384,26 @@
     display: flex;
   }
 }
+
+// Bloqueio da agenda do profissional (issue #333): botão que abre a edição.
+.bloqueio-marca {
+  display: block;
+  width: 100%;
+  margin: 2px 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background-color: var(--c-warning-bg);
+  background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--border-subtle) 6px 8px);
+  color: var(--c-warning-text);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+}

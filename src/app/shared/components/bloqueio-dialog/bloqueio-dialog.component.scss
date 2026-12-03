@@ -1,0 +1,64 @@
+.bloqueio-form {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.bloqueio-dias {
+  border: 0;
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+
+  legend {
+    font-weight: 600;
+    margin-bottom: var(--sp-1);
+  }
+}
+
+.bloqueio-dia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.bloqueio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+.bloqueio-acoes--edicao {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-2);
+}
+
+.btn-perigo {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.bloqueio-confirmacao p {
+  margin-top: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -15,6 +15,7 @@ import { ListaEsperaService } from '../../../core/services/lista-espera.service'
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
 import { isOnPush } from '../../../../testing/onpush';
+import { ocorrenciasDe } from '../../../../testing/bloqueios';
 import { RelatorioOcupacaoDTO } from '../../../core/models/relatorio-ocupacao';
 import { RelatorioService } from '../../../core/services/relatorio.service';
 import {
@@ -155,12 +156,14 @@ describe('AgendaComponent', () => {
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
     aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar']);
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
-    bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarPorPeriodo']);
+    bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarPorPeriodo', 'listarOcorrencias']);
     listaEsperaServiceSpy = jasmine.createSpyObj('ListaEsperaService', ['listar']);
 
     listaEsperaServiceSpy.listar.and.returnValue(of(opcoes.fila ?? []));
     bloqueioServiceSpy.listarPorPeriodo.and.returnValue(
       opcoes.erroBloqueios ? throwError(() => opcoes.erroBloqueios) : of(opcoes.bloqueios ?? []));
+    bloqueioServiceSpy.listarOcorrencias.and.returnValue(
+      opcoes.erroBloqueios ? throwError(() => opcoes.erroBloqueios) : of(ocorrenciasDe(opcoes.bloqueios ?? [])));
 
     sessaoServiceSpy.listarPorPeriodo.and.returnValue(
       opcoes.erroSessoes ? throwError(() => opcoes.erroSessoes) : of(opcoes.sessoes ?? [sessaoDoDia, sessaoCancelada]));
@@ -851,17 +854,17 @@ describe('AgendaComponent', () => {
     it('should request the blocks for the same period as the events', async () => {
       await setup();
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-17', '2026-05-23');
+      expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-17', '2026-05-23');
     });
 
     it('should refetch the blocks when navigating to another period', async () => {
       await setup();
-      bloqueioServiceSpy.listarPorPeriodo.calls.reset();
+      bloqueioServiceSpy.listarOcorrencias.calls.reset();
 
       component.navegar(1);
       fixture.detectChanges();
 
-      expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-24', '2026-05-30');
+      expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-24', '2026-05-30');
     });
 
     it('should mark only the blocked cell, with the reason visible', async () => {
@@ -950,6 +953,87 @@ describe('AgendaComponent', () => {
 
       expect(todos('.calendario-grade .evento').length).toBe(1);
       expect(todos('.calendario-celula .celula-bloqueio').length).toBe(1);
+    });
+    // Issue #333: o bloqueio da agenda de um fisio não é o estúdio fechado.
+    describe('bloqueio do fisio', () => {
+      const daCamila = bloqueio({
+        id: 3, dataInicio: '2026-05-21', horaInicio: '07:00:00', horaFim: '08:00:00', motivo: null,
+        profissionalId: 5, profissionalNome: 'Camila'
+      });
+
+      it('should not mark the studio day without a professional filter', async () => {
+        await setup({ bloqueios: [daCamila] });
+
+        expect(todos('.calendario-celula .celula-bloqueio').length).toBe(0);
+        expect(component.diasBloqueados).toBe(0);
+      });
+
+      it('should mark the day when the agenda is filtered on that professional', async () => {
+        await setup({ bloqueios: [daCamila] });
+
+        component.filtro.profissionalId = 5;
+        component.aplicarFiltros();
+        fixture.detectChanges();
+
+        expect(todos('.calendario-celula .celula-bloqueio').map(m => m.textContent?.trim())).toEqual(['Camila: bloqueado']);
+        expect(todos('.calendario-celula')[INDICE_QUINTA].getAttribute('aria-label'))
+          .toBe('21 de maio de 2026. Bloqueado: Camila: Bloqueado — 21/05/2026, das 07:00 às 08:00');
+      });
+
+      it('should fall back to the old listing when the API has no occurrences route', async () => {
+        await setup({ bloqueios: [bloqueioDaQuinta] });
+        bloqueioServiceSpy.listarOcorrencias.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+
+        component.navegar(1);
+        component.navegar(-1);
+        fixture.detectChanges();
+
+        expect(bloqueioServiceSpy.listarPorPeriodo).toHaveBeenCalledWith('2026-05-17', '2026-05-23');
+        expect(todos('.calendario-celula .celula-bloqueio').length).toBe(1);
+      });
+    });
+
+    describe('Bloquear horário', () => {
+      it('should offer the button to the reception and open the dialog on the anchor day', async () => {
+        await setup({ papeis: ['RECEPCAO'] });
+
+        const botao = todos('.cabecalho-acoes button').find(b => b.textContent?.trim() === 'Bloquear horário');
+        expect(botao).toBeDefined();
+        botao?.click();
+        fixture.detectChanges();
+
+        expect(component.bloqueioDialog).toEqual({
+          id: null, inicial: { profissionalId: null, data: '2026-05-20' }, data: null
+        });
+        expect((fixture.nativeElement as HTMLElement).querySelector('app-bloqueio-dialog')).not.toBeNull();
+      });
+
+      it('should start on the logged professional own agenda', async () => {
+        await setup({ papeis: ['PROFISSIONAL'], profissionalVinculadoId: 5 });
+
+        component.filtro.profissionalId = 'todos';
+        component.abrirNovoBloqueio();
+
+        expect(component.bloqueioDialog?.inicial?.profissionalId).toBe(5);
+      });
+
+      it('should hide the button from a professional without a linked user and from finance', async () => {
+        await setup({ papeis: ['PROFISSIONAL'] });
+        expect(component.podeBloquear).toBeFalse();
+      });
+
+      it('should reload the period after the dialog concludes', async () => {
+        await setup({ papeis: ['ADMIN'] });
+        component.abrirNovoBloqueio();
+        bloqueioServiceSpy.listarOcorrencias.calls.reset();
+
+        component.aoConcluirBloqueio('Horário bloqueado.');
+        fixture.detectChanges();
+
+        expect(component.bloqueioDialog).toBeNull();
+        expect(component.sucesso).toBe('Horário bloqueado.');
+        expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalled();
+      });
     });
   });
   describe('reserved classes (issue #321)', () => {

@@ -9,6 +9,8 @@ import { renderizarEmViewport } from '../../../../testing/viewport';
 import { AulaListComponent } from './aula-list.component';
 import { AulaService } from '../../../core/services/aula.service';
 import { PagamentoService } from '../../../core/services/pagamento.service';
+import { BloqueioAgendaOcorrenciaDTO } from '../../../core/models/bloqueio-agenda';
+import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserRole } from '../../../core/models/auth';
@@ -52,11 +54,14 @@ describe('AulaListComponent', () => {
     let serviceSpy: jasmine.SpyObj<AulaService>;
     let pagamentoServiceSpy: jasmine.SpyObj<PagamentoService>;
     let profissionalServiceSpy: jasmine.SpyObj<ProfissionalService>;
+    let bloqueioServiceSpy: jasmine.SpyObj<BloqueioAgendaService>;
 
     beforeEach(async () => {
       serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente', 'listarPorPagamento', 'realizar', 'remarcar', 'atribuirProfissional', 'converterReserva']);
       pagamentoServiceSpy = jasmine.createSpyObj('PagamentoService', ['buscar']);
       profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
+      bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
+      bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([]));
       serviceSpy.listarPorPaciente.and.returnValue(of([mockAula]));
       profissionalServiceSpy.listar.and.returnValue(of(mockProfissionalPage));
 
@@ -67,6 +72,7 @@ describe('AulaListComponent', () => {
           { provide: AulaService, useValue: serviceSpy },
           { provide: PagamentoService, useValue: pagamentoServiceSpy },
           { provide: ProfissionalService, useValue: profissionalServiceSpy },
+          { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
           { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: (key: string) => key === 'pacienteId' ? '10' : null } } } }
         ]
       }).compileComponents();
@@ -964,6 +970,89 @@ describe('AulaListComponent', () => {
       });
     });
 
+    // Issue #333: o aviso pede confirmação, não bloqueia.
+    describe('conflito com bloqueio do fisio', () => {
+      const ocorrencia = (dados: Partial<BloqueioAgendaOcorrenciaDTO> = {}): BloqueioAgendaOcorrenciaDTO => ({
+        bloqueioId: 7, data: '2026-05-12', horaInicio: null, horaFim: null, diaInteiro: true,
+        profissionalId: 5, profissionalNome: 'Paula Mendes', motivo: 'Curso', tipo: 'OUTRO', recorrente: false,
+        ...dados
+      });
+      const atribuida: AulaResponseDTO = { ...mockAula, profissionalId: 5, profissionalNome: 'Paula Mendes' };
+
+      it('should warn on the first remarcar click and proceed on the second', fakeAsync(() => {
+        bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([ocorrencia()]));
+        serviceSpy.remarcar.and.returnValue(of({ ...atribuida, data: '2026-05-12' }));
+        component.aulas = [atribuida];
+        component.solicitarRemarcar(atribuida);
+        component.remarcarData = '2026-05-12';
+
+        component.confirmarRemarcar();
+        expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-12', '2026-05-12', 5);
+        expect(serviceSpy.remarcar).not.toHaveBeenCalled();
+        expect(component.remarcarConflito)
+          .toBe('Paula Mendes bloqueou este horário: Paula Mendes: Curso — 12/05/2026, dia inteiro.');
+
+        component.confirmarRemarcar();
+        expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', null);
+        tick(4000);
+      }));
+
+      it('should ignore the studio blocks and a time range off the class time', fakeAsync(() => {
+        bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([
+          ocorrencia({ profissionalId: null, profissionalNome: null }),
+          ocorrencia({ diaInteiro: false, horaInicio: '18:00:00', horaFim: '19:00:00' })
+        ]));
+        serviceSpy.remarcar.and.returnValue(of({ ...atribuida, data: '2026-05-12' }));
+        component.aulas = [{ ...atribuida, horario: '08:00:00' }];
+        component.solicitarRemarcar(component.aulas[0]);
+        component.remarcarData = '2026-05-12';
+
+        component.confirmarRemarcar();
+
+        expect(component.remarcarConflito).toBeNull();
+        expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', '08:00');
+        tick(4000);
+      }));
+
+      it('should ask before assigning a professional who blocked the class day', fakeAsync(() => {
+        bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([ocorrencia({ data: '2026-05-05' })]));
+        serviceSpy.atribuirProfissional.and.returnValue(of(atribuida));
+        component.profissionalSelecionadoPorAula[1] = 5;
+
+        component.atribuirProfissional(mockAula);
+        expect(serviceSpy.atribuirProfissional).not.toHaveBeenCalled();
+        expect(component.conflitoAtribuicao?.texto).toBe('Paula Mendes: Curso — 05/05/2026, dia inteiro');
+        expect(component.nomeDoConflitoAtribuicao).toBe('Paula Mendes');
+
+        component.confirmarAtribuicaoComConflito();
+        expect(serviceSpy.atribuirProfissional).toHaveBeenCalledWith(1, 5);
+        expect(component.conflitoAtribuicao).toBeNull();
+        tick(4000);
+      }));
+
+      it('should keep the choice unsaved when the warning is cancelled', () => {
+        bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([ocorrencia({ data: '2026-05-05' })]));
+        component.profissionalSelecionadoPorAula[1] = 5;
+        component.atribuirProfissional(mockAula);
+
+        component.cancelarAtribuicaoComConflito();
+
+        expect(serviceSpy.atribuirProfissional).not.toHaveBeenCalled();
+        expect(component.conflitoAtribuicao).toBeNull();
+      });
+
+      it('should not block the assignment when the blocks request fails', fakeAsync(() => {
+        bloqueioServiceSpy.listarOcorrencias.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+        serviceSpy.atribuirProfissional.and.returnValue(of(atribuida));
+        component.profissionalSelecionadoPorAula[1] = 5;
+
+        component.atribuirProfissional(mockAula);
+
+        expect(serviceSpy.atribuirProfissional).toHaveBeenCalledWith(1, 5);
+        tick(4000);
+      }));
+    });
+
     it('should set an aria-label on the profissional select', () => {
       const select: HTMLSelectElement = fixture.nativeElement.querySelector('select.form-control-sm');
       expect(select.getAttribute('aria-label')).toBe('Profissional responsável pela aula de 05/05/2026');
@@ -994,11 +1083,14 @@ describe('AulaListComponent', () => {
     let serviceSpy: jasmine.SpyObj<AulaService>;
     let pagamentoServiceSpy: jasmine.SpyObj<PagamentoService>;
     let profissionalServiceSpy: jasmine.SpyObj<ProfissionalService>;
+    let bloqueioServiceSpy: jasmine.SpyObj<BloqueioAgendaService>;
 
     beforeEach(async () => {
       serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente', 'listarPorPagamento', 'realizar', 'remarcar', 'atribuirProfissional']);
       pagamentoServiceSpy = jasmine.createSpyObj('PagamentoService', ['buscar']);
       profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
+      bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
+      bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([]));
       serviceSpy.listarPorPagamento.and.returnValue(of([mockAula]));
       pagamentoServiceSpy.buscar.and.returnValue(of(mockPagamento));
       profissionalServiceSpy.listar.and.returnValue(of(mockProfissionalPage));
@@ -1010,6 +1102,7 @@ describe('AulaListComponent', () => {
           { provide: AulaService, useValue: serviceSpy },
           { provide: PagamentoService, useValue: pagamentoServiceSpy },
           { provide: ProfissionalService, useValue: profissionalServiceSpy },
+          { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
           { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: (key: string) => key === 'pagamentoId' ? '1' : null } } } }
         ]
       }).compileComponents();
@@ -1138,7 +1231,7 @@ describe('AulaListComponent', () => {
     const pagamentoServiceSpy = jasmine.createSpyObj('PagamentoService', ['buscar']);
     const profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
     const invalidRoute = { snapshot: { paramMap: convertToParamMap({ pacienteId: 'abc' }) } } as ActivatedRoute;
-    const component = new AulaListComponent(serviceSpy, pagamentoServiceSpy, profissionalServiceSpy, { hasAnyRole: () => false } as unknown as AuthService, invalidRoute, { markForCheck: () => {} } as ChangeDetectorRef, { onDestroy: () => () => {} } as unknown as DestroyRef);
+    const component = new AulaListComponent(serviceSpy, pagamentoServiceSpy, profissionalServiceSpy, { hasAnyRole: () => false } as unknown as AuthService, jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']), invalidRoute, { markForCheck: () => {} } as ChangeDetectorRef, { onDestroy: () => () => {} } as unknown as DestroyRef);
 
     component.ngOnInit();
 

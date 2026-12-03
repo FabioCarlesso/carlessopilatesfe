@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>Bloqueios de agenda</h1>
-    <p class="page-subtitle">Feriados, manutenções e eventos em que o estúdio não funciona</p>
+    <p class="page-subtitle">Feriados, manutenções e eventos do estúdio, e os bloqueios da agenda de cada profissional</p>
   </div>
   <a routerLink="/admin/bloqueios/novo" class="btn btn-primary">+ Novo bloqueio</a>
 </div>
@@ -37,10 +37,24 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
   <div class="filtro-acoes">
     <button type="submit" class="btn btn-secondary" [disabled]="loading">Aplicar período</button>
   </div>
+  <div class="filtro-campo">
+    <label for="filtroAgenda">Agenda</label>
+    <select id="filtroAgenda" class="form-control" name="agenda" [(ngModel)]="filtroAgenda">
+      <option [ngValue]="'todas'">Todas</option>
+      <option [ngValue]="'estudio'">Estúdio inteiro</option>
+      @for (profissional of profissionais; track profissional.id) {
+        <option [ngValue]="profissional.id">{{ profissional.nome }}</option>
+      }
+    </select>
+  </div>
 </form>
 
 @if (loading) {
   <app-carregando />
+}
+
+@if (!loading && !erro && bloqueios.length > 0 && bloqueiosFiltrados.length === 0) {
+  <p class="bloqueio-resumo">Nenhum bloqueio desta agenda no período.</p>
 }
 
 @if (!loading && !erro && bloqueios.length === 0) {
@@ -49,7 +63,7 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
   </app-empty-state>
 }
 
-@if (!loading && bloqueios.length > 0) {
+@if (!loading && bloqueiosFiltrados.length > 0) {
   <p class="table-scroll-hint">
     Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
   </p>
@@ -58,6 +72,7 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
       <thead>
         <tr>
           <th>Período</th>
+          <th>Agenda</th>
           <th>Tipo</th>
           <th>Horário</th>
           <th>Motivo</th>
@@ -65,14 +80,20 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
         </tr>
       </thead>
       <tbody>
-        @for (bloqueio of bloqueios; track bloqueio.id) {
+        @for (bloqueio of bloqueiosFiltrados; track bloqueio.id) {
           <tr>
-            <td>{{ periodoDoBloqueio(bloqueio) }}</td>
+            <td>
+              {{ periodoDoBloqueio(bloqueio) }}
+              @if (recorrencia(bloqueio); as texto) {
+                <div class="field-hint">{{ texto }}</div>
+              }
+            </td>
+            <td>{{ agenda(bloqueio) }}</td>
             <td class="coluna-tipo">
               <span class="badge" [class.badge--info]="bloqueio.tipo === 'FERIADO'">{{ rotuloTipo(bloqueio) }}</span>
             </td>
             <td>{{ faixaHoraria(bloqueio) }}</td>
-            <td>{{ bloqueio.motivo }}</td>
+            <td>{{ motivo(bloqueio) }}</td>
             <td class="acoes-cell">
               <div class="acoes">
                 <a [routerLink]="['/admin/bloqueios', bloqueio.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
@@ -92,7 +113,7 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
   `periodo` aqui reescreveria a frase a cada tecla, descrevendo linhas que ainda
   não foram buscadas. -->
   <p class="bloqueio-resumo" role="status">
-    {{ bloqueios.length }} {{ bloqueios.length === 1 ? 'bloqueio' : 'bloqueios' }}
+    {{ bloqueiosFiltrados.length }} {{ bloqueiosFiltrados.length === 1 ? 'bloqueio' : 'bloqueios' }}
     entre {{ periodoAplicado.inicio | localDate }} e {{ periodoAplicado.fim | localDate }}.
   </p>
 }

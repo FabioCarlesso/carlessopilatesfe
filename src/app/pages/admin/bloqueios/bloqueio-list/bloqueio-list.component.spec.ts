@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../../core/models/bloqueio-agenda';
+import { ProfissionalService } from '../../../../core/services/profissional.service';
 import { BloqueioAgendaService } from '../../../../core/services/bloqueio-agenda.service';
 import { BloqueioListComponent } from './bloqueio-list.component';
 import { problemasNaTabela } from '../../../../../testing/tabela';
@@ -48,7 +49,10 @@ describe('BloqueioListComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [BloqueioListComponent, RouterTestingModule],
-      providers: [{ provide: BloqueioAgendaService, useValue: serviceSpy }]
+      providers: [
+        { provide: BloqueioAgendaService, useValue: serviceSpy },
+        { provide: ProfissionalService, useValue: { listar: () => of({ content: [] }) } }
+      ]
     }).compileComponents();
 
     // O período padrão sai do ano corrente, resolvido na construção.
@@ -89,9 +93,9 @@ describe('BloqueioListComponent', () => {
     expect(linhas.length).toBe(2);
     const celulas = Array.from(linhas[0].querySelectorAll('td')).map(td => td.textContent?.trim());
     expect(celulas.slice(0, 4))
-      .toEqual(['01/06/2026 a 03/06/2026', 'Outro', 'Das 08:00 às 12:00', 'Manutenção dos equipamentos']);
+      .toEqual(['01/06/2026 a 03/06/2026', 'Estúdio inteiro', 'Outro', 'Das 08:00 às 12:00']);
     expect(Array.from(linhas[1].querySelectorAll('td')).map(td => td.textContent?.trim()).slice(0, 4))
-      .toEqual(['25/12/2026', 'Feriado', 'Dia inteiro', 'Natal']);
+      .toEqual(['25/12/2026', 'Estúdio inteiro', 'Feriado', 'Dia inteiro']);
   });
 
   it('should keep the row actions inside the table cell (issue #327)', async () => {
@@ -247,6 +251,36 @@ describe('BloqueioListComponent', () => {
       expect(texto('.alert-danger')).toBe('Erro ao excluir bloqueio.');
       expect(component.confirmacao).toBeNull();
       expect(component.acaoEmAndamento).toBeFalse();
+    });
+  });
+
+  // Issue #333: a agenda de cada bloqueio e o filtro por ela.
+  describe('agenda do bloqueio', () => {
+    const tercas: BloqueioAgendaResponseDTO = {
+      id: 3, dataInicio: '2026-12-08', dataFim: null, horaInicio: '18:00:00', horaFim: '19:00:00',
+      diaInteiro: false, motivo: null, tipo: 'OUTRO', profissionalId: 4, profissionalNome: 'Claudia',
+      diasSemana: ['TUESDAY'], recorrente: true, dataCriacao: '2026-12-01T09:00:00', dataAtualizacao: null
+    };
+
+    it('should show the professional, the recurrence and a dash for the missing reason', async () => {
+      await setup({ bloqueios: [tercas] });
+
+      const celulas = Array.from(todos('.table tbody tr')[0].querySelectorAll('td')).map(td => td.textContent?.trim());
+      expect(celulas[0]).toContain('a partir de 08/12/2026');
+      expect(celulas[0]).toContain('Toda terça, 18:00–19:00, a partir de 08/12/2026, sem data final');
+      expect(celulas[1]).toBe('Claudia');
+      expect(celulas).toContain('—');
+    });
+
+    it('should filter by agenda', async () => {
+      await setup({ bloqueios: [manutencao, natal, tercas] });
+
+      component.filtroAgenda = 'estudio';
+      expect(component.bloqueiosFiltrados.map(b => b.id)).toEqual([2, 1]);
+      component.filtroAgenda = 4;
+      expect(component.bloqueiosFiltrados.map(b => b.id)).toEqual([3]);
+      component.filtroAgenda = 'todas';
+      expect(component.bloqueiosFiltrados.length).toBe(3);
     });
   });
 });
