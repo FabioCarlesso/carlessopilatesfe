@@ -1,0 +1,20 @@
+// Mesmo resumo do "Confirmar aula realizada" (aula-list): rótulo e valor lado a lado.
+.excluir-pagamento__dados {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0 0 var(--sp-3);
+
+  dt {
+    font-weight: 600;
+    color: var(--text-light);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.excluir-pagamento__aviso {
+  color: var(--text-light);
+}

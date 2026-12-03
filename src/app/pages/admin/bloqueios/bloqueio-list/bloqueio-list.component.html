@@ -50,8 +50,11 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
 }
 
 @if (!loading && bloqueios.length > 0) {
+  <p class="table-scroll-hint">
+    Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+  </p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Lista de bloqueios de agenda">
-    <table class="table">
+    <table class="table table-sticky-first-col">
       <thead>
         <tr>
           <th>Período</th>
@@ -70,11 +73,13 @@ corrente porque feriado se confere para o ano inteiro de uma vez. -->
             </td>
             <td>{{ faixaHoraria(bloqueio) }}</td>
             <td>{{ bloqueio.motivo }}</td>
-            <td class="acoes">
-              <a [routerLink]="['/admin/bloqueios', bloqueio.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
-              <button type="button" class="btn btn-sm btn-danger" (click)="confirmarExclusao(bloqueio)">
-                Excluir
-              </button>
+            <td class="acoes-cell">
+              <div class="acoes">
+                <a [routerLink]="['/admin/bloqueios', bloqueio.id, 'editar']" class="btn btn-sm btn-secondary">Editar</a>
+                <button type="button" class="btn btn-sm btn-danger" (click)="confirmarExclusao(bloqueio)">
+                  Excluir
+                </button>
+              </div>
             </td>
           </tr>
         }

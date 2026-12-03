@@ -155,3 +155,6 @@
 .texto-secundario { color: var(--text-secondary); }
 
 .empty-state { padding: var(--sp-4); }
+
+// Pagamento corrigido depois de pago (issue #322): cor do `.badge--info` global.
+.selo-corrigido { margin-left: var(--sp-1); }

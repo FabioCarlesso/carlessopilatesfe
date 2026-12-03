@@ -395,7 +395,8 @@
    mesmo da realizada comum e não há cor que o distinga. Herda a cor do chip
    (com variante no tema escuro) e não encolhe: quem corta com reticências é o
    nome. */
-.evento-feriado {
+.evento-feriado,
+.evento-reservada {
   flex: none;
   margin-left: auto;
   font-weight: 700;
@@ -403,7 +404,8 @@
 }
 
 /* Só espaçamento externo: o `.badge` global monta o interior. */
-.badge-feriado {
+.badge-feriado,
+.badge-reservada {
   margin-left: var(--sp-1);
 }
 

@@ -15,3 +15,9 @@
   display: table;
   margin-top: var(--sp-1);
 }
+
+// Cobrança com reserva de horário (issue #321): quantas aulas do pacote ficam reservadas.
+.cobranca-com-reserva { color: var(--text-secondary); }
+
+// Pagamento corrigido depois de pago (issue #322): ao lado do status, cor do `.badge--info` global.
+.selo-corrigido { margin-left: var(--sp-1); }

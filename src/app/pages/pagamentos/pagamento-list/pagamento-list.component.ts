@@ -13,12 +13,29 @@ import {
 } from '../../../core/models/plano';
 import { parseRouteNumberParam } from '../../../shared/utils/route-param';
 import { PagarPagamentoDialogComponent } from '../../../shared/components/pagar-pagamento-dialog/pagar-pagamento-dialog.component';
+import { AjustarSessoesDialogComponent } from '../../../shared/components/ajustar-sessoes-dialog/ajustar-sessoes-dialog.component';
+import { CorrigirPagamentoDialogComponent } from '../../../shared/components/corrigir-pagamento-dialog/corrigir-pagamento-dialog.component';
+import { ExcluirPagamentoDialogComponent } from '../../../shared/components/excluir-pagamento-dialog/excluir-pagamento-dialog.component';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { ehComplemento, podeAjustarSessoes, podeExcluirPagamento, temReserva } from '../../../shared/utils/cobranca-proporcional';
+import { podeCorrigirPagamento } from '../../../shared/utils/correcao-pagamento';
 
 @Component({
   selector: 'app-pagamento-list',
-  imports: [NgClass, CurrencyPipe, DatePipe, RouterLink, PagarPagamentoDialogComponent, BreadcrumbComponent, CarregandoComponent, EmptyStateComponent],
+  imports: [
+    NgClass,
+    CurrencyPipe,
+    DatePipe,
+    RouterLink,
+    PagarPagamentoDialogComponent,
+    AjustarSessoesDialogComponent,
+    CorrigirPagamentoDialogComponent,
+    ExcluirPagamentoDialogComponent,
+    BreadcrumbComponent,
+    CarregandoComponent,
+    EmptyStateComponent
+  ],
   templateUrl: './pagamento-list.component.html',
   styleUrl: './pagamento-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -32,6 +49,12 @@ export class PagamentoListComponent implements OnInit, OnDestroy {
   sucesso: string | null = null;
   /** Pagamento com o diálogo de confirmação aberto; `null` com ele fechado. */
   pagarId: number | null = null;
+  /** Cobrança com o diálogo "Ajustar sessões" aberto (issue #320); `null` com ele fechado. */
+  ajustar: PagamentoResponseDTO | null = null;
+  /** Pagamento pago com o diálogo "Corrigir" aberto (issue #322); `null` com ele fechado. */
+  corrigir: PagamentoResponseDTO | null = null;
+  /** Cobrança com o diálogo "Excluir" aberto (issue #330); `null` com ele fechado. */
+  excluir: PagamentoResponseDTO | null = null;
   private successTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly statusLabel = STATUS_PAGAMENTO_LABEL;
@@ -111,6 +134,66 @@ export class PagamentoListComponent implements OnInit, OnDestroy {
   aoConfirmarPagamento(): void {
     this.pagarId = null;
     this.exibirSucesso('Pagamento confirmado com sucesso.');
+    this.carregar();
+  }
+
+  readonly ehComplemento = ehComplemento;
+  readonly temReserva = temReserva;
+
+  /** Ver {@link podeAjustarSessoes}: em aberto, de pacote e sem reserva. */
+  podeAjustarSessoes(pagamento: PagamentoResponseDTO): boolean {
+    return podeAjustarSessoes(pagamento);
+  }
+
+  abrirAjuste(pagamento: PagamentoResponseDTO): void {
+    this.ajustar = pagamento;
+  }
+
+  cancelarAjuste(): void {
+    this.ajustar = null;
+  }
+
+  aoAjustarSessoes(pagamento: PagamentoResponseDTO): void {
+    this.ajustar = null;
+    this.exibirSucesso(`Cobrança ajustada para ${pagamento.aulasPacote ?? '?'} sessões.`);
+    this.carregar();
+  }
+
+  /** "Corrigir" (issue #322): pagamento `PAGO` de pacote, só para `ADMIN` — a API responde `403` aos demais. */
+  podeCorrigir(pagamento: PagamentoResponseDTO): boolean {
+    return this.authService.isAdmin() && podeCorrigirPagamento(pagamento);
+  }
+
+  abrirCorrecao(pagamento: PagamentoResponseDTO): void {
+    this.corrigir = pagamento;
+  }
+
+  cancelarCorrecao(): void {
+    this.corrigir = null;
+  }
+
+  aoCorrigirPagamento(): void {
+    this.corrigir = null;
+    this.exibirSucesso('Pagamento corrigido.');
+    this.carregar();
+  }
+
+  /** "Excluir" (issue #330): cobrança em aberto de pacote; a rota já é só da área de cobrança. */
+  podeExcluir(pagamento: PagamentoResponseDTO): boolean {
+    return podeExcluirPagamento(pagamento);
+  }
+
+  abrirExclusao(pagamento: PagamentoResponseDTO): void {
+    this.excluir = pagamento;
+  }
+
+  cancelarExclusao(): void {
+    this.excluir = null;
+  }
+
+  aoExcluirPagamento(): void {
+    this.excluir = null;
+    this.exibirSucesso('Cobrança excluída.');
     this.carregar();
   }
 

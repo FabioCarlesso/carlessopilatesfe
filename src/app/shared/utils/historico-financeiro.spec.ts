@@ -168,6 +168,15 @@ describe('historico-financeiro utils', () => {
       expect(atual?.situacao).toBe('EM_CURSO');
     });
 
+    it('should ignore the complement of a converted class, whose one-day period covers today', () => {
+      const atual = pacoteAtual([
+        pagamento({ id: 1, periodoInicio: '2026-10-01', periodoFim: '2026-10-31', aulasPacote: 8 }),
+        pagamento({ id: 2, tipo: 'COMPLEMENTO', periodoInicio: hoje, periodoFim: hoje, aulasPacote: 1 })
+      ], hoje);
+
+      expect(atual?.pagamento.id).toBe(1);
+    });
+
     it('should prefer the latest start when more than one period covers today', () => {
       const atual = pacoteAtual([
         pagamento({ id: 7, periodoInicio: '2026-10-01', periodoFim: '2026-10-31' }),

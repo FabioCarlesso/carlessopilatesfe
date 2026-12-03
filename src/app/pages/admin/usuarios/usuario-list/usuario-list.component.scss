@@ -11,12 +11,6 @@
   }
 }
 
-.acoes {
-  display: flex;
-  gap: .5rem;
-  flex-wrap: wrap;
-}
-
 // Largura mínima para o scroll horizontal ficar contido no .table-wrap
 // em vez de estourar a página no celular.
 .table {

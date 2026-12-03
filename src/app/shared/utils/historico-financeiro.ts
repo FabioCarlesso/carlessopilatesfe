@@ -162,6 +162,7 @@ function maisRecentePrimeiro(a: PagamentoResponseDTO, b: PagamentoResponseDTO): 
  * 3. sem nenhum iniciado, o **próximo a começar** (o primeiro pagamento do
  *    paciente, com início no futuro).
  *
+ * Ignora a cobrança complementar de aula convertida (carlessopilatesapi#263).
  * Considera pagamentos de qualquer status e de qualquer plano: o pacote existe
  * mesmo com o pagamento em aberto, e as aulas só nascem quando ele é pago.
  */
@@ -169,7 +170,11 @@ export function pacoteAtual(
   pagamentos: readonly PagamentoResponseDTO[],
   hoje: string = hojeIso()
 ): PacoteAtual | null {
-  const comPeriodo = pagamentos.filter(pagamento => !!pagamento.periodoInicio && !!pagamento.periodoFim);
+  // O complemento de uma aula convertida (carlessopilatesapi#263) tem o período
+  // de um dia só, dentro de um pacote: não é pacote e não pode virar o "atual".
+  const comPeriodo = pagamentos.filter(
+    pagamento => !!pagamento.periodoInicio && !!pagamento.periodoFim && pagamento.tipo !== 'COMPLEMENTO'
+  );
   const emCurso = comPeriodo
     .filter(pagamento => pagamento.periodoInicio <= hoje && hoje <= pagamento.periodoFim)
     .sort(maisRecentePrimeiro);

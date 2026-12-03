@@ -19,6 +19,33 @@
 <form [formGroup]="form" (ngSubmit)="salvar()" class="form-card">
   <h2 class="form-section-title">Dados do Plano</h2>
 
+  @if (planoAtual) {
+    <!-- Troca de plano (issue #323): o que acontece com o período já cobrado no plano atual. -->
+    <div class="alert alert-warning aviso-troca-plano" data-testid="aviso-troca-plano" role="note">
+      <strong>Troca de plano.</strong>
+      Salvar cria um plano novo e inativa o atual.
+      @if (cobrancaVigente; as cobranca) {
+        <p data-testid="periodo-cobrado">
+          O plano atual tem período cobrado até {{ cobranca.periodoFim | date:'dd/MM/yyyy' }}
+          ({{ cobranca.valor | currency:'BRL' }}, {{ statusLabel[cobranca.status] | lowercase }}).
+          A primeira cobrança do plano novo deve começar depois dessa data, em
+          {{ inicioDaPrimeiraCobranca | date:'dd/MM/yyyy' }}.
+        </p>
+        @if (inicioDentroDoPeriodoCobrado) {
+          <p class="aviso-troca-plano__destaque" data-testid="inicio-dentro-do-periodo">
+            A data de início escolhida é anterior ao fim do período já cobrado: as aulas até
+            {{ cobranca.periodoFim | date:'dd/MM/yyyy' }} continuam do plano atual.
+          </p>
+        }
+      }
+      <p data-testid="orientacao-correcao">
+        Trocar de plano não altera pagamentos já lançados. Para corrigir o valor de um pagamento pago,
+        use "Corrigir" nos <a [routerLink]="['/pagamentos/paciente', pacienteId]">pagamentos do paciente</a>
+        (feito pelo administrador).
+      </p>
+    </div>
+  }
+
   <div class="form-row">
     <div class="form-group">
       <label for="tipo">Tipo *</label>

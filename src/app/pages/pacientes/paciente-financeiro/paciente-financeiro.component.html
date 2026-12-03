@@ -190,6 +190,9 @@
           @if (pagamentosVigentes().length === 0) {
             <div class="empty-state">Nenhum pagamento em aberto ou vigente.</div>
           } @else {
+            <p class="table-scroll-hint">
+              Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+            </p>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Pagamentos em aberto e vigentes">
               <table class="table tabela-vigentes">
                 <thead>
@@ -206,13 +209,18 @@
                 <tbody>
                   @for (linha of pagamentosVigentes(); track linha.pagamento.id) {
                     <tr [class.linha-vencida]="linha.situacao === 'VENCIDO'" [attr.data-pagamento]="linha.pagamento.id">
-                      <td><span [class]="classeBadge(linha.situacao)">{{ statusLabel[linha.situacao] }}</span></td>
+                      <td>
+                        <span [class]="classeBadge(linha.situacao)">{{ statusLabel[linha.situacao] }}</span>
+                        @if (linha.pagamento.corrigido) {
+                        <span class="badge badge--info selo-corrigido" title="Pagamento corrigido depois de pago">Corrigido</span>
+                      }
+                      </td>
                       <td>{{ linha.pagamento.valor | currency:'BRL' }}</td>
                       <td>{{ linha.pagamento.periodoInicio | localDate }} – {{ linha.pagamento.periodoFim | localDate }}</td>
                       <td>{{ linha.pagamento.dataVencimento | localDate }}</td>
                       <td>{{ linha.pagamento.dataPagamento ? (linha.pagamento.dataPagamento | localDate) : '—' }}</td>
                       <td>{{ linha.atraso }}</td>
-                      <td>
+                      <td class="acoes-cell">
                         <div class="acoes">
                           @if (linha.pagamento.status === 'PENDENTE') {
                             <button type="button" class="btn btn-sm btn-secondary acao-pagar"
@@ -221,11 +229,32 @@
                               Confirmar pagamento
                             </button>
                           }
+                          @if (podeAjustarSessoes(linha.pagamento)) {
+                            <button type="button" class="btn btn-sm btn-outline acao-ajustar"
+                              [attr.aria-label]="'Ajustar sessões do pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
+                              (click)="abrirAjuste(linha)">
+                              Ajustar sessões
+                            </button>
+                          }
+                          @if (podeCorrigir(linha.pagamento)) {
+                            <button type="button" class="btn btn-sm btn-outline acao-corrigir"
+                              [attr.aria-label]="'Corrigir pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
+                              (click)="abrirCorrecao(linha)">
+                              Corrigir
+                            </button>
+                          }
                           @if (podeCobrar && linha.situacao !== 'PAGO') {
                             <button type="button" class="btn btn-sm btn-outline acao-cobranca"
                               [attr.aria-label]="'Cobrança do pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
                               (click)="abrirCobranca(linha)">
                               Cobrança
+                            </button>
+                          }
+                          @if (podeExcluir(linha.pagamento)) {
+                            <button type="button" class="btn btn-sm btn-danger acao-excluir"
+                              [attr.aria-label]="'Excluir cobrança com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
+                              (click)="abrirExclusao(linha)">
+                              Excluir
                             </button>
                           }
                           @if (podeVerAulas) {
@@ -273,6 +302,9 @@
           @if (notas.length === 0) {
             <div class="empty-state">Nenhuma NFSE registrada.</div>
           } @else {
+            <p class="table-scroll-hint">
+              Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+            </p>
             <div class="table-wrap" tabindex="0" role="region" aria-label="NFSEs emitidas do paciente">
               <table class="table tabela-nfse">
                 <thead>
@@ -325,6 +357,9 @@
       } @else if (pagamentosAnteriores().length === 0) {
         <div class="empty-state">Nenhum pagamento anterior.</div>
       } @else {
+        <p class="table-scroll-hint">
+          Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+        </p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Pagamentos anteriores">
           <table class="table tabela-anteriores">
             <thead>
@@ -334,16 +369,35 @@
                 <th>Vencimento</th>
                 <th>Pago em</th>
                 <th>Forma</th>
+                @if (podeCobrar) {
+                  <th>Ações</th>
+                }
               </tr>
             </thead>
             <tbody>
               @for (linha of pagamentosAnteriores(); track linha.pagamento.id) {
                 <tr [attr.data-pagamento]="linha.pagamento.id">
-                  <td>{{ linha.pagamento.valor | currency:'BRL' }}</td>
+                  <td>
+                    {{ linha.pagamento.valor | currency:'BRL' }}
+                    @if (linha.pagamento.corrigido) {
+                      <span class="badge badge--info selo-corrigido" title="Pagamento corrigido depois de pago">Corrigido</span>
+                    }
+                  </td>
                   <td>{{ linha.pagamento.periodoInicio | localDate }} – {{ linha.pagamento.periodoFim | localDate }}</td>
                   <td>{{ linha.pagamento.dataVencimento | localDate }}</td>
                   <td>{{ linha.pagamento.dataPagamento ? (linha.pagamento.dataPagamento | localDate) : '—' }}</td>
                   <td>{{ linha.pagamento.formaPagamento ? formaPagamentoLabel[linha.pagamento.formaPagamento] : '—' }}</td>
+                  @if (podeCobrar) {
+                    <td>
+                      @if (podeCorrigir(linha.pagamento)) {
+                        <button type="button" class="btn btn-sm btn-outline acao-corrigir"
+                          [attr.aria-label]="'Corrigir pagamento com vencimento em ' + (linha.pagamento.dataVencimento | localDate)"
+                          (click)="abrirCorrecao(linha)">
+                          Corrigir
+                        </button>
+                      }
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
@@ -379,6 +433,25 @@
       (pago)="aoConfirmarPagamento()"
       (falhou)="aoFalharPagamento()"
       (cancelar)="fecharPagar()" />
+  }
+  @if (ajustar(); as cobrancaAjuste) {
+    <app-ajustar-sessoes-dialog
+      [pagamento]="cobrancaAjuste"
+      (ajustado)="aoAjustarSessoes($event)"
+      (cancelar)="fecharAjuste()" />
+  }
+  @if (excluir(); as pagamentoExcluir) {
+    <app-excluir-pagamento-dialog
+      [pagamento]="pagamentoExcluir"
+      (excluido)="aoExcluirPagamento()"
+      (recusado)="recarregarPagamentos()"
+      (cancelar)="fecharExclusao()" />
+  }
+  @if (corrigir(); as pagamentoCorrigir) {
+    <app-corrigir-pagamento-dialog
+      [pagamento]="pagamentoCorrigir"
+      (corrigido)="aoCorrigirPagamento()"
+      (cancelar)="fecharCorrecao()" />
   }
   @if (cobranca(); as linha) {
     <app-cobranca-dialog

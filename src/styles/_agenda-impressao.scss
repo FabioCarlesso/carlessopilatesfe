@@ -128,7 +128,8 @@
 
   /* Aula de feriado (issue #299): realizada para a API, mas não dada. Escrita,
      e não só destacada, porque a folha costuma sair em preto e branco. */
-  .impressao-feriado {
+  .impressao-feriado,
+  .impressao-reservada {
     font-weight: 700;
     text-transform: uppercase;
   }

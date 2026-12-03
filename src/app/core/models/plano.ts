@@ -28,6 +28,9 @@ export interface PlanoRequestDTO {
   horario?: string | null;
 }
 
+/** Tipo da cobrança (carlessopilatesapi#263). */
+export type TipoCobranca = 'PACOTE' | 'COMPLEMENTO';
+
 export interface PagamentoResponseDTO {
   id: number;
   pacienteId: number;
@@ -45,26 +48,120 @@ export interface PagamentoResponseDTO {
    */
   formaPagamento?: FormaPagamento | null;
   /**
-   * Tamanho do pacote (4/8/12 aulas por mês × meses do tipo) e quantas das
-   * aulas do pagamento já estão realizadas, feriados inclusive
-   * (carlessopilatesapi#243). Opcionais para tolerar a API anterior.
+   * Tamanho do pacote da cobrança e quantas das aulas do pagamento já estão
+   * realizadas, feriados inclusive (carlessopilatesapi#243). O pacote é o do
+   * plano (4/8/12 aulas por mês × meses do tipo) ou menos, no mês com cobrança
+   * proporcional (issue #320, carlessopilatesapi#262). Opcionais para tolerar a
+   * API anterior.
    */
   aulasPacote?: number;
   aulasRealizadas?: number;
+  /** `valor ÷ aulasPacote`, em 2 casas (carlessopilatesapi#262). Opcional para tolerar a API anterior. */
+  valorPorAula?: number;
+  /**
+   * `PACOTE` (as cobranças de sempre) ou `COMPLEMENTO`, a diferença de uma aula
+   * reservada convertida (carlessopilatesapi#263). Ausente na API anterior: pacote.
+   */
+  tipo?: TipoCobranca;
+  /**
+   * Período de ausência com reserva de horário (carlessopilatesapi#263): as
+   * aulas dessas datas são reservadas e cobradas pelo percentual da reserva.
+   * `null` sem reserva. A recepção lança e ajusta no formulário de cobrança e
+   * no "Ajustar sessões" (issue #321).
+   */
+  reservaInicio?: string | null;
+  reservaFim?: string | null;
+  /** Datas do pacote que caem no período de ausência; `0` sem reserva. */
+  aulasReservadas?: number;
+  /** Percentual da reserva gravado na cobrança (ex.: `70`); `null` sem reserva. */
+  percentualReserva?: number | null;
+  /** Na cobrança `COMPLEMENTO`, a aula reservada que foi convertida. */
+  aulaComplementoId?: number | null;
   /**
    * Aulas ainda não realizadas que ficaram sem profissional ao serem geradas —
    * horário lotado ou fora da disponibilidade do fisioterapeuta padrão
    * (issue #300, carlessopilatesapi#245). Maior que zero pede atribuição manual.
    */
   aulasSemProfissional?: number;
+  /**
+   * O pagamento tem correção registrada pelo `ADMIN` (issue #322,
+   * carlessopilatesapi#267). Ausente na API anterior: não corrigido.
+   */
+  corrigido?: boolean;
+}
+
+/** Teto do `motivo` da correção, o mesmo da API. */
+export const CORRECAO_MOTIVO_MAX = 500;
+
+/**
+ * Corpo de `PATCH /pagamentos/{id}/correcao` (carlessopilatesapi#267): corrige
+ * um pagamento já `PAGO`. `aulasPacote` só reduz (de 1 até o pacote atual) e,
+ * ausente, mantém o pacote e as aulas.
+ */
+export interface PagamentoCorrecaoRequestDTO {
+  valor: number;
+  aulasPacote?: number;
+  motivo: string;
+}
+
+/** Uma correção do histórico (`GET /pagamentos/{id}/correcoes`), da mais recente para a mais antiga. */
+export interface PagamentoCorrecaoDTO {
+  id: number;
+  pagamentoId: number;
+  valorAnterior: number;
+  valorNovo: number;
+  aulasAnterior: number;
+  aulasNovo: number;
+  periodoFimAnterior: string;
+  periodoFimNovo: string;
+  aulasRemovidas: number;
+  motivo: string;
+  /** E-mail de quem corrigiu, gravado na hora. */
+  registradoPor: string;
+  /** `yyyy-MM-ddTHH:mm:ss` na hora do estúdio. */
+  registradoEm: string;
 }
 
 export interface PagamentoRequestDTO {
   pacienteId: number;
   planoId: number;
-  valor: number;
+  /** Ausente, a API usa o valor sugerido (proporcional e, com reserva, o percentual dela). */
+  valor?: number;
   dataVencimento: string;
   periodoInicio: string;
+  /**
+   * Sessões desta cobrança, de 1 até o pacote do plano (issue #320,
+   * carlessopilatesapi#262). Ausente, a API usa o pacote cheio do plano.
+   */
+  aulasPacote?: number;
+  /**
+   * Período de ausência (issue #321, carlessopilatesapi#263), inclusivo: as
+   * datas do pacote dentro dele viram aulas reservadas. Os dois vão juntos.
+   */
+  reservaInicio?: string | null;
+  reservaFim?: string | null;
+}
+
+/**
+ * Corpo de `PATCH /pagamentos/{id}/pacote` (carlessopilatesapi#262): ajusta as
+ * sessões de uma cobrança ainda não paga. `valor` ausente usa o proporcional.
+ */
+/**
+ * Corpo do `PATCH /pagamentos/{id}/pacote`. É substituição completa
+ * (carlessopilatesapi#263): sem `reservaInicio`/`reservaFim`, a cobrança fica sem
+ * reserva — quem ajusta uma cobrança com reserva precisa reenviar as datas.
+ */
+export interface PagamentoPacoteRequestDTO {
+  aulasPacote: number;
+  valor?: number;
+  reservaInicio?: string | null;
+  reservaFim?: string | null;
+}
+
+/** Resposta do `PATCH /aulas/{id}/converter-reserva` (carlessopilatesapi#263). */
+export interface ConversaoReservaResponseDTO {
+  aula: AulaResponseDTO;
+  complemento: PagamentoResponseDTO;
 }
 
 export interface AulaResponseDTO {
@@ -84,6 +181,13 @@ export interface AulaResponseDTO {
    * foi dada. Opcional para tolerar a API anterior — ausente equivale a `false`.
    */
   feriado?: boolean;
+  /**
+   * Aula do período de ausência, com o horário reservado (issue #321,
+   * carlessopilatesapi#263): vem com `realizada = true` — ocupa a vaga, consome
+   * o pacote e gera repasse —, mas não foi dada. Não aceita realizar, remarcar
+   * nem atendimento; pode ser convertida em aula normal. Ausente equivale a `false`.
+   */
+  reservada?: boolean;
   /**
    * Sessão do atendimento vinculada à aula (issue #303, carlessopilatesapi#246);
    * `null` enquanto a aula não tem atendimento. Opcional para tolerar a API

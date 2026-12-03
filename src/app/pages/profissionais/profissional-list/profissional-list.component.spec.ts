@@ -6,6 +6,7 @@ import { isOnPush } from '../../../../testing/onpush';
 import { ProfissionalListComponent } from './profissional-list.component';
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { ProfissionalPage, ProfissionalResponseDTO } from '../../../core/models/profissional';
+import { problemasNaTabela } from '../../../../testing/tabela';
 
 const mockProfissional: ProfissionalResponseDTO = {
   version: 0,
@@ -70,6 +71,11 @@ describe('ProfissionalListComponent', () => {
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table.table');
     expect(table).toBeTruthy();
     expect(table.parentElement?.classList.contains('table-wrap')).toBeTrue();
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', () => {
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   it('should load profissionais on init', () => {

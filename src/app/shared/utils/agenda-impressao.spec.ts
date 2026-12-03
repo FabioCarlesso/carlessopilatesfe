@@ -19,6 +19,7 @@ function evento(dados: Partial<CalendarioEvento> & { chave: string; dia: string 
     status: 'AGENDADA',
     statusLabel: 'Agendada',
     feriado: false,
+    reservada: false,
     tipo: null,
     profissional: 'Paula',
     profissionalId: 5,

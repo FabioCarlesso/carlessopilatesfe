@@ -29,3 +29,7 @@
     color: var(--primary);
   }
 }
+
+// Aviso da troca de plano (issue #323).
+.aviso-troca-plano p { margin: 8px 0 0; }
+.aviso-troca-plano__destaque { font-weight: 600; }

@@ -165,6 +165,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
             @if (evento.feriado) {
               <span class="badge badge--info badge-feriado">Feriado</span>
             }
+            @if (evento.reservada) {
+              <span class="badge badge--warning badge-reservada">Reservada</span>
+            }
           </span>
         </div>
         <div class="detail-item">
@@ -180,6 +183,14 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
           </div>
         }
       </div>
+
+      <!-- Aula reservada (issue #321): o horário é do paciente ausente; para atendê-lo, a recepção converte a aula. -->
+      @if (evento.reservada) {
+        <p class="detalhe-dica" data-testid="dica-reservada">
+          Horário reservado pela ausência do paciente. Se ele voltar antes, converta a aula em
+          "Abrir aulas do paciente": a diferença do percentual da reserva vira uma cobrança complementar.
+        </p>
+      }
 
       @if (erroAcao) {
         <div class="alert alert-danger">{{ erroAcao }}</div>
@@ -277,6 +288,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                   @if (evento.feriado) {
                     <span class="evento-feriado" aria-hidden="true">Feriado</span>
                   }
+                  @if (evento.reservada) {
+                    <span class="evento-reservada" aria-hidden="true">Reservada</span>
+                  }
                   @if (evento.atendimento && situacaoMarca[evento.atendimento]; as marca) {
                     <span class="evento-atendimento" aria-hidden="true">{{ marca }}</span>
                   }
@@ -318,6 +332,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
               <span class="agenda-status">{{ evento.statusLabel }}</span>
               @if (evento.feriado) {
                 <span class="badge badge--info badge-feriado">Feriado</span>
+              }
+              @if (evento.reservada) {
+                <span class="badge badge--warning badge-reservada">Reservada</span>
               }
               @if (evento.atendimento; as situacao) {
                 <span [class]="situacaoClasse[situacao]">{{ situacaoLabel[situacao] }}</span>
@@ -387,6 +404,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                         @if (evento.feriado) {
                           <span class="impressao-detalhe impressao-feriado">Feriado</span>
                         }
+                        @if (evento.reservada) {
+                          <span class="impressao-detalhe impressao-reservada">Reservada</span>
+                        }
                         @if (filtro.profissionalId === 'todos' && evento.profissional) {
                           <span class="impressao-detalhe">{{ evento.profissional }}</span>
                         }
@@ -431,6 +451,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                     }
                     @if (evento.feriado) {
                       <span class="impressao-feriado">(Feriado)</span>
+                    }
+                    @if (evento.reservada) {
+                      <span class="impressao-reservada">(Reservada)</span>
                     }
                     @if (evento.atendimento && situacaoMarca[evento.atendimento]) {
                       <span class="impressao-atendimento">({{ situacaoLabel[evento.atendimento] }})</span>

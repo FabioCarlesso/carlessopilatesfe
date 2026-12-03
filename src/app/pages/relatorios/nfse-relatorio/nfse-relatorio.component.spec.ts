@@ -395,10 +395,12 @@ describe('NfseRelatorioComponent', () => {
           const acoes = el.querySelector('.form-actions') as HTMLElement;
           const grid = el.querySelector('.summary-grid') as HTMLElement;
 
+          // A tabela tem `min-width: 1300px` e rola também no desktop, então o
+          // aviso aparece nas duas larguras (issue #327).
           el.querySelectorAll('.table-scroll-hint').forEach(hint => {
             expect(hint.textContent).toContain('Arraste a tabela para o lado');
             expect(estilo(hint).display)
-              .withContext(`hint em ${largura}px`).toBe(mobile ? 'block' : 'none');
+              .withContext(`hint em ${largura}px`).toBe('block');
           });
 
           expect(estilo(acoes).flexDirection)

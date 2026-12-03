@@ -82,3 +82,11 @@
     flex-direction: column;
   }
 }
+
+/* A tabela tem `min-width: 1300px` (12 colunas), mais que os 1088px úteis do
+   `.container`: ela rola em qualquer largura, e o aviso global, que só aparece
+   até 768px, precisa aparecer sempre — como no relatório de pacientes
+   (issues #298 e #327). */
+.table-scroll-hint {
+  display: block;
+}

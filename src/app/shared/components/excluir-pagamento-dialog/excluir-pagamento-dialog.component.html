@@ -1,0 +1,28 @@
+@let p = pagamento();
+<app-confirmar-dialog
+  titulo="Excluir cobrança"
+  variante="perigo"
+  textoConfirmar="Excluir"
+  [textoCancelar]="encerrado() ? 'Fechar' : 'Cancelar'"
+  [exibirConfirmar]="!encerrado()"
+  [processando]="processando()"
+  (confirmar)="confirmar()"
+  (cancelar)="fechar()">
+  <p>Confirma a exclusão desta cobrança?</p>
+  <dl class="excluir-pagamento__dados">
+    <dt>Paciente</dt>
+    <dd>{{ p.pacienteNome }}</dd>
+    <dt>Período</dt>
+    <dd>{{ p.periodoInicio | localDate }} – {{ p.periodoFim | localDate }}</dd>
+    <dt>Valor</dt>
+    <dd>{{ p.valor | currency:'BRL' }}</dd>
+    <dt>Situação</dt>
+    <dd>{{ statusLabel[p.status] }}, vence em {{ p.dataVencimento | localDate }}</dd>
+  </dl>
+  <p class="excluir-pagamento__aviso">
+    Os contatos de cobrança registrados nela também serão apagados. Esta ação não pode ser desfeita.
+  </p>
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+  }
+</app-confirmar-dialog>

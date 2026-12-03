@@ -267,6 +267,14 @@
   white-space: nowrap;
 }
 
+/* Aula reservada (issue #321): escrita, e não só cor, como o feriado na agenda do estúdio. */
+.evento-reservada {
+  flex: none;
+  margin-left: auto;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
 /* Cancelada continua legível, mas riscada: a cor sozinha não é sinal suficiente
    (WCAG 1.4.1). */
 .evento-cancelada .evento-titulo,

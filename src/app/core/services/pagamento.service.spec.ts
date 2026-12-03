@@ -83,6 +83,46 @@ describe('PagamentoService', () => {
     });
   });
 
+  describe('ajustarPacote', () => {
+    it('should PATCH the sessions and optional value of the charge', () => {
+      service.ajustarPacote(7, { aulasPacote: 5, valor: 230 }).subscribe(p => expect(p.id).toBe(1));
+      const req = httpMock.expectOne(r => r.url === '/api/pagamentos/7/pacote');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ aulasPacote: 5, valor: 230 });
+      req.flush(mockPagamento);
+    });
+  });
+
+  describe('excluir', () => {
+    it('should DELETE /api/pagamentos/:id (issue #330)', () => {
+      let concluido = false;
+      service.excluir(7).subscribe(() => (concluido = true));
+      const req = httpMock.expectOne('/api/pagamentos/7');
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      expect(concluido).toBeTrue();
+    });
+  });
+
+  describe('corrigir', () => {
+    it('should PATCH the corrected value, the reduced package and the reason', () => {
+      service.corrigir(34, { valor: 800, aulasPacote: 4, motivo: 'Importado com 5 aulas' }).subscribe(p => expect(p.id).toBe(1));
+      const req = httpMock.expectOne(r => r.url === '/api/pagamentos/34/correcao');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ valor: 800, aulasPacote: 4, motivo: 'Importado com 5 aulas' });
+      req.flush(mockPagamento);
+    });
+  });
+
+  describe('listarCorrecoes', () => {
+    it('should GET the correction history of the payment', () => {
+      service.listarCorrecoes(34).subscribe(lista => expect(lista.length).toBe(0));
+      const req = httpMock.expectOne('/api/pagamentos/34/correcoes');
+      expect(req.request.method).toBe('GET');
+      req.flush([]);
+    });
+  });
+
   describe('listarTodos', () => {
     const pagina = {
       content: [mockPagamento],

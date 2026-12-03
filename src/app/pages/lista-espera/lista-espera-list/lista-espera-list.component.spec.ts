@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import { ListaEsperaService } from '../../../core/services/lista-espera.service';
 import { ListaEsperaListComponent } from './lista-espera-list.component';
+import { problemasNaTabela } from '../../../../testing/tabela';
 
 /** Quarta-feira, 20/05/2026 às 09:00: fixa a próxima ocorrência de cada faixa. */
 const HOJE = new Date(2026, 4, 20, 9, 0);
@@ -91,6 +92,13 @@ describe('ListaEsperaListComponent', () => {
     expect(celulas(0).slice(0, 5))
       .toEqual(['1º', 'Ana Souza', 'Quarta', 'Das 08:00 às 09:00', '11/05/2026 10:00']);
     expect(celulas(1).slice(0, 3)).toEqual(['2º', 'Bruno Lima', 'Sexta']);
+  });
+
+  it('should keep the row actions inside the table cell (issue #327)', async () => {
+    await setup();
+
+    expect(fixture.nativeElement.querySelectorAll('tbody .acoes').length).toBeGreaterThan(0);
+    expect(problemasNaTabela(fixture.nativeElement)).toEqual([]);
   });
 
   it('should show a dash for an entry without observation', async () => {
