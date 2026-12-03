@@ -47,6 +47,7 @@ import {
   navegarPeriodo
 } from '../../../shared/utils/calendario';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
+import { AgendaRecepcaoComponent } from '../agenda-recepcao/agenda-recepcao.component';
 import {
   rotuloAcaoPorSituacao,
   SITUACAO_ATENDIMENTO_CLASSE,
@@ -76,8 +77,29 @@ export const ID_ESTILO_PAGINA = 'agenda-impressao-pagina';
  * Visões da agenda do estúdio. O calendário do paciente também oferece a
  * mensal, que aqui ficaria ilegível: um mês inteiro de atendimentos de **todos**
  * os pacientes não cabe numa célula de 92px.
+ *
+ * A `recepcao` (issue #332) é a semana como a planilha da recepção — horário ×
+ * dia, com uma sub-linha e uma cor por fisio. O período dela é a semana.
  */
-export type AgendaVisao = 'semanal' | 'diaria';
+export type AgendaVisao = 'semanal' | 'diaria' | 'recepcao';
+
+const VISOES: readonly AgendaVisao[] = ['semanal', 'diaria', 'recepcao'];
+
+/**
+ * Onde fica a última visão escolhida: a recepção abre a agenda o dia todo e não
+ * deveria trocar de visão a cada entrada na tela.
+ */
+export const CHAVE_VISAO_AGENDA = 'carlesso.agenda-visao';
+
+/** Visão salva, ou `semanal` quando não há uma válida (ou o `localStorage` falha). */
+export function visaoSalva(armazenamento: Pick<Storage, 'getItem'> | null): AgendaVisao {
+  try {
+    const valor = armazenamento?.getItem(CHAVE_VISAO_AGENDA);
+    return VISOES.includes(valor as AgendaVisao) ? (valor as AgendaVisao) : 'semanal';
+  } catch {
+    return 'semanal';
+  }
+}
 
 /**
  * O filtro de tipo mistura o tipo da sessão com a origem "aula": para quem
@@ -107,12 +129,13 @@ const TAMANHO_PAGINA_PROFISSIONAIS = 100;
  */
 @Component({
   selector: 'app-agenda',
-  imports: [FormsModule, RouterLink, ConfirmarDialogComponent, CarregandoComponent],
+  imports: [FormsModule, RouterLink, ConfirmarDialogComponent, CarregandoComponent, AgendaRecepcaoComponent],
   templateUrl: './agenda.component.html',
   styleUrl: './agenda.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AgendaComponent implements OnInit, OnDestroy {
+  /** Restaurada do `localStorage` no `ngOnInit`, antes da primeira carga. */
   visao: AgendaVisao = 'semanal';
   /**
    * Data do relógio, resolvida uma vez na inicialização. Não é lida no template
@@ -280,11 +303,28 @@ export class AgendaComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef
   ) {}
 
+  /**
+   * Período que a visão carrega: a Recepção é a semana, com outra leitura. É ele
+   * — e não a visão — que vai para a grade, a navegação e a folha impressa.
+   */
+  get periodo(): 'semanal' | 'diaria' {
+    return this.visao === 'diaria' ? 'diaria' : 'semanal';
+  }
+
+  private armazenamento(): Storage | null {
+    try {
+      return this.documento.defaultView?.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   ngOnInit(): void {
+    this.visao = visaoSalva(this.armazenamento());
     this.documento.body.classList.add(CLASSE_BODY_IMPRIMIVEL);
     this.estiloPagina = this.documento.createElement('style');
     this.estiloPagina.id = ID_ESTILO_PAGINA;
-    this.estiloPagina.textContent = regraDePagina(this.visao);
+    this.estiloPagina.textContent = regraDePagina(this.periodo);
     this.documento.head.appendChild(this.estiloPagina);
 
     this.aplicarFiltroDoProfissionalLogado();
@@ -348,7 +388,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
 
   /** "Agenda semanal" ou "Agenda do dia", no título da folha. */
   get tituloDaImpressao(): string {
-    return this.visao === 'semanal' ? 'Agenda semanal' : 'Agenda do dia';
+    return this.periodo === 'semanal' ? 'Agenda semanal' : 'Agenda do dia';
   }
 
   /**
@@ -372,7 +412,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
   }
 
   carregar(): void {
-    const { inicio, fim } = intervaloDoPeriodo(this.visao, this.referencia);
+    const { inicio, fim } = intervaloDoPeriodo(this.periodo, this.referencia);
 
     this.loading = true;
     this.erro = null;
@@ -425,11 +465,11 @@ export class AgendaComponent implements OnInit, OnDestroy {
    * marcaria.
    */
   private atualizarGrade(): void {
-    this.grade = montarGrade(this.visao, this.referencia, this.eventosFiltrados(), this.hoje);
+    this.grade = montarGrade(this.periodo, this.referencia, this.eventosFiltrados(), this.hoje);
     this.bloqueiosPorDia = agruparBloqueiosPorDia(this.bloqueios, this.grade.dias.map(dia => dia.dia));
     this.diasImpressao = this.grade.dias.filter(dia => dia.doPeriodo);
-    this.linhasImpressao = this.visao === 'semanal' ? montarLinhasDaSemana(this.diasImpressao) : [];
-    if (this.estiloPagina) this.estiloPagina.textContent = regraDePagina(this.visao);
+    this.linhasImpressao = this.periodo === 'semanal' ? montarLinhasDaSemana(this.diasImpressao) : [];
+    if (this.estiloPagina) this.estiloPagina.textContent = regraDePagina(this.periodo);
     this.cdr.markForCheck();
   }
 
@@ -474,12 +514,25 @@ export class AgendaComponent implements OnInit, OnDestroy {
    */
   alterarVisao(visao: AgendaVisao): void {
     if (this.visao === visao) return;
+    const periodoAnterior = this.periodo;
     this.visao = visao;
+    try {
+      this.armazenamento()?.setItem(CHAVE_VISAO_AGENDA, visao);
+    } catch {
+      // Sem `localStorage` (modo privado, cota): a escolha vale só nesta tela.
+    }
+    // Semanal e Recepção mostram o mesmo período: trocar entre elas não busca
+    // de novo, só fecha o painel, cujo evento pode não ter chip na outra leitura.
+    if (this.periodo === periodoAnterior) {
+      this.fecharDetalhe();
+      this.atualizarGrade();
+      return;
+    }
     this.carregar();
   }
 
   navegar(direcao: -1 | 1): void {
-    this.referencia = navegarPeriodo(this.visao, this.referencia, direcao);
+    this.referencia = navegarPeriodo(this.periodo, this.referencia, direcao);
     this.carregar();
   }
 
@@ -494,11 +547,11 @@ export class AgendaComponent implements OnInit, OnDestroy {
   }
 
   get rotuloAnterior(): string {
-    return this.visao === 'diaria' ? 'Dia anterior' : 'Semana anterior';
+    return this.periodo === 'diaria' ? 'Dia anterior' : 'Semana anterior';
   }
 
   get rotuloProximo(): string {
-    return this.visao === 'diaria' ? 'Próximo dia' : 'Próxima semana';
+    return this.periodo === 'diaria' ? 'Próximo dia' : 'Próxima semana';
   }
 
   /**
