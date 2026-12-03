@@ -17,7 +17,7 @@ import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { AuthService } from '../../../core/services/auth.service';
 import { RelatorioService } from '../../../core/services/relatorio.service';
 import { SITUACAO_ATENDIMENTO_MARCA } from '../../../shared/utils/atendimento';
-import { descreverBloqueio } from '../../../shared/utils/bloqueio-agenda';
+import { descreverBloqueio, ehDiaInteiro } from '../../../shared/utils/bloqueio-agenda';
 import {
   CalendarioDia,
   CalendarioEvento,
@@ -162,11 +162,19 @@ export class AgendaRecepcaoComponent implements OnInit {
     return `${this.diaAbreviado(coluna)} ${dia}/${mes}`;
   }
 
-  /** Bloqueios de dia inteiro da coluna, para o cabeçalho. */
+  /** Bloqueios que tocam o dia da coluna, para o cabeçalho. */
   bloqueiosDaColuna(coluna: CalendarioDia): BloqueioAgendaResponseDTO[] {
     return this.bloqueios().filter(
       bloqueio => bloqueio.dataInicio <= coluna.dia && coluna.dia <= bloqueio.dataFim
     );
+  }
+
+  /**
+   * A coluna inteira só fica hachurada com bloqueio de **dia inteiro**: o parcial
+   * aparece no cabeçalho como texto e hachura só as células dos horários que cobre.
+   */
+  colunaBloqueada(coluna: CalendarioDia): boolean {
+    return this.bloqueiosDaColuna(coluna).some(ehDiaInteiro);
   }
 
   rotuloBloqueios(bloqueios: readonly BloqueioAgendaResponseDTO[]): string {

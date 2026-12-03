@@ -210,6 +210,20 @@ describe('AgendaRecepcaoComponent', () => {
     expect(el().querySelector('.rc-col-bloqueada')?.textContent).toContain('Feriado municipal');
   });
 
+  it('hatches only the covered times of a partial block, not the whole column', async () => {
+    await setup({
+      bloqueios: [{
+        id: 2, dataInicio: '2026-12-10', dataFim: '2026-12-10', horaInicio: '17:30:00', horaFim: '19:00:00',
+        diaInteiro: false, motivo: 'Manutenção', dataCriacao: '2026-01-01T00:00:00', dataAtualizacao: null
+      }]
+    });
+
+    expect(el().querySelector('.rc-col-bloqueada')).toBeNull();
+    const daQuinta = todos('.rc-grade .rc-celula[data-dia="2026-12-10"]');
+    expect(daQuinta.map(td => td.classList.contains('rc-celula-bloqueada'))).toEqual([false, false, true]);
+    expect(el().querySelector('.rc-bloqueio-marca')?.textContent).toContain('Manutenção');
+  });
+
   it('opens the mobile day on today and switches days', async () => {
     await setup();
 

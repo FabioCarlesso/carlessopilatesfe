@@ -59,7 +59,7 @@ do profissional, então a situação da aula vai por marca e texto. -->
           <th scope="col" class="rc-col-fisio">Profissional</th>
           @for (coluna of grade().colunas; track coluna.dia) {
             <th scope="col" [class.rc-hoje]="coluna.dia === hoje()"
-              [class.rc-col-bloqueada]="bloqueiosDaColuna(coluna).length > 0"
+              [class.rc-col-bloqueada]="colunaBloqueada(coluna)"
               [attr.aria-label]="diaExtenso(coluna) + ', ' + coluna.rotulo + (coluna.dia === hoje() ? ', hoje' : '')">
               <span aria-hidden="true">{{ rotuloColuna(coluna) }}</span>
               @if (bloqueiosDaColuna(coluna).length > 0) {
