@@ -4,6 +4,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../../core/models/bloqueio-agenda';
+import { ProfissionalService } from '../../../../core/services/profissional.service';
 import { BloqueioAgendaService } from '../../../../core/services/bloqueio-agenda.service';
 import { BloqueioFormComponent } from './bloqueio-form.component';
 
@@ -51,6 +52,7 @@ describe('BloqueioFormComponent', () => {
       imports: [BloqueioFormComponent, RouterTestingModule],
       providers: [
         { provide: BloqueioAgendaService, useValue: serviceSpy },
+        { provide: ProfissionalService, useValue: { listar: () => of({ content: [{ id: 4, nome: 'Claudia' }] }) } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params) } } }
       ]
     }).compileComponents();
@@ -104,7 +106,9 @@ describe('BloqueioFormComponent', () => {
         dataFim: '2026-12-25',
         horaInicio: null,
         horaFim: null,
-        motivo: 'Natal'
+        motivo: 'Natal',
+        profissionalId: null,
+        diasSemana: []
       });
     });
 
@@ -153,7 +157,9 @@ describe('BloqueioFormComponent', () => {
         dataFim: '2026-06-03',
         horaInicio: '08:00',
         horaFim: '12:00',
-        motivo: 'Manutenção'
+        motivo: 'Manutenção',
+        profissionalId: null,
+        diasSemana: []
       });
     });
 
@@ -286,6 +292,50 @@ describe('BloqueioFormComponent', () => {
     });
   });
 
+  // Issue #333: agenda de um fisio e repetição semanal.
+  describe('bloqueio do fisio e recorrente', () => {
+    beforeEach(async () => setup());
+
+    it('should create an open-ended weekly block of a professional without reason', () => {
+      spyOn(router, 'navigate');
+      component.form.patchValue({ dataInicio: '2026-12-08', profissionalId: 4, repetir: true });
+      component.aoMudarAgendaOuRepeticao();
+
+      expect(component.diasSelecionados).toEqual(['TUESDAY']);
+      component.alternarDia('THURSDAY', true);
+      component.form.patchValue({ dataFim: '' });
+      expect(component.form.valid).toBeTrue();
+      component.salvar();
+
+      expect(serviceSpy.criar).toHaveBeenCalledWith(jasmine.objectContaining({
+        dataInicio: '2026-12-08', dataFim: null, motivo: null, profissionalId: 4, diasSemana: ['TUESDAY', 'THURSDAY']
+      }));
+    });
+
+    it('should still require the reason for the studio', () => {
+      component.form.patchValue({ dataInicio: '2026-12-08', dataFim: '2026-12-08', motivo: '' });
+      component.aoMudarAgendaOuRepeticao();
+      expect(component.form.valid).toBeFalse();
+    });
+
+    it('should refuse a weekly block without days', () => {
+      component.form.patchValue({ dataInicio: '2026-12-08', profissionalId: 4, repetir: true });
+      component.aoMudarAgendaOuRepeticao();
+      component.alternarDia('TUESDAY', false);
+
+      expect(component.form.hasError('semDias')).toBeTrue();
+    });
+
+    it('should refuse a holiday on a professional agenda', () => {
+      component.form.patchValue({
+        dataInicio: '2026-12-08', dataFim: '2026-12-08', profissionalId: 4, tipo: 'FERIADO', motivo: 'Natal'
+      });
+      component.aoMudarAgendaOuRepeticao();
+
+      expect(component.form.hasError('feriadoRestrito')).toBeTrue();
+    });
+  });
+
   describe('edição', () => {
     it('should load a full-day block with the checkbox marked', async () => {
       await setup({ id: '1' });
@@ -342,7 +392,9 @@ describe('BloqueioFormComponent', () => {
         dataFim: '2026-06-03',
         horaInicio: '08:00',
         horaFim: '13:00',
-        motivo: 'Manutenção dos equipamentos'
+        motivo: 'Manutenção dos equipamentos',
+        profissionalId: null,
+        diasSemana: []
       });
     });
 
@@ -362,7 +414,9 @@ describe('BloqueioFormComponent', () => {
         dataFim: '2026-06-03',
         horaInicio: null,
         horaFim: null,
-        motivo: 'Manutenção dos equipamentos'
+        motivo: 'Manutenção dos equipamentos',
+        profissionalId: null,
+        diasSemana: []
       });
     });
 

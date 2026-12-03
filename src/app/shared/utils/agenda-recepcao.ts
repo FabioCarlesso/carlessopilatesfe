@@ -1,5 +1,6 @@
 import { BloqueioAgendaResponseDTO } from '../../core/models/bloqueio-agenda';
-import { bloqueiosDoHorario, ehDiaInteiro } from './bloqueio-agenda';
+import { bloqueiosDaAgenda, bloqueiosDoHorario, cobreDia, ehDiaInteiro, ehDoEstudio } from './bloqueio-agenda';
+import { normalizarHora } from './hora';
 import { CalendarioDia, CalendarioEvento, paraData } from './calendario';
 import { SEM_HORARIO } from './agenda-impressao';
 
@@ -132,10 +133,18 @@ export interface CelulaRecepcao {
   ocupacao: number;
   /** `null` quando a capacidade não é conhecida (sem acesso ao relatório de ocupação). */
   capacidade: number | null;
-  /** `null` sem capacidade; nunca negativo. */
+  /** `null` sem capacidade; nunca negativo; `0` com a célula bloqueada. */
   vagas: number | null;
-  /** Bloqueios que cobrem o horário naquele dia. */
+  /**
+   * Bloqueios que cobrem o horário naquele dia: os do estúdio e os **deste**
+   * fisio (issue #333) — o bloqueio da Camila não fecha a linha da Claudia.
+   */
   bloqueios: BloqueioAgendaResponseDTO[];
+  /**
+   * Horário bloqueado: não oferece vaga, como o `bloqueada` do relatório de
+   * ocupação (carlessopilatesapi#274).
+   */
+  bloqueada: boolean;
 }
 
 export interface SubLinhaRecepcao {
@@ -202,7 +211,7 @@ function bloqueiosDaCelula(
   horario: string
 ): BloqueioAgendaResponseDTO[] {
   if (horario === SEM_HORARIO) {
-    return bloqueios.filter(bloqueio => bloqueio.dataInicio <= dia && dia <= bloqueio.dataFim && ehDiaInteiro(bloqueio));
+    return bloqueios.filter(bloqueio => cobreDia(bloqueio, dia) && ehDiaInteiro(bloqueio));
   }
   return bloqueiosDoHorario([...bloqueios], `${dia}T${horario}`);
 }
@@ -220,7 +229,14 @@ function compararPaciente(a: CalendarioEvento, b: CalendarioEvento): number {
  *   do id (a mesma das cores); a aula sem fisio vai para "Sem profissional",
  *   por último.
  * - Célula: os eventos do dia, horário e fisio, a ocupação das aulas e as vagas
- *   contra a capacidade, e os bloqueios que cobrem o horário.
+ *   contra a capacidade, e os bloqueios que cobrem o horário — os do estúdio e
+ *   os do próprio fisio. A célula bloqueada não oferece vaga.
+ * - O bloqueio de fisio com faixa de horário cria a linha e a sub-linha do
+ *   horário em que começa (issue #333): sem isso, "Claudia bloqueou as terças
+ *   18h" não apareceria numa semana sem aula às 18h.
+ *
+ * `bloqueios` são **ocorrências** (um item por dia, `ocorrenciaComoBloqueio`):
+ * a expansão da recorrência é da API.
  */
 export function montarGradeRecepcao(
   dias: readonly CalendarioDia[],
@@ -249,6 +265,18 @@ export function montarGradeRecepcao(
     }
   }
 
+  // Sub-linha do fisio no horário em que o bloqueio dele começa, mesmo sem aula.
+  const diasDasColunas = new Set(colunas.map(coluna => coluna.dia));
+  for (const bloqueio of bloqueios) {
+    const profissionalId = bloqueio.profissionalId ?? null;
+    const horario = normalizarHora(bloqueio.horaInicio);
+    if (profissionalId === null || horario === null || !diasDasColunas.has(bloqueio.dataInicio)) continue;
+    const porFisio = indice.get(horario) ?? new Map<number | null, Map<string, CalendarioEvento[]>>();
+    indice.set(horario, porFisio);
+    if (!porFisio.has(profissionalId)) porFisio.set(profissionalId, new Map<string, CalendarioEvento[]>());
+    if (!nomes.has(profissionalId) && bloqueio.profissionalNome) nomes.set(profissionalId, bloqueio.profissionalNome);
+  }
+
   const ordemFisio = (a: number | null, b: number | null) => {
     if (a === b) return 0;
     if (a === null) return 1;
@@ -264,13 +292,16 @@ export function montarGradeRecepcao(
       const celulas = colunas.map(coluna => {
         const eventos = [...(porDia.get(coluna.dia) ?? [])].sort(compararPaciente);
         const ocupacao = ocupacaoDasAulas(eventos);
+        const daCelula = bloqueiosDaCelula(bloqueiosDaAgenda(bloqueios, profissionalId), coluna.dia, horario);
+        const bloqueada = daCelula.length > 0;
         return {
           dia: coluna.dia,
           eventos,
           ocupacao,
           capacidade,
-          vagas: capacidade === null ? null : Math.max(capacidade - ocupacao, 0),
-          bloqueios: bloqueiosDaCelula(bloqueios, coluna.dia, horario)
+          vagas: capacidade === null ? null : bloqueada ? 0 : Math.max(capacidade - ocupacao, 0),
+          bloqueios: daCelula,
+          bloqueada
         };
       });
       return { profissionalId, profissional: nomeDe(profissionalId), cor: corDoProfissional(profissionalId, cores), celulas };
@@ -289,7 +320,10 @@ export function montarGradeRecepcao(
   return { colunas, linhas, legenda };
 }
 
-/** Horários de um dia só, para o celular: as linhas e sub-linhas com evento nele. */
+/**
+ * Horários de um dia só, para o celular: as linhas e sub-linhas com evento ou
+ * com bloqueio do próprio fisio nele (o do estúdio já aparece no topo do dia).
+ */
 export interface HorarioDoDia {
   horario: string;
   turmas: { subLinha: SubLinhaRecepcao; celula: CelulaRecepcao }[];
@@ -303,7 +337,7 @@ export function horariosDoDia(grade: GradeRecepcao, dia: string): HorarioDoDia[]
       horario: linha.horario,
       turmas: linha.subLinhas
         .map(subLinha => ({ subLinha, celula: subLinha.celulas[coluna] }))
-        .filter(turma => turma.celula.eventos.length > 0)
+        .filter(turma => turma.celula.eventos.length > 0 || turma.celula.bloqueios.some(b => !ehDoEstudio(b)))
     }))
     .filter(horario => horario.turmas.length > 0);
 }
@@ -321,13 +355,18 @@ export function diaInicialDaRecepcao(colunas: readonly CalendarioDia[], hoje: st
   );
 }
 
-/** "2/3 · 1 vaga", "3/3 · lotado" ou só "2 alunos" sem capacidade conhecida. */
+/**
+ * "2/3 · 1 vaga", "3/3 · lotado" ou só "2 alunos" sem capacidade conhecida. A
+ * célula bloqueada mostra só a turma: o "Bloqueado" ao lado já diz que não há
+ * vaga, e "lotado" mentiria sobre o motivo.
+ */
 export function rotuloOcupacao(celula: CelulaRecepcao): string {
   if (celula.ocupacao === 0) return '';
   if (celula.capacidade === null || celula.vagas === null) {
     return celula.ocupacao === 1 ? '1 aluno' : `${celula.ocupacao} alunos`;
   }
   const base = `${celula.ocupacao}/${celula.capacidade}`;
+  if (celula.bloqueada) return base;
   if (celula.vagas === 0) return `${base} · lotado`;
   return `${base} · ${celula.vagas} ${celula.vagas === 1 ? 'vaga' : 'vagas'}`;
 }

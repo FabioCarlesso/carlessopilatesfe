@@ -1,0 +1,173 @@
+<app-confirmar-dialog
+  [titulo]="modoEdicao() ? 'Bloqueio da agenda' : 'Bloquear horário'"
+  [textoConfirmar]="modoEdicao() ? 'Salvar' : 'Bloquear'"
+  [textoCancelar]="podeAlterar() ? 'Cancelar' : 'Fechar'"
+  [exibirConfirmar]="exibirSalvar()"
+  [processando]="processando()"
+  [fecharAoClicarFora]="false"
+  (confirmar)="salvar()"
+  (cancelar)="fechar()">
+  @if (carregando()) {
+    <app-carregando />
+  } @else if (confirmando() === 'excluir') {
+    <div class="bloqueio-confirmacao" role="group" aria-labelledby="bloqueio-excluir-titulo">
+      <p id="bloqueio-excluir-titulo">
+        Excluir este bloqueio? {{ resumoOriginal() }}.
+        @if (original()?.recorrente) {
+          Todas as semanas somem, inclusive as passadas — para parar só daqui em diante, use <strong>Encerrar recorrência</strong>.
+        }
+      </p>
+      <div class="bloqueio-acoes">
+        <button type="button" class="btn btn-danger btn-sm" [disabled]="processando()" (click)="excluir()">Excluir</button>
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="processando()" (click)="desistir()">Voltar</button>
+      </div>
+    </div>
+  } @else if (confirmando() === 'encerrar') {
+    <div class="bloqueio-confirmacao" role="group" aria-labelledby="bloqueio-encerrar-titulo">
+      <p id="bloqueio-encerrar-titulo">
+        Encerrar a recorrência: {{ resumoOriginal() }}. As semanas até o último dia continuam no histórico.
+      </p>
+      <div class="form-group">
+        <label for="bloqueioEncerrarEm">Último dia bloqueado *</label>
+        <input id="bloqueioEncerrarEm" type="date" class="form-control"
+          [ngModel]="encerrarEm()" (ngModelChange)="encerrarEm.set($event)"
+          [class.is-invalid]="erroEncerrar() !== null"
+          [attr.aria-describedby]="erroEncerrar() ? 'bloqueioEncerrarErro' : null" />
+        @if (erroEncerrar(); as mensagem) {
+          <div id="bloqueioEncerrarErro" class="invalid-feedback">{{ mensagem }}</div>
+        }
+      </div>
+      <div class="bloqueio-acoes">
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="processando() || erroEncerrar() !== null"
+          (click)="encerrar()">Encerrar recorrência</button>
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="processando()" (click)="desistir()">Voltar</button>
+      </div>
+    </div>
+  } @else if (modoEdicao() && original() === null) {
+    <!-- Falha da carga: só o erro e o Fechar. -->
+  } @else if (!podeAlterar()) {
+    <p>{{ original()?.profissionalNome ?? 'Estúdio inteiro' }} — {{ resumoOriginal() }}.</p>
+    <p class="field-hint">Só quem cuida desta agenda pode alterar este bloqueio.</p>
+  } @else {
+    <fieldset class="bloqueio-form" [disabled]="processando()">
+      <legend class="sr-only">Dados do bloqueio</legend>
+      <div class="form-group">
+        <label for="bloqueioProfissional">Agenda *</label>
+        <select id="bloqueioProfissional" class="form-control"
+          [ngModel]="profissional()" (ngModelChange)="profissional.set($event)"
+          [disabled]="opcoes().length <= 1"
+          [attr.aria-describedby]="mostrarErro('profissional') ? 'bloqueioProfissionalErro' : null">
+          @for (opcao of opcoes(); track opcao.valor) {
+            <option [value]="opcao.valor">{{ opcao.rotulo }}</option>
+          }
+        </select>
+        @if (mostrarErro('profissional'); as mensagem) {
+          <div id="bloqueioProfissionalErro" class="invalid-feedback">{{ mensagem }}</div>
+        }
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="bloqueioDataInicio">{{ repetir() ? 'A partir de *' : 'Data *' }}</label>
+          <input id="bloqueioDataInicio" type="date" class="form-control"
+            [ngModel]="dataInicio()" (ngModelChange)="aoMudarDataInicio($event)"
+            [class.is-invalid]="mostrarErro('dataInicio')" />
+          @if (mostrarErro('dataInicio'); as mensagem) {
+            <div class="invalid-feedback">{{ mensagem }}</div>
+          }
+        </div>
+        <div class="form-group">
+          <label for="bloqueioDataFim">{{ repetir() ? 'Até (opcional)' : 'Até' }}</label>
+          <input id="bloqueioDataFim" type="date" class="form-control"
+            [ngModel]="dataFim()" (ngModelChange)="dataFim.set($event)"
+            aria-describedby="bloqueioDataFimDica"
+            [class.is-invalid]="mostrarErro('dataFim')" />
+          <div id="bloqueioDataFimDica" class="field-hint">
+            {{ repetir() ? 'Em branco, repete até ser encerrado.' : 'Inclusiva. Igual à data para um dia só.' }}
+          </div>
+          @if (mostrarErro('dataFim'); as mensagem) {
+            <div class="invalid-feedback">{{ mensagem }}</div>
+          }
+        </div>
+      </div>
+
+      <div class="form-group form-group--checkbox">
+        <label for="bloqueioDiaInteiro">
+          <input id="bloqueioDiaInteiro" type="checkbox"
+            [ngModel]="diaInteiro()" (ngModelChange)="diaInteiro.set($event)" />
+          Dia inteiro
+        </label>
+      </div>
+      @if (!diaInteiro()) {
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bloqueioHoraInicio">Das *</label>
+            <input id="bloqueioHoraInicio" type="time" class="form-control"
+              [ngModel]="horaInicio()" (ngModelChange)="horaInicio.set($event)"
+              [class.is-invalid]="mostrarErro('horas')" />
+          </div>
+          <div class="form-group">
+            <label for="bloqueioHoraFim">Às *</label>
+            <input id="bloqueioHoraFim" type="time" class="form-control"
+              [ngModel]="horaFim()" (ngModelChange)="horaFim.set($event)"
+              [class.is-invalid]="mostrarErro('horas')" />
+          </div>
+        </div>
+        @if (mostrarErro('horas'); as mensagem) {
+          <div class="invalid-feedback" role="alert">{{ mensagem }}</div>
+        }
+      }
+
+      <div class="form-group form-group--checkbox">
+        <label for="bloqueioRepetir">
+          <input id="bloqueioRepetir" type="checkbox"
+            [ngModel]="repetir()" (ngModelChange)="alternarRepetir($event)" />
+          Repetir toda semana
+        </label>
+      </div>
+      @if (repetir()) {
+        <fieldset class="bloqueio-dias">
+          <legend>Dias da semana *</legend>
+          @for (dia of dias; track dia.valor) {
+            <label class="bloqueio-dia" [attr.for]="'bloqueioDia-' + dia.valor">
+              <input type="checkbox" [id]="'bloqueioDia-' + dia.valor"
+                [checked]="diaMarcado(dia.valor)" (change)="alternarDia(dia.valor, $any($event.target).checked)"
+                [attr.aria-label]="dia.extenso" />
+              <span aria-hidden="true">{{ dia.abreviado }}</span>
+            </label>
+          }
+        </fieldset>
+        @if (mostrarErro('dias'); as mensagem) {
+          <div class="invalid-feedback" role="alert">{{ mensagem }}</div>
+        }
+      }
+
+      <div class="form-group">
+        <label for="bloqueioMotivo">{{ doEstudio() ? 'Motivo *' : 'Motivo (opcional)' }}</label>
+        <input id="bloqueioMotivo" type="text" class="form-control" [maxlength]="motivoMax"
+          [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"
+          [placeholder]="doEstudio() ? 'Ex.: manutenção dos equipamentos' : 'Ex.: atendimento externo'"
+          [class.is-invalid]="mostrarErro('motivo')" />
+        @if (mostrarErro('motivo'); as mensagem) {
+          <div class="invalid-feedback">{{ mensagem }}</div>
+        }
+      </div>
+    </fieldset>
+
+    @if (modoEdicao()) {
+      <div class="bloqueio-acoes bloqueio-acoes--edicao">
+        @if (podeEncerrar()) {
+          <button type="button" class="btn btn-outline btn-sm" [disabled]="processando()" (click)="pedir('encerrar')">
+            Encerrar recorrência
+          </button>
+        }
+        <button type="button" class="btn btn-outline btn-sm btn-perigo" [disabled]="processando()" (click)="pedir('excluir')">
+          Excluir
+        </button>
+      </div>
+    }
+  }
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+  }
+</app-confirmar-dialog>

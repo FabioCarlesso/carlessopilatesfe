@@ -15,10 +15,17 @@
   </div>
   @if (profissionalId) {
     <div class="acoes">
+      @if (profissional) {
+        <button type="button" class="btn btn-secondary" (click)="abrirNovoBloqueio()">Bloquear horário</button>
+      }
       <a [routerLink]="['/profissionais', profissionalId]" class="btn btn-outline">Voltar</a>
     </div>
   }
 </div>
+
+@if (sucesso) {
+  <div class="alert alert-success" role="status">{{ sucesso }}</div>
+}
 
 @if (erro) {
   <!-- `role="alert"` porque a falha de carga também **apaga a grade** e esvazia
@@ -128,6 +135,12 @@
             [class.celula-hoje]="dia.hoje"
             [attr.aria-label]="dia.hoje ? dia.rotulo + ', hoje' : dia.rotulo">
             <span class="celula-numero" aria-hidden="true">{{ dia.numero }}</span>
+            @for (bloqueio of bloqueiosDoDia(dia); track bloqueio.id) {
+              <button type="button" class="bloqueio-marca" [title]="descreverBloqueio(bloqueio)"
+                [attr.aria-label]="'Bloqueio: ' + descreverBloqueio(bloqueio)" (click)="editarBloqueio(bloqueio)">
+                {{ rotuloBloqueio(bloqueio) }}
+              </button>
+            }
             @for (evento of dia.eventos; track trackByEvento($index, evento)) {
               <a [class]="classesDoEvento(evento, 'evento')"
                 [routerLink]="evento.link" [attr.aria-label]="evento.descricao" [title]="evento.descricao">
@@ -160,6 +173,10 @@
             <span class="agenda-hoje">Hoje</span>
           }
         </h3>
+        @for (bloqueio of bloqueiosDoDia(dia); track bloqueio.id) {
+          <button type="button" class="bloqueio-marca" [attr.aria-label]="'Bloqueio: ' + descreverBloqueio(bloqueio)"
+            (click)="editarBloqueio(bloqueio)">Bloqueado: {{ rotuloBloqueio(bloqueio) }}</button>
+        }
         @for (evento of dia.eventos; track trackByEvento($index, evento)) {
           <a [class]="classesDoEvento(evento, 'agenda-evento')"
             [routerLink]="evento.link" [attr.aria-label]="evento.descricao">
@@ -188,4 +205,10 @@
       Aulas aparecem aqui depois que o profissional é atribuído a elas.
     </div>
   }
+}
+
+@if (bloqueioDialog; as dialogo) {
+  <app-bloqueio-dialog [bloqueioId]="dialogo.id" [inicial]="dialogo.inicial" [dataOcorrencia]="dialogo.data"
+    [profissionais]="profissional ? [profissional] : []" (concluido)="aoConcluirBloqueio($event)"
+    (cancelar)="fecharBloqueio()" />
 }

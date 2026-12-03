@@ -196,6 +196,52 @@
   font-weight: 700;
 }
 
+.rc-bloqueio-botao {
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 2px;
+  }
+}
+
+.rc-bloqueio-fisio {
+  display: block;
+  margin-top: 2px;
+}
+
+// Célula vazia da linha do fisio: o "+" aparece ao passar o mouse e ao focar,
+// para não poluir a grade, e fica sempre visível em tela de toque.
+.rc-bloquear {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  border: 1px dashed transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-light);
+  cursor: pointer;
+  opacity: 0;
+
+  .rc-celula:hover &,
+  &:focus-visible {
+    opacity: 1;
+    border-color: var(--border-strong);
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
 .rc-bloqueio-dia {
   margin: var(--sp-2) 0 0;
   color: var(--c-warning-text);

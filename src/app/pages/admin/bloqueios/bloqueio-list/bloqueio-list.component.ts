@@ -10,7 +10,17 @@ import { BloqueioAgendaService } from '../../../../core/services/bloqueio-agenda
 import { ConfirmarDialogComponent } from '../../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { LocalDatePipe } from '../../../../shared/pipes/local-date.pipe';
 import { extrairMensagemErro } from '../../../../shared/utils/api-error';
-import { formatarFaixaHoraria, formatarPeriodo, rotuloTipoBloqueio } from '../../../../shared/utils/bloqueio-agenda';
+import {
+  descreverQuando,
+  ehDoEstudio,
+  ehRecorrente,
+  formatarFaixaHoraria,
+  formatarPeriodo,
+  motivoDoBloqueio,
+  rotuloTipoBloqueio
+} from '../../../../shared/utils/bloqueio-agenda';
+import { ProfissionalResponseDTO } from '../../../../core/models/profissional';
+import { ProfissionalService } from '../../../../core/services/profissional.service';
 import { diasEntre, hojeIso } from '../../../../shared/utils/calendario';
 import { CarregandoComponent } from '../../../../shared/components/carregando/carregando.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
@@ -42,6 +52,13 @@ export class BloqueioListComponent implements OnInit, OnDestroy {
 
   bloqueios: BloqueioAgendaResponseDTO[] = [];
   /**
+   * Agenda filtrada (issue #333): todas, só o estúdio, ou um fisio. Recorte no
+   * cliente sobre o período carregado — a API filtra por fisio, mas não tem
+   * "só o estúdio".
+   */
+  filtroAgenda: 'todas' | 'estudio' | number = 'todas';
+  profissionais: ProfissionalResponseDTO[] = [];
+  /**
    * Período que de fato produziu a lista na tela. Separado de `periodo`, que o
    * `[(ngModel)]` move a cada tecla: o rodapé existe para explicar por que um
    * feriado não está na lista, e ler "4 bloqueios entre 01/01/2027 e 31/12/2026"
@@ -59,11 +76,36 @@ export class BloqueioListComponent implements OnInit, OnDestroy {
 
   constructor(
     private service: BloqueioAgendaService,
+    private profissionalService: ProfissionalService,
     private destroyRef: DestroyRef
   ) {}
 
   ngOnInit(): void {
     this.carregar();
+    // Só alimenta o filtro; sem a lista, o filtro fica com "Todas" e "Estúdio".
+    this.profissionalService.listar(0, 100)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: page => (this.profissionais = page.content), error: () => (this.profissionais = []) });
+  }
+
+  get bloqueiosFiltrados(): BloqueioAgendaResponseDTO[] {
+    const filtro = this.filtroAgenda;
+    if (filtro === 'todas') return this.bloqueios;
+    if (filtro === 'estudio') return this.bloqueios.filter(ehDoEstudio);
+    return this.bloqueios.filter(bloqueio => bloqueio.profissionalId === filtro);
+  }
+
+  agenda(bloqueio: BloqueioAgendaResponseDTO): string {
+    return ehDoEstudio(bloqueio) ? 'Estúdio inteiro' : bloqueio.profissionalNome ?? `Profissional ${bloqueio.profissionalId}`;
+  }
+
+  /** "Toda terça, 18:00–19:00, a partir de 07/12/2026, sem data final" no recorrente. */
+  recorrencia(bloqueio: BloqueioAgendaResponseDTO): string | null {
+    return ehRecorrente(bloqueio) ? descreverQuando(bloqueio) : null;
+  }
+
+  motivo(bloqueio: BloqueioAgendaResponseDTO): string {
+    return bloqueio.motivo?.trim() ? bloqueio.motivo : '—';
   }
 
   ngOnDestroy(): void {
@@ -140,7 +182,7 @@ export class BloqueioListComponent implements OnInit, OnDestroy {
   get mensagemConfirmacao(): string {
     const bloqueio = this.confirmacao;
     if (bloqueio === null) return '';
-    return `Confirma a exclusão do bloqueio "${bloqueio.motivo}" (${formatarPeriodo(bloqueio)})? `
+    return `Confirma a exclusão do bloqueio "${motivoDoBloqueio(bloqueio)}" (${formatarPeriodo(bloqueio)})? `
       + 'Esta ação não pode ser desfeita.';
   }
 

@@ -9,7 +9,15 @@ import {
   tipoDoBloqueio,
   ehDiaInteiro,
   formatarFaixaHoraria,
-  formatarPeriodo
+  formatarPeriodo,
+  bloqueiosDaAgenda,
+  descreverQuando,
+  diaSemanaDe,
+  ehDoEstudio,
+  motivoDoBloqueio,
+  ocorrenciaComoBloqueio,
+  podeAlterarBloqueio,
+  rotuloCurtoBloqueio
 } from './bloqueio-agenda';
 
 function bloqueio(
@@ -200,6 +208,84 @@ describe('bloqueio-agenda utils', () => {
 
       expect(tipoDoBloqueio(natal)).toBe('FERIADO');
       expect(rotuloTipoBloqueio(natal)).toBe('Feriado');
+    });
+  });
+
+  describe('bloqueio do profissional e recorrência (issue #333)', () => {
+    // 2026-12-08 é uma terça.
+    const tercasSemFim = bloqueio({
+      id: 7, dataInicio: '2026-12-08', dataFim: null, horaInicio: '18:00:00', horaFim: '19:00:00',
+      motivo: null, profissionalId: 4, profissionalNome: 'Claudia', diasSemana: ['TUESDAY'], recorrente: true
+    });
+
+    it('should read the weekday in local time', () => {
+      expect(diaSemanaDe('2026-12-08')).toBe('TUESDAY');
+      expect(diaSemanaDe('2026-12-13')).toBe('SUNDAY');
+    });
+
+    it('should cover only the listed weekdays of an open-ended recurring block', () => {
+      expect(cobreDia(tercasSemFim, '2026-12-08')).toBeTrue();
+      expect(cobreDia(tercasSemFim, '2027-06-01')).toBeTrue();
+      expect(cobreDia(tercasSemFim, '2026-12-09')).toBeFalse();
+      expect(cobreDia(tercasSemFim, '2026-12-01')).toBeFalse();
+    });
+
+    it('should stop covering after the end date of an ended recurrence', () => {
+      const encerrado = { ...tercasSemFim, dataFim: '2026-12-15' };
+      expect(cobreDia(encerrado, '2026-12-15')).toBeTrue();
+      expect(cobreDia(encerrado, '2026-12-22')).toBeFalse();
+    });
+
+    it('should tell studio blocks from professional blocks, and old blocks are the studio', () => {
+      expect(ehDoEstudio(tercasSemFim)).toBeFalse();
+      expect(ehDoEstudio(bloqueio({ id: 1, dataInicio: '2026-12-25' }))).toBeTrue();
+      expect(ehDoEstudio(bloqueio({ id: 1, dataInicio: '2026-12-25', profissionalId: null }))).toBeTrue();
+    });
+
+    it('should keep the studio blocks and the professional own blocks only', () => {
+      const estudio = bloqueio({ id: 1, dataInicio: '2026-12-08' });
+      const camila = { ...tercasSemFim, id: 8, profissionalId: 5 };
+      expect(bloqueiosDaAgenda([estudio, tercasSemFim, camila], 4).map(b => b.id)).toEqual([1, 7]);
+      expect(bloqueiosDaAgenda([estudio, tercasSemFim, camila], null).map(b => b.id)).toEqual([1]);
+    });
+
+    it('should turn an occurrence into a one-day block that keeps the block id', () => {
+      const dia = ocorrenciaComoBloqueio({
+        bloqueioId: 7, data: '2026-12-15', horaInicio: '18:00:00', horaFim: '19:00:00', diaInteiro: false,
+        profissionalId: 4, profissionalNome: 'Claudia', motivo: null, tipo: 'OUTRO', recorrente: true
+      });
+      expect(dia.id).toBe(7);
+      expect([dia.dataInicio, dia.dataFim]).toEqual(['2026-12-15', '2026-12-15']);
+      expect(dia.diasSemana).toEqual([]);
+      expect(cobreDia(dia, '2026-12-15')).toBeTrue();
+      expect(cobreDia(dia, '2026-12-22')).toBeFalse();
+    });
+
+    it('should describe the owner and the missing reason of a professional block', () => {
+      const dia = { ...tercasSemFim, dataFim: '2026-12-08', diasSemana: [] };
+      expect(descreverBloqueio(dia)).toBe('Claudia: Bloqueado — 08/12/2026, das 18:00 às 19:00');
+      expect(motivoDoBloqueio(dia)).toBe('Bloqueado');
+      expect(rotuloCurtoBloqueio(dia)).toBe('Claudia: bloqueado');
+      expect(rotuloCurtoBloqueio({ ...dia, motivo: 'Curso' })).toBe('Claudia: Curso');
+    });
+
+    it('should describe when a recurring block happens', () => {
+      expect(descreverQuando(tercasSemFim)).toBe('Toda terça, 18:00–19:00, a partir de 08/12/2026, sem data final');
+      expect(descreverQuando({ ...tercasSemFim, diasSemana: ['TUESDAY', 'THURSDAY'], dataFim: '2027-03-31' }))
+        .toBe('Toda terça e quinta, 18:00–19:00, de 08/12/2026 a 31/03/2027');
+      expect(descreverQuando({ ...tercasSemFim, diasSemana: ['SATURDAY'], horaInicio: null, horaFim: null }))
+        .toBe('Todo sábado, dia inteiro, a partir de 08/12/2026, sem data final');
+      expect(formatarPeriodo(tercasSemFim)).toBe('a partir de 08/12/2026');
+    });
+
+    it('should allow changes by role like the API', () => {
+      expect(podeAlterarBloqueio(['ADMIN'], null, null)).toBeTrue();
+      expect(podeAlterarBloqueio(['RECEPCAO'], null, null)).toBeFalse();
+      expect(podeAlterarBloqueio(['RECEPCAO'], null, 5)).toBeTrue();
+      expect(podeAlterarBloqueio(['PROFISSIONAL'], 4, 4)).toBeTrue();
+      expect(podeAlterarBloqueio(['PROFISSIONAL'], 4, 5)).toBeFalse();
+      expect(podeAlterarBloqueio(['PROFISSIONAL'], null, 4)).toBeFalse();
+      expect(podeAlterarBloqueio(['FINANCEIRO'], null, 4)).toBeFalse();
     });
   });
 });

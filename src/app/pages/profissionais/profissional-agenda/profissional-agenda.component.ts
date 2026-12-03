@@ -2,7 +2,20 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnIn
 import { CurrencyPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
+import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
+import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
+import {
+  BloqueioDialogComponent,
+  BloqueioDialogInicial
+} from '../../../shared/components/bloqueio-dialog/bloqueio-dialog.component';
+import {
+  cobreDia,
+  descreverBloqueio,
+  formatarFaixaHoraria,
+  motivoDoBloqueio,
+  ocorrenciaComoBloqueio
+} from '../../../shared/utils/bloqueio-agenda';
 import { AulaResponseDTO } from '../../../core/models/plano';
 import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { SessaoResponseDTO } from '../../../core/models/sessao';
@@ -58,7 +71,7 @@ export interface ProfissionalAgendaComissao {
  */
 @Component({
   selector: 'app-profissional-agenda',
-  imports: [CurrencyPipe, RouterLink, BreadcrumbComponent, CarregandoComponent],
+  imports: [CurrencyPipe, RouterLink, BreadcrumbComponent, CarregandoComponent, BloqueioDialogComponent],
   templateUrl: './profissional-agenda.component.html',
   styleUrl: './profissional-agenda.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -86,6 +99,15 @@ export class ProfissionalAgendaComponent implements OnInit {
    * refazendo o diff do `@for` mesmo sem nada ter mudado.
    */
   diasComEventos: CalendarioDia[] = [];
+
+  /**
+   * Ocorrências de bloqueio da semana (issue #333): as do estúdio e as deste
+   * profissional, com a recorrência já expandida pela API. Uma falha aqui não
+   * apaga a agenda — os bloqueios são um aviso.
+   */
+  bloqueios: BloqueioAgendaResponseDTO[] = [];
+  bloqueioDialog: { id: number | null; inicial: BloqueioDialogInicial | null; data: string | null } | null = null;
+  sucesso: string | null = null;
 
   /**
    * Comissão do período, ou `null` enquanto ela não chegou. A carga é separada
@@ -146,6 +168,7 @@ export class ProfissionalAgendaComponent implements OnInit {
     private profissionalService: ProfissionalService,
     private sessaoService: SessaoService,
     private aulaService: AulaService,
+    private bloqueioService: BloqueioAgendaService,
     private route: ActivatedRoute,
     private destroyRef: DestroyRef,
     private cdr: ChangeDetectorRef
@@ -197,12 +220,21 @@ export class ProfissionalAgendaComponent implements OnInit {
 
     forkJoin({
       sessoes: this.sessaoService.listarPorPeriodo(inicio, fim, profissionalId),
-      aulas: this.aulaService.listarPorPeriodo(inicio, fim, profissionalId)
+      aulas: this.aulaService.listarPorPeriodo(inicio, fim, profissionalId),
+      bloqueios: this.bloqueioService.listarOcorrencias(inicio, fim, profissionalId).pipe(
+        map(ocorrencias => ocorrencias.map(ocorrenciaComoBloqueio)),
+        catchError(() => of([] as BloqueioAgendaResponseDTO[]))
+      )
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ sessoes, aulas }: { sessoes: SessaoResponseDTO[]; aulas: AulaResponseDTO[] }) => {
+        next: ({ sessoes, aulas, bloqueios }: {
+          sessoes: SessaoResponseDTO[];
+          aulas: AulaResponseDTO[];
+          bloqueios: BloqueioAgendaResponseDTO[];
+        }) => {
           this.eventos = mapearEventosComPaciente(sessoes, aulas);
+          this.bloqueios = bloqueios;
           this.atualizarGrade();
           this.loading = false;
           this.cdr.markForCheck();
@@ -211,6 +243,7 @@ export class ProfissionalAgendaComponent implements OnInit {
         // pode culpar nenhuma das duas listagens em particular.
         error: err => {
           this.eventos = [];
+          this.bloqueios = [];
           this.atualizarGrade();
           this.erro = extrairMensagemErro(err, 'Não foi possível carregar a agenda do profissional.');
           this.loading = false;
@@ -268,7 +301,9 @@ export class ProfissionalAgendaComponent implements OnInit {
    */
   private atualizarGrade(): void {
     this.grade = montarGrade('semanal', this.referencia, this.eventos, this.hoje);
-    this.diasComEventos = this.grade.dias.filter(dia => dia.doPeriodo && dia.eventos.length > 0);
+    this.diasComEventos = this.grade.dias.filter(
+      dia => dia.doPeriodo && (dia.eventos.length > 0 || this.bloqueiosDoDia(dia).length > 0)
+    );
     this.resumo = this.contar();
     this.cdr.markForCheck();
   }
@@ -289,6 +324,40 @@ export class ProfissionalAgendaComponent implements OnInit {
       }
       return total;
     }, { aulasRealizadas: 0, aulasAgendadas: 0, sessoesRealizadas: 0, sessoesAgendadas: 0 });
+  }
+
+  bloqueiosDoDia(dia: CalendarioDia): BloqueioAgendaResponseDTO[] {
+    return this.bloqueios.filter(bloqueio => cobreDia(bloqueio, dia.dia));
+  }
+
+  /** "18:00–19:00 · Curso" ou "Dia inteiro · Feriado", na marca do dia. */
+  rotuloBloqueio(bloqueio: BloqueioAgendaResponseDTO): string {
+    const motivo = bloqueio.motivo?.trim() ? ` · ${motivoDoBloqueio(bloqueio)}` : '';
+    return `${formatarFaixaHoraria(bloqueio).replace(/^Das (.+) às (.+)$/, '$1–$2')}${motivo}`;
+  }
+
+  readonly descreverBloqueio = descreverBloqueio;
+
+  abrirNovoBloqueio(): void {
+    this.bloqueioDialog = {
+      id: null,
+      inicial: { profissionalId: this.profissionalId, data: this.noPeriodoAtual ? this.hoje : this.referencia },
+      data: null
+    };
+  }
+
+  editarBloqueio(bloqueio: BloqueioAgendaResponseDTO): void {
+    this.bloqueioDialog = { id: bloqueio.id, inicial: null, data: bloqueio.dataInicio };
+  }
+
+  fecharBloqueio(): void {
+    this.bloqueioDialog = null;
+  }
+
+  aoConcluirBloqueio(mensagem: string): void {
+    this.bloqueioDialog = null;
+    this.sucesso = mensagem;
+    this.carregar();
   }
 
   navegar(direcao: -1 | 1): void {

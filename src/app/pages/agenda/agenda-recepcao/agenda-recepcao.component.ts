@@ -17,7 +17,17 @@ import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { AuthService } from '../../../core/services/auth.service';
 import { RelatorioService } from '../../../core/services/relatorio.service';
 import { SITUACAO_ATENDIMENTO_MARCA } from '../../../shared/utils/atendimento';
-import { descreverBloqueio, ehDiaInteiro } from '../../../shared/utils/bloqueio-agenda';
+import {
+  cobreDia,
+  descreverBloqueio,
+  ehDiaInteiro,
+  ehDoEstudio,
+  motivoDoBloqueio,
+  podeAlterarBloqueio,
+  rotuloCurtoBloqueio
+} from '../../../shared/utils/bloqueio-agenda';
+import { normalizarHora } from '../../../shared/utils/hora';
+import { BloqueioDialogInicial } from '../../../shared/components/bloqueio-dialog/bloqueio-dialog.component';
 import {
   CalendarioDia,
   CalendarioEvento,
@@ -46,6 +56,12 @@ import {
  * dias já recortados pelos filtros da agenda e devolve o evento clicado: o
  * painel de ações continua sendo o da agenda.
  */
+/** `HH:mm` uma hora depois, sem passar da meia-noite. */
+function maisUmaHora(hora: string): string {
+  const [h, m] = hora.split(':').map(Number);
+  return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 @Component({
   selector: 'app-agenda-recepcao',
   imports: [NgTemplateOutlet],
@@ -63,6 +79,10 @@ export class AgendaRecepcaoComponent implements OnInit {
   /** Chave do evento aberto no painel da agenda, para destacar o chip. */
   readonly chaveSelecionada = input<string | null>(null);
   readonly selecionar = output<CalendarioEvento>();
+  /** Célula vazia da linha de um fisio: abrir o "Bloquear horário" (issue #333). */
+  readonly bloquear = output<BloqueioDialogInicial>();
+  /** Bloqueio clicado: abrir a edição, a partir do dia da ocorrência. */
+  readonly editarBloqueio = output<{ id: number; data: string }>();
 
   /**
    * Capacidade por horário (`app.agenda.capacidade-por-horario` da API). Não há
@@ -162,11 +182,66 @@ export class AgendaRecepcaoComponent implements OnInit {
     return `${this.diaAbreviado(coluna)} ${dia}/${mes}`;
   }
 
-  /** Bloqueios que tocam o dia da coluna, para o cabeçalho. */
+  /**
+   * Bloqueios **do estúdio** que tocam o dia da coluna, para o cabeçalho. O do
+   * fisio fica só na linha dele (issue #333): no cabeçalho ele pareceria o
+   * estúdio inteiro fechado.
+   */
   bloqueiosDaColuna(coluna: CalendarioDia): BloqueioAgendaResponseDTO[] {
+    return this.bloqueios().filter(bloqueio => ehDoEstudio(bloqueio) && cobreDia(bloqueio, coluna.dia));
+  }
+
+  /**
+   * Bloqueios de dia inteiro de fisios no dia. Vão para o cabeçalho com o nome
+   * e a cor do fisio: o fisio sem aula na semana não tem linha onde mostrá-los.
+   */
+  bloqueiosDeFisioNoDia(coluna: CalendarioDia): BloqueioAgendaResponseDTO[] {
     return this.bloqueios().filter(
-      bloqueio => bloqueio.dataInicio <= coluna.dia && coluna.dia <= bloqueio.dataFim
+      bloqueio => !ehDoEstudio(bloqueio) && ehDiaInteiro(bloqueio) && cobreDia(bloqueio, coluna.dia)
     );
+  }
+
+  /** O bloqueio de fisio da célula, que abre a edição; os do estúdio ficam no cabeçalho. */
+  bloqueiosDoFisio(celula: CelulaRecepcao): BloqueioAgendaResponseDTO[] {
+    return celula.bloqueios.filter(bloqueio => !ehDoEstudio(bloqueio));
+  }
+
+  temBloqueioDoEstudio(celula: CelulaRecepcao): boolean {
+    return celula.bloqueios.some(ehDoEstudio);
+  }
+
+  readonly motivoDoBloqueio = motivoDoBloqueio;
+  readonly rotuloCurtoBloqueio = rotuloCurtoBloqueio;
+  readonly descreverBloqueio = descreverBloqueio;
+
+  private readonly papeis = this.authService.getCurrentUserRoles();
+  private readonly vinculado = this.authService.getProfissionalVinculadoId();
+
+  /**
+   * A célula vazia oferece o bloqueio só a quem pode bloquear aquela agenda:
+   * o fisio, na própria linha; a recepção e o admin, em qualquer linha de fisio.
+   */
+  podeBloquear(subLinha: SubLinhaRecepcao): boolean {
+    return subLinha.profissionalId !== null && podeAlterarBloqueio(this.papeis, this.vinculado, subLinha.profissionalId);
+  }
+
+  /** Bloquear a célula: o dia, o horário da linha e uma hora de faixa. */
+  pedirBloqueio(horario: string, subLinha: SubLinhaRecepcao, celula: CelulaRecepcao): void {
+    const inicio = normalizarHora(horario);
+    this.bloquear.emit({
+      profissionalId: subLinha.profissionalId,
+      data: celula.dia,
+      horaInicio: inicio,
+      horaFim: inicio === null ? null : maisUmaHora(inicio)
+    });
+  }
+
+  abrirBloqueio(bloqueio: BloqueioAgendaResponseDTO): void {
+    this.editarBloqueio.emit({ id: bloqueio.id, data: bloqueio.dataInicio });
+  }
+
+  rotuloBloquear(coluna: CalendarioDia, horario: string, subLinha: SubLinhaRecepcao): string {
+    return `Bloquear ${this.diaExtenso(coluna)}, ${coluna.rotulo}, ${horario}, na agenda de ${subLinha.profissional}`;
   }
 
   /**
@@ -178,7 +253,9 @@ export class AgendaRecepcaoComponent implements OnInit {
   }
 
   rotuloBloqueios(bloqueios: readonly BloqueioAgendaResponseDTO[]): string {
-    return bloqueios.length === 0 ? '' : `Estúdio bloqueado: ${bloqueios.map(descreverBloqueio).join('; ')}`;
+    if (bloqueios.length === 0) return '';
+    const prefixo = bloqueios.every(ehDoEstudio) ? 'Estúdio bloqueado' : 'Bloqueado';
+    return `${prefixo}: ${bloqueios.map(descreverBloqueio).join('; ')}`;
   }
 
   /**

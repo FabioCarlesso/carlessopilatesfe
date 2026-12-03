@@ -24,8 +24,12 @@ export interface BloqueioAgendaResponseDTO {
   id: number;
   /** `yyyy-MM-dd`. */
   dataInicio: string;
-  /** `yyyy-MM-dd`, **inclusiva**: feriado de um dia repete a mesma data nas duas pontas. */
-  dataFim: string;
+  /**
+   * `yyyy-MM-dd`, **inclusiva**: feriado de um dia repete a mesma data nas duas
+   * pontas. `null` só no bloqueio recorrente sem fim (carlessopilatesapi#274):
+   * toda comparação de datas precisa tratar a ponta aberta — use `cobreDia`.
+   */
+  dataFim: string | null;
   /**
    * `HH:mm:ss` — a API sempre devolve os segundos, mesmo quando o `POST` mandou
    * só `HH:mm`. O formulário trabalha em `HH:mm`, então o horário nunca deve ser
@@ -36,12 +40,22 @@ export interface BloqueioAgendaResponseDTO {
   horaFim: string | null;
   /** Derivado pela API: verdadeiro quando não há faixa de horário. */
   diaInteiro: boolean;
-  motivo: string;
+  /** Obrigatório no bloqueio do estúdio; opcional (`null`) no do profissional (issue #333). */
+  motivo: string | null;
   /**
    * Opcional só para tolerar a API anterior à carlessopilatesapi#244 (e os
    * bloqueios antigos): ausente vale `OUTRO`.
    */
   tipo?: TipoBloqueio;
+  /**
+   * Profissional cuja agenda está bloqueada; `null` (ou ausente, na API anterior
+   * à carlessopilatesapi#274) é o estúdio inteiro.
+   */
+  profissionalId?: number | null;
+  profissionalNome?: string | null;
+  /** Dias da semana do bloqueio recorrente, de segunda a domingo; vazio = avulso. */
+  diasSemana?: DiaSemana[];
+  recorrente?: boolean;
   dataCriacao: string;
   dataAtualizacao: string | null;
 }
@@ -53,12 +67,70 @@ export interface BloqueioAgendaResponseDTO {
  */
 export interface BloqueioAgendaRequestDTO {
   dataInicio: string;
-  dataFim: string;
+  /** `null` só no bloqueio recorrente sem fim. */
+  dataFim: string | null;
   horaInicio: string | null;
   horaFim: string | null;
-  motivo: string;
+  /** Obrigatório no bloqueio do estúdio; `null` no do profissional sem motivo. */
+  motivo: string | null;
   /** Opcional na API: ausente vale `OUTRO`. O formulário sempre envia. */
   tipo?: TipoBloqueio;
+  /** Ausente ou `null` = estúdio inteiro. O `PUT` é substituição completa: reenvie sempre. */
+  profissionalId?: number | null;
+  /** Vazio = avulso. O `PUT` é substituição completa: reenvie sempre. */
+  diasSemana?: DiaSemana[];
+}
+
+/**
+ * Dia da semana no formato do `java.time.DayOfWeek` da API, que ordena de
+ * segunda a domingo.
+ */
+export type DiaSemana = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+
+/** Ordem da API (segunda a domingo), usada nos formulários e nas frases. */
+export const DIAS_SEMANA_API: readonly DiaSemana[] = [
+  'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'
+];
+
+export const DIA_SEMANA_LABEL: Record<DiaSemana, string> = {
+  MONDAY: 'segunda',
+  TUESDAY: 'terça',
+  WEDNESDAY: 'quarta',
+  THURSDAY: 'quinta',
+  FRIDAY: 'sexta',
+  SATURDAY: 'sábado',
+  SUNDAY: 'domingo'
+};
+
+export const DIA_SEMANA_ABREVIADO: Record<DiaSemana, string> = {
+  MONDAY: 'Seg',
+  TUESDAY: 'Ter',
+  WEDNESDAY: 'Qua',
+  THURSDAY: 'Qui',
+  FRIDAY: 'Sex',
+  SATURDAY: 'Sáb',
+  SUNDAY: 'Dom'
+};
+
+/**
+ * Um dia efetivamente bloqueado (`GET /bloqueios/ocorrencias`,
+ * carlessopilatesapi#274): a API expande o bloqueio avulso de vários dias e o
+ * recorrente em uma linha por data, e a agenda só desenha — não reimplementa a
+ * regra da recorrência.
+ */
+export interface BloqueioAgendaOcorrenciaDTO {
+  bloqueioId: number;
+  /** `yyyy-MM-dd`. */
+  data: string;
+  horaInicio: string | null;
+  horaFim: string | null;
+  diaInteiro: boolean;
+  /** `null` = estúdio inteiro. */
+  profissionalId: number | null;
+  profissionalNome: string | null;
+  motivo: string | null;
+  tipo: TipoBloqueio;
+  recorrente: boolean;
 }
 
 /** Mesmo `@Size` do DTO da API. */

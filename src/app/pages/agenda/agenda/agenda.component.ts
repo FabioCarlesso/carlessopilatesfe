@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, Observable, of } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import { AulaResponseDTO } from '../../../core/models/plano';
@@ -28,7 +28,19 @@ import { ProfissionalService } from '../../../core/services/profissional.service
 import { SessaoService } from '../../../core/services/sessao.service';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
-import { agruparBloqueiosPorDia, descreverBloqueio } from '../../../shared/utils/bloqueio-agenda';
+import {
+  agruparBloqueiosPorDia,
+  bloqueiosDaAgenda,
+  descreverBloqueio,
+  ehDoEstudio,
+  ocorrenciaComoBloqueio,
+  podeAlterarBloqueio,
+  rotuloCurtoBloqueio
+} from '../../../shared/utils/bloqueio-agenda';
+import {
+  BloqueioDialogComponent,
+  BloqueioDialogInicial
+} from '../../../shared/components/bloqueio-dialog/bloqueio-dialog.component';
 import { avisoDeInteressados, faixaDoAgendamento } from '../../../shared/utils/lista-espera';
 import {
   CALENDARIO_STATUS_LABEL,
@@ -129,7 +141,14 @@ const TAMANHO_PAGINA_PROFISSIONAIS = 100;
  */
 @Component({
   selector: 'app-agenda',
-  imports: [FormsModule, RouterLink, ConfirmarDialogComponent, CarregandoComponent, AgendaRecepcaoComponent],
+  imports: [
+    FormsModule,
+    RouterLink,
+    ConfirmarDialogComponent,
+    CarregandoComponent,
+    AgendaRecepcaoComponent,
+    BloqueioDialogComponent
+  ],
   templateUrl: './agenda.component.html',
   styleUrl: './agenda.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -153,9 +172,14 @@ export class AgendaComponent implements OnInit, OnDestroy {
 
   /**
    * Bloqueios do período (issue #135): feriados, manutenções e eventos em que o
-   * estúdio não funciona. Não passam pelos filtros, que recortam **eventos**.
+   * estúdio não funciona, e os da agenda de cada fisio (issue #333). Chegam como
+   * **ocorrências** — um item por dia, já com a recorrência expandida pela API —
+   * no formato do bloqueio (`ocorrenciaComoBloqueio`). Não passam pelos
+   * filtros, que recortam **eventos**.
    */
   bloqueios: BloqueioAgendaResponseDTO[] = [];
+  /** Diálogo de bloqueio aberto (issue #333): criar (`id` nulo) ou editar. */
+  bloqueioDialog: { id: number | null; inicial: BloqueioDialogInicial | null; data: string | null } | null = null;
   /**
    * Índice `dia -> bloqueios`, montado uma vez por carga em vez de refiltrado em
    * cada célula da grade — com `OnPush` o filtro seria refeito a cada ciclo de
@@ -427,9 +451,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
       // derrubar a grade inteira porque o feriado não carregou trocaria a
       // informação principal pela acessória. Sem eles a agenda apenas deixa de
       // marcar os dias bloqueados.
-      bloqueios: this.bloqueioService.listarPorPeriodo(inicio, fim).pipe(
-        catchError(() => of([] as BloqueioAgendaResponseDTO[]))
-      )
+      bloqueios: this.carregarBloqueios(inicio, fim)
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -458,6 +480,33 @@ export class AgendaComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * Ocorrências do período, de todos os fisios e do estúdio. Se a API ainda não
+   * tiver a rota (anterior à carlessopilatesapi#274), cai na listagem antiga,
+   * que só tem bloqueios avulsos do estúdio — melhor do que perder o feriado.
+   */
+  private carregarBloqueios(inicio: string, fim: string): Observable<BloqueioAgendaResponseDTO[]> {
+    return this.bloqueioService.listarOcorrencias(inicio, fim).pipe(
+      map(ocorrencias => ocorrencias.map(ocorrenciaComoBloqueio)),
+      catchError(() =>
+        this.bloqueioService.listarPorPeriodo(inicio, fim).pipe(
+          catchError(() => of([] as BloqueioAgendaResponseDTO[]))
+        )
+      )
+    );
+  }
+
+  /**
+   * Bloqueios que as visões semanal e diária marcam no dia: os do estúdio e,
+   * com o filtro num fisio, os dele. Sem filtro, o bloqueio de um fisio não
+   * pinta o dia inteiro do estúdio (issue #333) — ele aparece na Recepção, na
+   * linha do fisio.
+   */
+  private bloqueiosVisiveis(): BloqueioAgendaResponseDTO[] {
+    const profissionalId = this.filtro.profissionalId === 'todos' ? null : this.filtro.profissionalId;
+    return bloqueiosDaAgenda(this.bloqueios, profissionalId);
+  }
+
+  /**
    * Único ponto que remonta a grade: visão, navegação, filtros e carga passam
    * todos por aqui, então não há como o cabeçalho anunciar um período e as
    * células mostrarem outro. Com `OnPush` o `markForCheck` é obrigatório — os
@@ -466,7 +515,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
    */
   private atualizarGrade(): void {
     this.grade = montarGrade(this.periodo, this.referencia, this.eventosFiltrados(), this.hoje);
-    this.bloqueiosPorDia = agruparBloqueiosPorDia(this.bloqueios, this.grade.dias.map(dia => dia.dia));
+    this.bloqueiosPorDia = agruparBloqueiosPorDia(this.bloqueiosVisiveis(), this.grade.dias.map(dia => dia.dia));
     this.diasImpressao = this.grade.dias.filter(dia => dia.doPeriodo);
     this.linhasImpressao = this.periodo === 'semanal' ? montarLinhasDaSemana(this.diasImpressao) : [];
     if (this.estiloPagina) this.estiloPagina.textContent = regraDePagina(this.periodo);
@@ -580,7 +629,8 @@ export class AgendaComponent implements OnInit, OnDestroy {
   rotuloBloqueios(dia: CalendarioDia): string {
     const doDia = this.bloqueiosDoDia(dia);
     if (doDia.length === 0) return '';
-    return `Estúdio bloqueado: ${doDia.map(descreverBloqueio).join('; ')}`;
+    const prefixo = doDia.every(ehDoEstudio) ? 'Estúdio bloqueado' : 'Bloqueado';
+    return `${prefixo}: ${doDia.map(descreverBloqueio).join('; ')}`;
   }
 
   /**
@@ -591,7 +641,8 @@ export class AgendaComponent implements OnInit, OnDestroy {
   marcaBloqueio(dia: CalendarioDia): string {
     const doDia = this.bloqueiosDoDia(dia);
     if (doDia.length === 0) return '';
-    return doDia.length === 1 ? doDia[0].motivo : `${doDia[0].motivo} +${doDia.length - 1}`;
+    const primeiro = rotuloCurtoBloqueio(doDia[0]);
+    return doDia.length === 1 ? primeiro : `${primeiro} +${doDia.length - 1}`;
   }
 
   /** Rótulo acessível da célula, com o bloqueio quando houver. */
@@ -634,6 +685,55 @@ export class AgendaComponent implements OnInit, OnDestroy {
     return [base, this.classeOrigem[evento.origem], this.classeStatus[evento.status]]
       .filter(Boolean)
       .join(' ');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bloqueio da agenda (issue #333)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * O botão "Bloquear horário" aparece para quem bloqueia alguma agenda: o
+   * admin, a recepção e o fisio com usuário vinculado.
+   */
+  get podeBloquear(): boolean {
+    const papeis = this.authService.getCurrentUserRoles();
+    const vinculado = this.authService.getProfissionalVinculadoId();
+    return papeis.includes('ADMIN') || papeis.includes('RECEPCAO') || podeAlterarBloqueio(papeis, vinculado, vinculado ?? -1);
+  }
+
+  /**
+   * Bloqueio novo pela barra: na agenda do fisio filtrado (ou do próprio fisio
+   * logado), no dia âncora, dia inteiro — o diálogo deixa trocar tudo.
+   */
+  abrirNovoBloqueio(): void {
+    const filtrado = this.filtro.profissionalId === 'todos' ? null : this.filtro.profissionalId;
+    this.fecharDetalhe();
+    this.bloqueioDialog = {
+      id: null,
+      inicial: { profissionalId: filtrado ?? this.authService.getProfissionalVinculadoId(), data: this.referencia },
+      data: null
+    };
+  }
+
+  /** Célula vazia da Recepção. */
+  bloquearCelula(inicial: BloqueioDialogInicial): void {
+    this.fecharDetalhe();
+    this.bloqueioDialog = { id: null, inicial, data: null };
+  }
+
+  editarBloqueio(alvo: { id: number; data: string }): void {
+    this.fecharDetalhe();
+    this.bloqueioDialog = { id: alvo.id, inicial: null, data: alvo.data };
+  }
+
+  fecharBloqueio(): void {
+    this.bloqueioDialog = null;
+  }
+
+  aoConcluirBloqueio(mensagem: string): void {
+    this.bloqueioDialog = null;
+    this.exibirSucesso(mensagem);
+    this.carregar();
   }
 
   // ---------------------------------------------------------------------------

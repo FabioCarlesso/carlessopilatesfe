@@ -27,6 +27,15 @@ import {
   situacaoAtendimento
 } from '../../../shared/utils/atendimento';
 import { complementoEstimado } from '../../../shared/utils/cobranca-proporcional';
+import { catchError, map, Observable, of } from 'rxjs';
+import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
+import {
+  bloqueiosDoHorario,
+  descreverBloqueio,
+  ehDiaInteiro,
+  ehDoEstudio,
+  ocorrenciaComoBloqueio
+} from '../../../shared/utils/bloqueio-agenda';
 
 /**
  * Largura a partir da qual a tabela vira cards (mesmo valor do media query do
@@ -65,6 +74,15 @@ export class AulaListComponent implements OnInit, OnDestroy {
   remarcarHorario = '';
   remarcarDataInvalida = false;
   remarcarErro: string | null = null;
+  /**
+   * Bloqueio do fisio no novo horário (issue #333). É aviso, não recusa: o
+   * primeiro "Remarcar" mostra o conflito e o segundo ("Remarcar mesmo assim")
+   * segue. Mexer na data ou no horário limpa os dois.
+   */
+  remarcarConflito: string | null = null;
+  private remarcarConflitoAceito = false;
+  /** Atribuição em espera de confirmação por cair num horário bloqueado do fisio. */
+  conflitoAtribuicao: { aula: AulaResponseDTO; texto: string } | null = null;
   /**
    * Resposta do "Atribuir", exibida na própria linha da aula (issue #266). A
    * faixa do topo ficava fora do viewport com a lista rolada até a aula, e
@@ -105,6 +123,7 @@ export class AulaListComponent implements OnInit, OnDestroy {
     private pagamentoService: PagamentoService,
     private profissionalService: ProfissionalService,
     private authService: AuthService,
+    private bloqueioService: BloqueioAgendaService,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
     private destroyRef: DestroyRef
@@ -391,10 +410,23 @@ export class AulaListComponent implements OnInit, OnDestroy {
    * horário e responde `409` com a ocupação; o `realizar` registra uma aula que
    * já aconteceu e não confere.
    */
-  atribuirProfissional(aula: AulaResponseDTO): void {
+  atribuirProfissional(aula: AulaResponseDTO, ignorarBloqueio = false): void {
     if (this.acaoEmAndamento || !this.profissionalAlterado(aula)) return;
 
     const profissionalId = this.profissionalSelecionadoPorAula[aula.id] ?? null;
+    if (profissionalId !== null && !ignorarBloqueio) {
+      // Aviso de conflito (issue #333): o fisio bloqueou o horário da aula.
+      this.acaoEmAndamento = true;
+      this.bloqueiosDoFisio(profissionalId, aula.data, normalizarHora(aula.horario))
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(texto => {
+          this.acaoEmAndamento = false;
+          if (texto === null) this.atribuirProfissional(aula, true);
+          else this.conflitoAtribuicao = { aula, texto };
+          this.cdr.markForCheck();
+        });
+      return;
+    }
     this.acaoEmAndamento = true;
     this.atribuicaoFeedback = null;
     this.selectInvalidoPorAula[aula.id] = false;
@@ -421,6 +453,46 @@ export class AulaListComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  confirmarAtribuicaoComConflito(): void {
+    const conflito = this.conflitoAtribuicao;
+    if (conflito === null) return;
+    this.conflitoAtribuicao = null;
+    this.atribuirProfissional(conflito.aula, true);
+  }
+
+  cancelarAtribuicaoComConflito(): void {
+    this.conflitoAtribuicao = null;
+  }
+
+  get nomeDoConflitoAtribuicao(): string {
+    const conflito = this.conflitoAtribuicao;
+    if (conflito === null) return '';
+    const id = this.profissionalSelecionadoPorAula[conflito.aula.id];
+    return this.profissionais.find(p => p.id === id)?.nome ?? 'O profissional';
+  }
+
+  /**
+   * Frase dos bloqueios **do fisio** que alcançam o horário no dia, ou `null`
+   * sem conflito. Sem horário, só o bloqueio de dia inteiro conta. A falha da
+   * consulta vira `null`: o aviso é um extra, e travar a remarcação porque ele
+   * não carregou seria pior do que não avisar.
+   */
+  private bloqueiosDoFisio(profissionalId: number, data: string, horario: string | null): Observable<string | null> {
+    return this.bloqueioService.listarOcorrencias(data, data, profissionalId).pipe(
+      map(ocorrencias => {
+        const doFisio = ocorrencias.map(ocorrenciaComoBloqueio).filter(bloqueio => !ehDoEstudio(bloqueio));
+        const alcancados = horario === null
+          ? doFisio.filter(ehDiaInteiro)
+          : bloqueiosDoHorario(doFisio, `${data}T${horario}`);
+        // O nome do fisio já abre a frase do aviso: descreve sem repeti-lo.
+        return alcancados.length > 0
+          ? alcancados.map(bloqueio => descreverBloqueio({ ...bloqueio, profissionalId: null })).join('; ')
+          : null;
+      }),
+      catchError(() => of(null))
+    );
   }
 
   feedbackDaAtribuicao(aula: AulaResponseDTO): { texto: string; erro: boolean } | null {
@@ -532,6 +604,8 @@ export class AulaListComponent implements OnInit, OnDestroy {
     this.remarcarHorario = normalizarHora(aula.horario) ?? '';
     this.remarcarDataInvalida = false;
     this.remarcarErro = null;
+    this.remarcarConflito = null;
+    this.remarcarConflitoAceito = false;
     this.erro = null;
   }
 
@@ -540,6 +614,8 @@ export class AulaListComponent implements OnInit, OnDestroy {
     // A recusa era sobre a data anterior; mantê-la ao lado de um campo já
     // alterado afirmaria de novo algo que deixou de valer.
     this.remarcarErro = null;
+    this.remarcarConflito = null;
+    this.remarcarConflitoAceito = false;
   }
 
   cancelarRemarcar(): void {
@@ -575,6 +651,26 @@ export class AulaListComponent implements OnInit, OnDestroy {
     }
 
     const id = this.remarcarAulaId;
+    // Aviso de conflito (issue #333) antes de gravar: o fisio da aula bloqueou o
+    // novo horário? O segundo clique, já avisado, segue.
+    const profissionalId = aula?.profissionalId ?? null;
+    if (profissionalId !== null && !this.remarcarConflitoAceito) {
+      const data = this.remarcarData;
+      this.acaoEmAndamento = true;
+      this.bloqueiosDoFisio(profissionalId, data, horario ?? normalizarHora(aula?.horario ?? null))
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(texto => {
+          this.acaoEmAndamento = false;
+          this.remarcarConflitoAceito = true;
+          if (texto === null) {
+            this.confirmarRemarcar();
+          } else {
+            this.remarcarConflito = `${aula?.profissionalNome ?? 'O profissional'} bloqueou este horário: ${texto}.`;
+          }
+          this.cdr.markForCheck();
+        });
+      return;
+    }
     this.acaoEmAndamento = true;
     this.remarcarErro = null;
     this.erro = null;

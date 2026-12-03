@@ -224,7 +224,7 @@
 @if (aulaEmRemarcacao; as aula) {
   <app-confirmar-dialog
     titulo="Remarcar aula"
-    textoConfirmar="Remarcar"
+    [textoConfirmar]="remarcarConflito ? 'Remarcar mesmo assim' : 'Remarcar'"
     [processando]="acaoEmAndamento"
     [fecharAoClicarFora]="false"
     (confirmar)="confirmarRemarcar()"
@@ -252,10 +252,22 @@
         (ngModelChange)="aoAlterarDataRemarcacao()" />
       <div id="remarcarHorarioDica" class="field-hint">Em branco mantém o horário atual.</div>
     </div>
+    @if (remarcarConflito) {
+      <div class="alert alert-warning remarcar-conflito" role="alert">{{ remarcarConflito }}</div>
+    }
     @if (remarcarErro) {
       <div class="alert alert-danger remarcar-erro" role="alert">{{ remarcarErro }}</div>
     }
   </app-confirmar-dialog>
+}
+
+@if (conflitoAtribuicao; as conflito) {
+  <app-confirmar-dialog
+    titulo="Horário bloqueado"
+    textoConfirmar="Atribuir mesmo assim"
+    [mensagem]="nomeDoConflitoAtribuicao + ' bloqueou este horário: ' + conflito.texto + '. Atribuir a aula mesmo assim?'"
+    (confirmar)="confirmarAtribuicaoComConflito()"
+    (cancelar)="cancelarAtribuicaoComConflito()" />
 }
 
 @if (converterAula; as aula) {
