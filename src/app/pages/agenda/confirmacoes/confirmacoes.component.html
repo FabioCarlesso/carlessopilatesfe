@@ -1,0 +1,157 @@
+<div class="page-header">
+  <div>
+    <h1>Confirmações</h1>
+    <p class="page-subtitle">Aulas de hoje e do próximo dia útil, para confirmar pelo WhatsApp</p>
+  </div>
+  <div class="cabecalho-acoes">
+    <a routerLink="/agenda" class="btn btn-outline">Voltar à agenda</a>
+  </div>
+</div>
+
+@if (erro(); as mensagem) {
+  <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+}
+<div role="status">
+  @if (sucesso(); as mensagem) {
+    <div class="alert alert-success">{{ mensagem }}</div>
+  }
+</div>
+
+@if (loading()) {
+  <app-carregando />
+} @else if (!erro()) {
+  <!-- Um dia de cada vez: no celular, onde a recepção usa o WhatsApp, os dois
+  dias empilhados seriam uma rolagem sem fim. -->
+  <div class="cf-dias" role="group" aria-label="Dia das confirmações">
+    @for (d of dias(); track d.dia) {
+      @let c = contadoresDe(d.dia);
+      <button type="button" class="cf-dia btn"
+        [class.btn-primary]="d.dia === diaSelecionado()" [class.btn-outline]="d.dia !== diaSelecionado()"
+        [attr.aria-pressed]="d.dia === diaSelecionado()" (click)="escolherDia(d.dia)">
+        <span class="cf-dia-papel">{{ d.papel }}</span>
+        <span class="cf-dia-rotulo">{{ d.rotulo }}</span>
+        <span class="cf-dia-pendentes">{{ c.pendentes }} {{ c.pendentes === 1 ? 'pendente' : 'pendentes' }}</span>
+      </button>
+    }
+  </div>
+
+  @let total = contadores();
+  <ul class="cf-contadores" aria-label="Situação das aulas do dia">
+    <li class="cf-contador cf-contador--confirmada"><strong>{{ total.confirmadas }}</strong> confirmadas</li>
+    <li class="cf-contador cf-contador--pendente"><strong>{{ total.pendentes }}</strong> pendentes</li>
+    <li class="cf-contador cf-contador--ausencia"><strong>{{ total.ausencias }}</strong> não vêm</li>
+  </ul>
+
+  @for (grupo of grupos(); track grupo.horario) {
+    <section class="cf-horario" [attr.aria-label]="'Aulas das ' + grupo.horario">
+      <h2 class="cf-hora">{{ grupo.horario }}</h2>
+      @for (fisio of grupo.profissionais; track fisio.profissionalId) {
+        <div class="cf-fisio" [style]="estiloDaCor(fisio.profissionalId)">
+          <h3 class="cf-fisio-nome">{{ fisio.profissional }}</h3>
+          <ul class="cf-aulas">
+            @for (aula of fisio.aulas; track aula.id) {
+              @let st = status(aula);
+              <li class="cf-aula" [class.cf-aula--confirmada]="st === 'CONFIRMADA'" [class.cf-aula--nao-vem]="st === 'NAO_VEM'"
+                [attr.data-aula]="aula.id">
+                <div class="cf-aula-dados">
+                  <span class="cf-paciente">
+                    @if (st === 'CONFIRMADA') {
+                      <span class="cf-check" aria-hidden="true">✓</span>
+                    }
+                    <span class="cf-nome">{{ aula.pacienteNome }}</span>
+                    @if (posicao(aula); as pos) {
+                      <span class="cf-posicao" [title]="'Aula ' + pos.replace('/', ' de ') + ' do pacote'">{{ pos }}</span>
+                    }
+                    @if (aula.reposicao) {
+                      <span class="badge badge--info">Reposição</span>
+                    }
+                  </span>
+                  <span class="cf-situacao">
+                    {{ statusLabel[st] }}
+                    @if (st === 'NAO_VEM' && aula.desfechoAusencia) {
+                      · {{ desfechoLabel[aula.desfechoAusencia] }}
+                    }
+                    @if (aula.confirmacaoObservacao) {
+                      · {{ aula.confirmacaoObservacao }}
+                    }
+                  </span>
+                  @if (marcacao(aula); as texto) {
+                    <span class="cf-marcacao">{{ texto }}</span>
+                  }
+                </div>
+                <div class="cf-aula-acoes">
+                  @if (whatsapp(aula); as link) {
+                    <a class="btn btn-sm btn-outline cf-whatsapp" [href]="link" target="_blank" rel="noopener noreferrer"
+                      [attr.aria-label]="rotuloWhatsapp(aula)" [title]="telefone(aula)">WhatsApp</a>
+                  } @else {
+                    <span class="cf-sem-telefone">{{ aula.pacienteTelefone ? 'Telefone inválido' : 'Sem telefone' }}</span>
+                  }
+                  @if (podeConfirmar(aula)) {
+                    <button type="button" class="btn btn-sm btn-primary" [disabled]="aulaEmAcao() !== null"
+                      [attr.aria-label]="'Confirmar ' + aula.pacienteNome" (click)="confirmar(aula)">Confirmar</button>
+                  }
+                  @if (podeNaoVem(aula)) {
+                    <button type="button" class="btn btn-sm btn-outline" [disabled]="aulaEmAcao() !== null"
+                      [attr.aria-label]="'Não vem: ' + aula.pacienteNome" (click)="abrirNaoVem(aula)">Não vem</button>
+                  }
+                  @if (podeDesfazer(aula)) {
+                    <button type="button" class="btn btn-sm btn-outline" [disabled]="aulaEmAcao() !== null"
+                      [attr.aria-label]="'Desfazer a marcação de ' + aula.pacienteNome" (click)="desfazer(aula)">Desfazer</button>
+                  }
+                </div>
+                @if (feedback(); as f) {
+                  @if (f.aulaId === aula.id) {
+                    <p class="cf-feedback" [class.cf-feedback--erro]="f.erro" [attr.role]="f.erro ? 'alert' : null">{{ f.texto }}</p>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+  } @empty {
+    <div class="empty-state">Nenhuma aula para confirmar neste dia.</div>
+  }
+
+  <section class="cf-reposicoes" aria-labelledby="cfReposicoesTitulo">
+    <h2 id="cfReposicoesTitulo">Reposições pendentes</h2>
+    <p class="cf-dica">Ausências justificadas ainda não remarcadas. Ao remarcar, a aula sai desta lista e ganha o selo "Reposição".</p>
+    <div class="form-group cf-filtro">
+      <label for="cfFiltroReposicao">Filtrar por paciente</label>
+      <input id="cfFiltroReposicao" type="search" class="form-control" placeholder="Nome do paciente"
+        [ngModel]="filtroReposicao()" (ngModelChange)="filtroReposicao.set($event)" />
+    </div>
+    @if (reposicoesLoading()) {
+      <app-carregando />
+    } @else if (reposicoesErro(); as mensagem) {
+      <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+    } @else {
+      <ul class="cf-reposicao-lista">
+        @for (aula of reposicoesFiltradas(); track aula.id) {
+          <li class="cf-reposicao">
+            <span class="cf-reposicao-dados">
+              <strong>{{ aula.pacienteNome }}</strong>
+              <span>Aula de {{ quando(aula) }}</span>
+              <span>{{ aula.profissionalNome || 'Sem profissional' }}</span>
+              @if (aula.confirmacaoObservacao) {
+                <span class="cf-marcacao">{{ aula.confirmacaoObservacao }}</span>
+              }
+            </span>
+            <a class="btn btn-sm btn-primary" [routerLink]="['/aulas', 'paciente', aula.pacienteId]"
+              [queryParams]="{ remarcar: aula.id }" [attr.aria-label]="'Remarcar a aula de ' + aula.pacienteNome">Remarcar</a>
+          </li>
+        } @empty {
+          <li class="cf-reposicao-vazia">
+            {{ filtroReposicao() ? 'Nenhuma reposição pendente para este paciente.' : 'Nenhuma reposição pendente.' }}
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+@if (naoVem(); as alvo) {
+  <app-nao-vem-dialog [aula]="alvo" (concluido)="aoConcluirNaoVem($event)" (recusado)="aoRecusarNaoVem()"
+    (cancelar)="fecharNaoVem()" />
+}

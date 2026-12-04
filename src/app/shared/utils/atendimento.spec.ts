@@ -12,6 +12,12 @@ describe('atendimento utils', () => {
     expect(aceitaAtendimento({})).toBeTrue();
   });
 
+  // Issue #334: a API recusa o atendimento de quem avisou que não vem (409).
+  it('should not accept the atendimento of a "Não vem" class', () => {
+    expect(aceitaAtendimento({ feriado: false, statusConfirmacao: 'NAO_VEM' })).toBeFalse();
+    expect(aceitaAtendimento({ feriado: false, statusConfirmacao: 'CONFIRMADA' })).toBeTrue();
+  });
+
   it('should not indicate anything on a reserved class, which has no atendimento (issue #321)', () => {
     expect(situacaoAtendimento({ realizada: true, reservada: true, sessaoId: null, temEvolucao: false })).toBeNull();
     expect(aceitaAtendimento({ reservada: true })).toBeFalse();

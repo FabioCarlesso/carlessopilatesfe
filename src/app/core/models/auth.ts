@@ -23,6 +23,8 @@ export const PAPEIS = {
   clinica: ['ADMIN', 'PROFISSIONAL'],
   agenda: ['ADMIN', 'PROFISSIONAL', 'RECEPCAO'],
   cobranca: ['ADMIN', 'RECEPCAO', 'FINANCEIRO'],
+  // Confirmação e ausência da aula (carlessopilatesapi#275): o PROFISSIONAL só vê.
+  confirmacao: ['ADMIN', 'RECEPCAO'],
   fiscal: ['ADMIN', 'FINANCEIRO'],
   // Relatório de pacientes (carlessopilatesapi#230): é da recepção, não do financeiro.
   relatorioPacientes: ['ADMIN', 'RECEPCAO'],

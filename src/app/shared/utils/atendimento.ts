@@ -54,8 +54,11 @@ export function situacaoAtendimento(aula: AulaDoAtendimento): SituacaoAtendiment
  * guarda o horário do paciente ausente (issue #321): a API recusa o atendimento
  * das duas (`422`). A reservada precisa ser convertida antes.
  */
-export function aceitaAtendimento(aula: Pick<AulaResponseDTO, 'feriado'> & Partial<Pick<AulaResponseDTO, 'reservada'>>): boolean {
-  return aula.feriado !== true && aula.reservada !== true;
+export function aceitaAtendimento(
+  aula: Pick<AulaResponseDTO, 'feriado'> & Partial<Pick<AulaResponseDTO, 'reservada' | 'statusConfirmacao'>>
+): boolean {
+  // Quem avisou que não vem (issue #334) também não tem atendimento: `409` até desfazer a ausência.
+  return aula.feriado !== true && aula.reservada !== true && aula.statusConfirmacao !== 'NAO_VEM';
 }
 
 /** Rótulo da ação que leva à tela de atendimento, de acordo com o que falta registrar. */

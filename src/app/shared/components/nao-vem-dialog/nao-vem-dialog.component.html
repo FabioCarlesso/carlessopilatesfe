@@ -1,0 +1,36 @@
+@let a = aula();
+<app-confirmar-dialog
+  titulo="Não vem"
+  variante="perigo"
+  textoConfirmar="Registrar ausência"
+  [textoCancelar]="encerrado() ? 'Fechar' : 'Voltar'"
+  [exibirConfirmar]="!encerrado()"
+  [confirmarDesabilitado]="desfecho() === null"
+  [processando]="processando()"
+  (confirmar)="confirmar()"
+  (cancelar)="fechar()">
+  <p>{{ a.paciente }} avisou que não vem à aula de {{ a.quando }}. A vaga do horário fica livre.</p>
+  <fieldset class="nao-vem__form" [disabled]="processando() || encerrado()">
+    <fieldset class="nao-vem__desfechos">
+      <legend>Desfecho *</legend>
+      @for (opcao of opcoes; track opcao.valor) {
+        <label class="nao-vem__opcao" [attr.for]="'naoVemDesfecho-' + opcao.valor">
+          <input type="radio" name="naoVemDesfecho" [id]="'naoVemDesfecho-' + opcao.valor"
+            [checked]="desfecho() === opcao.valor" (change)="desfecho.set(opcao.valor)" />
+          <span>
+            <strong>{{ opcao.rotulo }}</strong>
+            <span class="nao-vem__descricao">{{ opcao.descricao }}</span>
+          </span>
+        </label>
+      }
+    </fieldset>
+    <div class="form-group">
+      <label for="naoVemObservacao">Observação (opcional)</label>
+      <input id="naoVemObservacao" type="text" class="form-control" [maxlength]="observacaoMax"
+        placeholder="Ex.: filho doente" [ngModel]="observacao()" (ngModelChange)="observacao.set($event)" />
+    </div>
+  </fieldset>
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+  }
+</app-confirmar-dialog>

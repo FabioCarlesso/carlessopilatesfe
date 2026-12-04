@@ -11,6 +11,8 @@ import {
   montarGrade,
   navegarPeriodo,
   ordenarEventos,
+  posicaoNoPacote,
+  rotuloNaoVem,
   somarDias,
   diasEntre,
   somarMeses
@@ -233,6 +235,49 @@ describe('calendario', () => {
       );
 
       expect(eventos.map(e => `${e.origem}:${e.id}`).sort()).toEqual(['AULA:10', 'SESSAO:2']);
+    });
+  });
+
+  describe('confirmação da aula (issue #334)', () => {
+    it('should carry the confirmation, the package position and the replacement flag', () => {
+      const [evento] = mapearEventosComPaciente([], [aula({
+        id: 1, data: '2026-05-20', horario: '08:00:00', statusConfirmacao: 'CONFIRMADA', confirmacaoPor: 'r@x.com',
+        confirmacaoEm: '2026-05-19T10:00:00', reposicao: true, numeroNoPacote: 2, aulasPacote: 8
+      })]);
+      expect(evento.confirmacao).toBe('CONFIRMADA');
+      expect(evento.confirmacaoPor).toBe('r@x.com');
+      expect(evento.reposicao).toBeTrue();
+      expect(evento.posicaoPacote).toBe('2/8');
+      expect(evento.descricao).toContain('confirmada');
+      expect(evento.descricao).toContain('reposição');
+      expect(evento.descricao).toContain('aula 2 de 8 do pacote');
+    });
+
+    it('should default to PENDENTE and no position with the API before #275', () => {
+      const [evento] = mapearEventos([], [aula({ id: 1, data: '2026-05-20' })]);
+      expect(evento.confirmacao).toBe('PENDENTE');
+      expect(evento.posicaoPacote).toBeNull();
+      expect(evento.reposicao).toBeFalse();
+    });
+
+    it('should label a "Não vem" class with the outcome and drop the atendimento mark', () => {
+      const [reposicao, realizada] = mapearEventos([], [
+        aula({ id: 1, data: '2026-05-20', statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' }),
+        aula({ id: 2, data: '2026-05-21', statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REALIZADA', realizada: true })
+      ]);
+      expect(reposicao.statusLabel).toBe('Não vem (reposição)');
+      expect(reposicao.status).toBe('AGENDADA');
+      expect(reposicao.atendimento).toBeNull();
+      expect(realizada.statusLabel).toBe('Não vem (aula realizada)');
+      expect(realizada.status).toBe('REALIZADA');
+      expect(realizada.desfechoAusencia).toBe('REALIZADA');
+    });
+
+    it('should ignore an incomplete package position', () => {
+      expect(posicaoNoPacote({ numeroNoPacote: 1, aulasPacote: null })).toBeNull();
+      expect(posicaoNoPacote({ numeroNoPacote: 0, aulasPacote: 4 })).toBeNull();
+      expect(posicaoNoPacote({ numeroNoPacote: 3, aulasPacote: 4 })).toBe('3/4');
+      expect(rotuloNaoVem(null)).toBe('Não vem');
     });
   });
 

@@ -1241,4 +1241,83 @@ describe('AulaListComponent', () => {
     expect(pagamentoServiceSpy.buscar).not.toHaveBeenCalled();
     expect(profissionalServiceSpy.listar).not.toHaveBeenCalled();
   });
+
+  describe('confirmação e reposição (issue #334)', () => {
+    let fixture: ComponentFixture<AulaListComponent>;
+    let serviceSpy: jasmine.SpyObj<AulaService>;
+
+    async function setup(aulas: AulaResponseDTO[], remarcar: string | null): Promise<void> {
+      serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente', 'remarcar']);
+      serviceSpy.listarPorPaciente.and.returnValue(of(aulas));
+      const profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
+      profissionalServiceSpy.listar.and.returnValue(of(mockProfissionalPage));
+      const bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
+      bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([]));
+      await TestBed.configureTestingModule({
+        imports: [AulaListComponent, RouterTestingModule],
+        providers: [
+          provideLocalePtBr(),
+          { provide: AulaService, useValue: serviceSpy },
+          { provide: PagamentoService, useValue: jasmine.createSpyObj('PagamentoService', ['buscar']) },
+          { provide: ProfissionalService, useValue: profissionalServiceSpy },
+          { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: convertToParamMap({ pacienteId: '10' }),
+                queryParamMap: convertToParamMap(remarcar === null ? {} : { remarcar })
+              }
+            }
+          }
+        ]
+      }).compileComponents();
+      fixture = TestBed.createComponent(AulaListComponent);
+      fixture.detectChanges();
+    }
+
+    const el = () => fixture.nativeElement as HTMLElement;
+    const pendenteDeReposicao: AulaResponseDTO = {
+      ...mockAula, id: 7, statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO'
+    };
+
+    it('should open the reschedule dialog of the class given in ?remarcar=', async () => {
+      await setup([mockAula, pendenteDeReposicao], '7');
+      expect(fixture.componentInstance.remarcarAulaId).toBe(7);
+      expect(el().querySelector('.dialog-title')?.textContent?.trim()).toBe('Remarcar aula');
+    });
+
+    it('should ignore ?remarcar= for an unknown, invalid or already done class', async () => {
+      await setup([mockAula, { ...mockAula, id: 8, realizada: true }], '8');
+      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
+      TestBed.resetTestingModule();
+      await setup([mockAula], '99');
+      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
+      TestBed.resetTestingModule();
+      await setup([mockAula], 'abc');
+      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
+    });
+
+    it('should open the dialog only once, not again after the reload', async () => {
+      await setup([pendenteDeReposicao], '7');
+      fixture.componentInstance.cancelarRemarcar();
+      fixture.componentInstance.carregar();
+      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
+    });
+
+    it('should show the absence, the confirmation and the replacement seal, and hide "Marcar como Realizada" on an absence', async () => {
+      await setup([
+        pendenteDeReposicao,
+        { ...mockAula, id: 9, data: '2026-05-06', statusConfirmacao: 'CONFIRMADA' },
+        { ...mockAula, id: 10, data: '2026-05-07', reposicao: true }
+      ], null);
+      const linhas = Array.from(el().querySelectorAll('tbody tr'));
+      expect(linhas[0].querySelector('.badge-nao-vem')?.textContent?.trim()).toBe('Não vem · reposição pendente');
+      expect(linhas[0].textContent).not.toContain('Marcar como Realizada');
+      expect(linhas[0].textContent).toContain('Remarcar');
+      expect(linhas[1].querySelector('.badge-confirmada')?.textContent?.trim()).toBe('Confirmada');
+      expect(linhas[1].textContent).toContain('Marcar como Realizada');
+      expect(linhas[2].querySelector('.badge-reposicao')?.textContent?.trim()).toBe('Reposição');
+    });
+  });
 });

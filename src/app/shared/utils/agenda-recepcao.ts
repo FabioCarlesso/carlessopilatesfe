@@ -200,9 +200,17 @@ function compararHorarios(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
-/** Alunos distintos das aulas: a sessão avulsa não ocupa vaga do horário na API. */
+/**
+ * Alunos distintos das aulas: a sessão avulsa não ocupa vaga do horário na API,
+ * e a aula "Não vem" (issue #334) libera a vaga — também não conta na
+ * capacidade nem no relatório de ocupação da API.
+ */
 export function ocupacaoDasAulas(eventos: readonly CalendarioEvento[]): number {
-  return new Set(eventos.filter(evento => evento.origem === 'AULA').map(evento => evento.pacienteId)).size;
+  return new Set(
+    eventos
+      .filter(evento => evento.origem === 'AULA' && evento.confirmacao !== 'NAO_VEM')
+      .map(evento => evento.pacienteId)
+  ).size;
 }
 
 function bloqueiosDaCelula(

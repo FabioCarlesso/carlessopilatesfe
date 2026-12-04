@@ -47,6 +47,7 @@ describe('app routes', () => {
       'resetar-senha',
       '403',
       'agenda',
+      'agenda/confirmacoes',
       'lista-espera',
       'lista-espera/nova',
       'pacientes',

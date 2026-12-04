@@ -196,6 +196,60 @@ export interface AulaResponseDTO {
   sessaoId?: number | null;
   /** Se a sessão do atendimento já tem evolução; `false` sem sessão. Opcional pelo mesmo motivo. */
   temEvolucao?: boolean;
+  /**
+   * Confirmação da aula pela recepção (issue #334, carlessopilatesapi#275):
+   * `PENDENTE` em toda aula nova e nas anteriores à V60. Os campos desta
+   * seção são opcionais para tolerar a API anterior — ausente vale `PENDENTE`.
+   */
+  statusConfirmacao?: StatusConfirmacao | null;
+  /** Desfecho da ausência; preenchido só com `statusConfirmacao = NAO_VEM`. */
+  desfechoAusencia?: DesfechoAusencia | null;
+  confirmacaoObservacao?: string | null;
+  /** E-mail de quem marcou a confirmação ou a ausência. */
+  confirmacaoPor?: string | null;
+  /** `yyyy-MM-ddTHH:mm:ss`, na hora do estúdio. */
+  confirmacaoEm?: string | null;
+  /** A aula é a reposição de uma ausência justificada, já remarcada. */
+  reposicao?: boolean;
+  /** Telefone do paciente, como cadastrado (com ou sem máscara), para o WhatsApp. */
+  pacienteTelefone?: string | null;
+  /** Posição da aula entre as aulas do mesmo pagamento (o "1" de "1/4"). */
+  numeroNoPacote?: number | null;
+  /** Quantas aulas o pagamento da aula tem (o "4" de "1/4"). */
+  aulasPacote?: number | null;
+}
+
+/** Confirmação da aula (carlessopilatesapi#275): o verde e o riscado da planilha da recepção. */
+export type StatusConfirmacao = 'PENDENTE' | 'CONFIRMADA' | 'NAO_VEM';
+
+/**
+ * Desfecho de quem avisou que não vem: `REALIZADA` (sem justificativa — cobra e
+ * gera repasse) ou `REPOSICAO` (justificada — repõe depois, sem prazo).
+ */
+export type DesfechoAusencia = 'REALIZADA' | 'REPOSICAO';
+
+export const STATUS_CONFIRMACAO_LABEL: Record<StatusConfirmacao, string> = {
+  PENDENTE: 'Pendente',
+  CONFIRMADA: 'Confirmada',
+  NAO_VEM: 'Não vem'
+};
+
+export const DESFECHO_AUSENCIA_LABEL: Record<DesfechoAusencia, string> = {
+  REALIZADA: 'Aula realizada',
+  REPOSICAO: 'Direito a reposição'
+};
+
+/** Limite da observação da confirmação, o mesmo da API (`400` acima dele). */
+export const CONFIRMACAO_OBSERVACAO_MAX = 200;
+
+/**
+ * Corpo do `PATCH /aulas/{id}/confirmacao`. `desfecho` é obrigatório com
+ * `NAO_VEM` e proibido nos outros status (`400`).
+ */
+export interface ConfirmacaoAulaRequestDTO {
+  status: StatusConfirmacao;
+  desfecho?: DesfechoAusencia | null;
+  observacao?: string | null;
 }
 
 export const DIAS_SEMANA_LABEL: Record<DiaSemana, string> = {

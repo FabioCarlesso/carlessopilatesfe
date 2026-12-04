@@ -1,4 +1,4 @@
-import { AulaResponseDTO } from '../../core/models/plano';
+import { AulaResponseDTO, DesfechoAusencia, StatusConfirmacao } from '../../core/models/plano';
 import { normalizarHora } from './hora';
 import { SITUACAO_ATENDIMENTO_LABEL, SituacaoAtendimento, situacaoAtendimento } from './atendimento';
 import {
@@ -151,6 +151,21 @@ export interface CalendarioEvento {
    * com a API anterior à carlessopilatesapi#246.
    */
   atendimento?: SituacaoAtendimento | null;
+  /**
+   * Confirmação da aula pela recepção (issue #334): `PENDENTE`, `CONFIRMADA`
+   * (✓ verde) ou `NAO_VEM` (riscada, fora da ocupação). Ausente na sessão e
+   * com a API anterior à carlessopilatesapi#275, o que vale `PENDENTE`.
+   */
+  confirmacao?: StatusConfirmacao | null;
+  /** Desfecho da ausência; só com `confirmacao = NAO_VEM`. */
+  desfechoAusencia?: DesfechoAusencia | null;
+  confirmacaoObservacao?: string | null;
+  confirmacaoPor?: string | null;
+  confirmacaoEm?: string | null;
+  /** A aula é a reposição de uma ausência justificada (selo "Reposição"). */
+  reposicao?: boolean;
+  /** "1/4": a posição da aula no pacote; `null` sem os dois números. */
+  posicaoPacote?: string | null;
 }
 
 export interface CalendarioDia {
@@ -288,6 +303,10 @@ function descrever(evento: Omit<CalendarioEvento, 'descricao'>): string {
   if (evento.profissional) partes.push(`com ${evento.profissional}`);
   // A badge do atendimento é `aria-hidden` no chip: a situação entra na frase.
   if (evento.atendimento) partes.push(SITUACAO_ATENDIMENTO_LABEL[evento.atendimento].toLowerCase());
+  // ✓, risco, selo e "1/4" também são `aria-hidden` no chip (issue #334).
+  if (evento.confirmacao === 'CONFIRMADA') partes.push('confirmada');
+  if (evento.reposicao) partes.push('reposição');
+  if (evento.posicaoPacote) partes.push(`aula ${evento.posicaoPacote.replace('/', ' de ')} do pacote`);
   return `${formatarDiaExtenso(evento.dia)}, ${partes.join(', ')}`;
 }
 
@@ -327,9 +346,28 @@ export const AULA_FERIADO_STATUS_LABEL = 'Realizada (feriado)';
 /** Situação por extenso da aula reservada pela ausência do paciente (issue #321). */
 export const AULA_RESERVADA_STATUS_LABEL = 'Reservada (ausência do paciente)';
 
+/** Situação por extenso da aula "Não vem" (issue #334), com o desfecho. */
+export function rotuloNaoVem(desfecho: DesfechoAusencia | null): string {
+  if (desfecho === 'REPOSICAO') return 'Não vem (reposição)';
+  if (desfecho === 'REALIZADA') return 'Não vem (aula realizada)';
+  return 'Não vem';
+}
+
+/**
+ * "1/4", o pacote da planilha (carlessopilatesapi#275); `null` se faltar um dos
+ * números — API anterior ou aula sem pagamento contável.
+ */
+export function posicaoNoPacote(aula: Pick<AulaResponseDTO, 'numeroNoPacote' | 'aulasPacote'>): string | null {
+  const numero = aula.numeroNoPacote;
+  const total = aula.aulasPacote;
+  if (typeof numero !== 'number' || typeof total !== 'number' || numero < 1 || total < 1) return null;
+  return `${numero}/${total}`;
+}
+
 function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEvento {
   const feriado = aula.feriado === true;
   const reservada = aula.reservada === true;
+  const naoVem = aula.statusConfirmacao === 'NAO_VEM';
   const base = {
     chave: `aula-${aula.id}`,
     origem: 'AULA' as const,
@@ -342,11 +380,13 @@ function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEv
     titulo: comPaciente ? aula.pacienteNome : CALENDARIO_ORIGEM_LABEL.AULA,
     rotulo: rotular(CALENDARIO_ORIGEM_LABEL.AULA, CALENDARIO_ORIGEM_LABEL.AULA),
     status: (aula.realizada ? 'REALIZADA' : 'AGENDADA') as CalendarioStatus,
-    statusLabel: reservada
-      ? AULA_RESERVADA_STATUS_LABEL
-      : feriado
-        ? AULA_FERIADO_STATUS_LABEL
-        : aula.realizada ? CALENDARIO_STATUS_LABEL.REALIZADA : CALENDARIO_STATUS_LABEL.AGENDADA,
+    statusLabel: naoVem
+      ? rotuloNaoVem(aula.desfechoAusencia ?? null)
+      : reservada
+        ? AULA_RESERVADA_STATUS_LABEL
+        : feriado
+          ? AULA_FERIADO_STATUS_LABEL
+          : aula.realizada ? CALENDARIO_STATUS_LABEL.REALIZADA : CALENDARIO_STATUS_LABEL.AGENDADA,
     feriado,
     reservada,
     tipo: null,
@@ -355,7 +395,15 @@ function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEv
     pacienteId: aula.pacienteId,
     paciente: comPaciente ? aula.pacienteNome : null,
     link: ['/aulas', 'paciente', aula.pacienteId],
-    atendimento: situacaoAtendimento(aula)
+    // A aula "Não vem" não teve atendimento: a marca "sem evolução" mentiria.
+    atendimento: naoVem ? null : situacaoAtendimento(aula),
+    confirmacao: aula.statusConfirmacao ?? 'PENDENTE',
+    desfechoAusencia: naoVem ? aula.desfechoAusencia ?? null : null,
+    confirmacaoObservacao: aula.confirmacaoObservacao ?? null,
+    confirmacaoPor: aula.confirmacaoPor ?? null,
+    confirmacaoEm: aula.confirmacaoEm ?? null,
+    reposicao: aula.reposicao === true,
+    posicaoPacote: posicaoNoPacote(aula)
   };
   return { ...base, descricao: descrever(base) };
 }

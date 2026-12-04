@@ -114,6 +114,9 @@
         <span [class]="item.classes" aria-hidden="true"></span>{{ item.rotulo }}
       </li>
     }
+    <!-- Confirmação da recepção (issue #334): o fisio vê, mas não marca. -->
+    <li class="legenda-item"><span class="evento-confirmada" aria-hidden="true">✓</span>Confirmada</li>
+    <li class="legenda-item"><span class="legenda-nao-vem" aria-hidden="true">Nome</span>Não vem</li>
   </ul>
 
   <!-- `role="table"`, e não `grid`: a ARIA APG define `grid` como widget
@@ -147,7 +150,13 @@
                 @if (evento.horario) {
                   <span class="evento-hora" aria-hidden="true">{{ evento.horario }}</span>
                 }
+                @if (evento.confirmacao === 'CONFIRMADA') {
+                  <span class="evento-confirmada" aria-hidden="true">✓</span>
+                }
                 <span class="evento-titulo" aria-hidden="true">{{ evento.titulo }}</span>
+                @if (evento.posicaoPacote) {
+                  <span class="evento-posicao" aria-hidden="true">{{ evento.posicaoPacote }}</span>
+                }
                 <!-- Aula reservada (issue #321): o horário é do paciente ausente; a situação completa está no aria-label. -->
                 @if (evento.reservada) {
                   <span class="evento-reservada" aria-hidden="true">Reservada</span>
@@ -182,7 +191,15 @@
             [routerLink]="evento.link" [attr.aria-label]="evento.descricao">
             <span class="agenda-hora" aria-hidden="true">{{ evento.horario || '—' }}</span>
             <span class="agenda-descricao" aria-hidden="true">
-              <span class="agenda-titulo">{{ evento.paciente }}</span>
+              <span class="agenda-titulo">
+                @if (evento.confirmacao === 'CONFIRMADA') {
+                  <span class="evento-confirmada">✓</span>
+                }
+                <span class="agenda-nome">{{ evento.paciente }}</span>
+                @if (evento.posicaoPacote) {
+                  <span class="evento-posicao">{{ evento.posicaoPacote }}</span>
+                }
+              </span>
               <span class="agenda-rotulo">{{ evento.rotulo }}</span>
               <span class="agenda-status">{{ evento.statusLabel }}</span>
             </span>

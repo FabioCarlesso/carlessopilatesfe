@@ -395,7 +395,13 @@ export class ProfissionalAgendaComponent implements OnInit {
    * continua escrita no `aria-label` e na linha da agenda.
    */
   classesDoEvento(evento: CalendarioEvento, base: string): string {
-    return [base, this.classeOrigem[evento.origem], this.classeStatus[evento.status]]
+    return [
+      base,
+      this.classeOrigem[evento.origem],
+      this.classeStatus[evento.status],
+      // O fisio vê quem não vem (issue #334), mas não marca.
+      evento.confirmacao === 'NAO_VEM' ? 'evento-nao-vem' : ''
+    ]
       .filter(Boolean)
       .join(' ');
   }

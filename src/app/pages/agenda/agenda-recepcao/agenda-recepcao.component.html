@@ -6,6 +6,8 @@ do profissional, então a situação da aula vai por marca e texto. -->
       <span class="rc-amostra" aria-hidden="true"></span>{{ item.profissional }}
     </li>
   }
+  <li class="rc-legenda-item"><span class="evento-confirmada" aria-hidden="true">✓</span>Confirmada</li>
+  <li class="rc-legenda-item"><span class="legenda-nao-vem" aria-hidden="true">Nome</span>Não vem (libera a vaga)</li>
   <li class="rc-legenda-item"><span class="rc-marca" aria-hidden="true">✓</span>Realizada</li>
   <li class="rc-legenda-item"><span class="rc-marca" aria-hidden="true">!</span>Aula realizada sem evolução</li>
   <li class="rc-legenda-item"><span class="rc-ocupacao rc-vaga" aria-hidden="true">vaga</span>Horário com vaga</li>
@@ -17,9 +19,19 @@ do profissional, então a situação da aula vai por marca e texto. -->
     <button type="button" class="rc-chip"
       [class.rc-chip-aula]="evento.origem === 'AULA'"
       [class.rc-chip-cancelada]="evento.status === 'CANCELADA'"
+      [class.evento-nao-vem]="evento.confirmacao === 'NAO_VEM'"
       [class.rc-chip-selecionado]="chaveSelecionada() === evento.chave"
       [attr.aria-label]="evento.descricao" [title]="evento.descricao" (click)="abrir(evento)">
+      @if (evento.confirmacao === 'CONFIRMADA') {
+        <span class="evento-confirmada" aria-hidden="true">✓</span>
+      }
       <span class="rc-chip-nome" aria-hidden="true">{{ evento.paciente }}</span>
+      @if (evento.posicaoPacote) {
+        <span class="evento-posicao" aria-hidden="true">{{ evento.posicaoPacote }}</span>
+      }
+      @if (evento.reposicao) {
+        <span class="rc-etiqueta" aria-hidden="true">Reposição</span>
+      }
       @if (marcaDoEvento(evento); as marca) {
         <span class="rc-marca" aria-hidden="true">{{ marca }}</span>
       }

@@ -154,7 +154,7 @@ describe('AgendaComponent', () => {
     localStorage.removeItem(CHAVE_VISAO_AGENDA);
     if (opcoes.visaoGravada !== undefined) localStorage.setItem(CHAVE_VISAO_AGENDA, opcoes.visaoGravada);
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
-    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar']);
+    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar']);
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
     bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarPorPeriodo', 'listarOcorrencias']);
     listaEsperaServiceSpy = jasmine.createSpyObj('ListaEsperaService', ['listar']);
@@ -1306,6 +1306,142 @@ describe('AgendaComponent', () => {
 
       expect(folha.getAttribute('aria-hidden')).toBe('true');
       expect(getComputedStyle(folha).display).toBe('none');
+    });
+  });
+
+  describe('confirmação e ausência (issue #334)', () => {
+    const confirmada = aula({
+      id: 31, data: '2026-05-20', horario: '08:00:00', pacienteNome: 'Ana Confirmada', statusConfirmacao: 'CONFIRMADA',
+      confirmacaoPor: 'recepcao@x.com', confirmacaoEm: '2026-05-19T17:30:00', numeroNoPacote: 1, aulasPacote: 4
+    });
+    const naoVem = aula({
+      id: 32, data: '2026-05-21', horario: '09:00:00', pacienteNome: 'Vagner', statusConfirmacao: 'NAO_VEM',
+      desfechoAusencia: 'REPOSICAO', confirmacaoObservacao: 'Filho doente'
+    });
+    const pendente = aula({ id: 33, data: '2026-05-22', horario: '10:00:00', pacienteNome: 'Paula', reposicao: true });
+    const aulas = [confirmada, naoVem, pendente];
+
+    function abrir(aulaId: number): void {
+      const indice = component.eventos.filter(e => e.origem === 'AULA').findIndex(e => e.id === aulaId);
+      todos('.calendario-grade .evento-aula')[indice].click();
+      fixture.detectChanges();
+    }
+
+    function botaoConfirmacao(rotulo: string): HTMLButtonElement | null {
+      return todos('.detalhe-acoes-confirmacao button').find(b => b.textContent?.trim() === rotulo) as HTMLButtonElement ?? null;
+    }
+
+    it('should paint the ✓, the strike-through, the package position and the replacement seal in the week grid', async () => {
+      await setup({ sessoes: [], aulas });
+      const chips = todos('.calendario-grade .evento-aula');
+      expect(chips[0].querySelector('.evento-confirmada')?.textContent?.trim()).toBe('✓');
+      expect(chips[0].querySelector('.evento-posicao')?.textContent?.trim()).toBe('1/4');
+      expect(chips[0].getAttribute('aria-label')).toContain('confirmada');
+      expect(chips[0].getAttribute('aria-label')).toContain('aula 1 de 4 do pacote');
+      expect(chips[1].classList).toContain('evento-nao-vem');
+      expect(chips[1].getAttribute('aria-label')).toContain('não vem (reposição)');
+      expect(chips[2].querySelector('.evento-reposicao')?.textContent?.trim()).toBe('Reposição');
+      expect(chips[2].classList).not.toContain('evento-nao-vem');
+      expect(todos('.legenda-confirmada').length).toBe(1);
+    });
+
+    it('should show the same marks in the day list and on the printed sheets', async () => {
+      await setup({ sessoes: [], aulas });
+      expect(todos('.calendario-lista .evento-confirmada').length).toBe(1);
+      expect(todos('.calendario-lista .badge-reposicao').length).toBe(1);
+      expect(todos('.impressao-grade .impressao-confirmada').length).toBe(1);
+      expect(todos('.impressao-grade .impressao-nao-vem').length).toBe(1);
+      expect(todos('.impressao-grade .impressao-posicao').map(e => e.textContent?.trim())).toEqual(['1/4']);
+
+      clicar('.calendario-visoes button:nth-child(2)');
+      clicar('[aria-label="Próximo dia"]');
+      expect(todos('.impressao-lista tr.impressao-nao-vem').length).toBe(1);
+      expect(texto('.impressao-lista tr.impressao-nao-vem')).toContain('(Não vem)');
+    });
+
+    it('should let RECEPCAO confirm from the panel and reload the period', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+      aulaServiceSpy.confirmar.and.returnValue(of({ ...pendente, statusConfirmacao: 'CONFIRMADA' }));
+      abrir(33);
+      expect(texto('[data-testid="detalhe-confirmacao"]')).toContain('Pendente');
+      expect(botaoConfirmacao('Desfazer')).toBeNull();
+      botaoConfirmacao('Confirmar')!.click();
+      fixture.detectChanges();
+
+      expect(aulaServiceSpy.confirmar).toHaveBeenCalledOnceWith(33, { status: 'CONFIRMADA' });
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(2);
+      expect(texto('.alert-success')).toBe('Aula confirmada.');
+    });
+
+    it('should show who marked it and offer only "Desfazer" on an absence', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['ADMIN'] });
+      abrir(32);
+      const detalhe = texto('[data-testid="detalhe-confirmacao"]');
+      expect(detalhe).toContain('Não vem');
+      expect(detalhe).toContain('Direito a reposição');
+      expect(detalhe).toContain('Filho doente');
+      expect(botaoConfirmacao('Confirmar')).toBeNull();
+      expect(botaoConfirmacao('Não vem')).toBeNull();
+      // A aula "Não vem" não aceita "Marcar como realizada" nem atendimento.
+      expect(todos('.detalhe-acoes .btn-primary').map(b => b.textContent?.trim())).toEqual([]);
+
+      aulaServiceSpy.confirmar.and.returnValue(of({ ...naoVem, statusConfirmacao: 'PENDENTE', desfechoAusencia: null }));
+      botaoConfirmacao('Desfazer')!.click();
+      fixture.detectChanges();
+      expect(aulaServiceSpy.confirmar).toHaveBeenCalledOnceWith(32, { status: 'PENDENTE' });
+    });
+
+    it('should describe the confirmation author and time', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+      abrir(31);
+      expect(texto('[data-testid="detalhe-confirmacao"]')).toContain('Confirmada por recepcao@x.com em 19/05 às 17:30');
+    });
+
+    it('should open the "Não vem" dialog from the panel and reload after it', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+      abrir(33);
+      botaoConfirmacao('Não vem')!.click();
+      fixture.detectChanges();
+      expect(todos('app-nao-vem-dialog').length).toBe(1);
+      expect(texto('app-nao-vem-dialog')).toContain('Paula avisou que não vem');
+
+      component.aoConcluirNaoVem({ ...pendente, statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REALIZADA', realizada: true });
+      fixture.detectChanges();
+      expect(todos('app-nao-vem-dialog').length).toBe(0);
+      expect(component.sucesso).toContain('realizada');
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(2);
+    });
+
+    it('should show the API refusal inside the panel', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+      aulaServiceSpy.confirmar.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { detail: 'Aula reservada não tem confirmação' }
+      })));
+      abrir(33);
+      botaoConfirmacao('Confirmar')!.click();
+      fixture.detectChanges();
+      expect(texto('.detalhe-painel .alert-danger')).toBe('Aula reservada não tem confirmação');
+    });
+
+    it('should let PROFISSIONAL see the marks but not change them', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['PROFISSIONAL'] });
+      expect(todos('.calendario-grade .evento-confirmada').length).toBe(1);
+      abrir(33);
+      expect(texto('[data-testid="detalhe-confirmacao"]')).toContain('Pendente');
+      expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
+      expect(todos('a[href="/agenda/confirmacoes"]').length).toBe(0);
+    });
+
+    it('should link to the confirmations screen for RECEPCAO', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+      expect(todos('a[href="/agenda/confirmacoes"]').length).toBe(1);
+    });
+
+    it('should not offer confirmation on a holiday class', async () => {
+      await setup({ sessoes: [], aulas: [aula({ id: 40, data: '2026-05-20', realizada: true, feriado: true })], papeis: ['RECEPCAO'] });
+      abrir(40);
+      expect(todos('[data-testid="detalhe-confirmacao"]').length).toBe(0);
+      expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
     });
   });
 });

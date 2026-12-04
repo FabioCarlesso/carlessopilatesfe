@@ -1,0 +1,94 @@
+/* ---------------------------------------------------------------------------
+   Confirmação da aula na agenda (issue #334)
+   O verde e o riscado da planilha da recepção, nas três leituras da agenda
+   (Semanal, Diária e Recepção), na agenda do profissional e na folha impressa.
+   É global, e não do componente, porque as marcas se repetem em quatro telas e
+   o SCSS da agenda já está no limite de 8 kB do orçamento por componente.
+   Nenhuma marca depende só da cor (WCAG 1.4.1): o ✓ é texto, e o "Não vem" é
+   riscado e escrito na descrição acessível.
+   --------------------------------------------------------------------------- */
+
+/* ✓ verde da aula confirmada: um círculo, para não se confundir com o ✓ de
+   "evoluída", que herda a cor do chip. */
+.evento-confirmada {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2em;
+  height: 1.2em;
+  border-radius: var(--r-pill);
+  background-color: var(--c-success);
+  color: var(--c-branco);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* "1/4": a posição da aula no pacote. */
+.evento-posicao {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.evento-reposicao {
+  flex: none;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.badge-reposicao {
+  margin-left: var(--sp-1);
+}
+
+/* Riscado de quem não vem: o nome riscado e o chip esmaecido, mas legível. */
+.evento-nao-vem {
+  opacity: 0.7;
+
+  .evento-titulo,
+  .agenda-nome,
+  .rc-chip-nome {
+    text-decoration: line-through;
+  }
+}
+
+.legenda-nao-vem {
+  text-decoration: line-through;
+  opacity: 0.7;
+  margin-right: var(--sp-1);
+}
+
+.detalhe-marcacao {
+  display: block;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.detalhe-acoes-confirmacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.legenda-confirmada {
+  margin-right: var(--sp-1);
+}
+
+@media print {
+  .agenda-impressao {
+    .impressao-confirmada {
+      font-weight: 700;
+    }
+
+    .impressao-posicao {
+      font-weight: 400;
+      margin-left: var(--sp-1);
+    }
+
+    /* A folha costuma sair em preto e branco: riscado e escrito. */
+    .impressao-nao-vem .impressao-paciente {
+      text-decoration: line-through;
+    }
+  }
+}

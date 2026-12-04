@@ -16,7 +16,7 @@ import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
-import { AulaResponseDTO } from '../../../core/models/plano';
+import { AulaResponseDTO, DESFECHO_AUSENCIA_LABEL, StatusConfirmacao } from '../../../core/models/plano';
 import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { SessaoResponseDTO, SessaoTipo, SESSAO_TIPO_LABEL } from '../../../core/models/sessao';
 import { PAPEIS, abreNaAgenda } from '../../../core/models/auth';
@@ -27,6 +27,8 @@ import { ListaEsperaService } from '../../../core/services/lista-espera.service'
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
+import { AulaDoNaoVem, NaoVemDialogComponent } from '../../../shared/components/nao-vem-dialog/nao-vem-dialog.component';
+import { descreverMarcacao } from '../../../shared/utils/confirmacao';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
 import {
   agruparBloqueiosPorDia,
@@ -147,7 +149,8 @@ const TAMANHO_PAGINA_PROFISSIONAIS = 100;
     ConfirmarDialogComponent,
     CarregandoComponent,
     AgendaRecepcaoComponent,
-    BloqueioDialogComponent
+    BloqueioDialogComponent,
+    NaoVemDialogComponent
   ],
   templateUrl: './agenda.component.html',
   styleUrl: './agenda.component.scss',
@@ -296,6 +299,10 @@ export class AgendaComponent implements OnInit, OnDestroy {
     { marca: SITUACAO_ATENDIMENTO_MARCA.EVOLUIDA, rotulo: 'Aula evoluída' },
     { marca: SITUACAO_ATENDIMENTO_MARCA.SEM_EVOLUCAO, rotulo: 'Aula realizada sem evolução' }
   ];
+  readonly desfechoLabel = DESFECHO_AUSENCIA_LABEL;
+
+  /** Aula com o diálogo "Não vem" aberto (issue #334). */
+  naoVemAlvo: AulaDoNaoVem | null = null;
 
   /**
    * Elemento que abriu o painel, para devolver o foco ao fechar — mesmo
@@ -682,9 +689,115 @@ export class AgendaComponent implements OnInit, OnDestroy {
    * continua escrita no `aria-label` e na linha da agenda.
    */
   classesDoEvento(evento: CalendarioEvento, base: string): string {
-    return [base, this.classeOrigem[evento.origem], this.classeStatus[evento.status]]
+    return [
+      base,
+      this.classeOrigem[evento.origem],
+      this.classeStatus[evento.status],
+      // O riscado da planilha (issue #334): quem avisou que não vem.
+      evento.confirmacao === 'NAO_VEM' ? 'evento-nao-vem' : ''
+    ]
       .filter(Boolean)
       .join(' ');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Confirmação e ausência da aula (issue #334)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Confirmar, Não vem e Desfazer no painel: só `ADMIN` e `RECEPCAO`, os papéis
+   * que a API deixa marcar — o fisio vê o ✓ e o riscado, mas não marca —, e só
+   * na aula que aceita confirmação (nem de feriado, nem reservada).
+   */
+  get podeMarcarConfirmacao(): boolean {
+    const evento = this.eventoSelecionado;
+    return (
+      evento?.origem === 'AULA' &&
+      !evento.feriado &&
+      !evento.reservada &&
+      this.authService.hasAnyRole(PAPEIS.confirmacao)
+    );
+  }
+
+  /** Link para a tela de confirmações, para quem marca. */
+  get podeAbrirConfirmacoes(): boolean {
+    return this.authService.hasAnyRole(PAPEIS.confirmacao);
+  }
+
+  get confirmacaoDoSelecionado(): StatusConfirmacao {
+    return this.eventoSelecionado?.confirmacao ?? 'PENDENTE';
+  }
+
+  /** "Não vem" só na aula ainda não dada e sem atendimento (a API recusa as outras com `409`). */
+  get podeNaoVem(): boolean {
+    const evento = this.eventoSelecionado;
+    return (
+      this.podeMarcarConfirmacao &&
+      this.confirmacaoDoSelecionado !== 'NAO_VEM' &&
+      evento?.status === 'AGENDADA' &&
+      !evento.atendimento
+    );
+  }
+
+  /** "Confirmada por recepcao@… em 03/12 às 14:05", no painel. */
+  marcacaoDoEvento(evento: CalendarioEvento): string | null {
+    return descreverMarcacao({
+      statusConfirmacao: evento.confirmacao ?? 'PENDENTE',
+      confirmacaoPor: evento.confirmacaoPor ?? null,
+      confirmacaoEm: evento.confirmacaoEm ?? null
+    });
+  }
+
+  marcarConfirmacao(status: 'CONFIRMADA' | 'PENDENTE'): void {
+    const evento = this.eventoSelecionado;
+    if (evento === null || evento.origem !== 'AULA' || this.acaoEmAndamento) return;
+    this.acaoEmAndamento = true;
+    this.erroAcao = null;
+    this.aulaService.confirmar(evento.id, { status })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.acaoEmAndamento = false;
+          this.eventoSelecionado = null;
+          this.disparadorDoPainel = null;
+          this.exibirSucesso(status === 'CONFIRMADA' ? 'Aula confirmada.' : 'Confirmação desfeita: a aula voltou a pendente.');
+          this.carregar();
+          this.cdr.markForCheck();
+        },
+        error: err => {
+          this.acaoEmAndamento = false;
+          this.erroAcao = extrairMensagemErro(err, 'Não foi possível registrar a confirmação.');
+          this.cdr.markForCheck();
+        }
+      });
+  }
+
+  abrirNaoVem(): void {
+    const evento = this.eventoSelecionado;
+    if (evento === null || this.acaoEmAndamento) return;
+    this.erroAcao = null;
+    this.naoVemAlvo = { id: evento.id, paciente: evento.paciente ?? evento.titulo, quando: this.dataDoDetalhe };
+  }
+
+  fecharNaoVem(): void {
+    this.naoVemAlvo = null;
+  }
+
+  aoConcluirNaoVem(aula: AulaResponseDTO): void {
+    this.naoVemAlvo = null;
+    this.eventoSelecionado = null;
+    this.disparadorDoPainel = null;
+    this.exibirSucesso(
+      aula.desfechoAusencia === 'REPOSICAO'
+        ? 'Ausência registrada: a aula foi para as reposições pendentes.'
+        : 'Ausência registrada: a aula foi dada como realizada.'
+    );
+    this.carregar();
+  }
+
+  /** O `409` do diálogo quer dizer que a aula mudou: a grade é recarregada por trás. */
+  aoRecusarNaoVem(): void {
+    this.carregar();
   }
 
   // ---------------------------------------------------------------------------
@@ -768,9 +881,12 @@ export class AgendaComponent implements OnInit, OnDestroy {
     if (disparador?.isConnected) disparador.focus();
   }
 
-  /** Sessão e aula compartilham a conclusão; só a sessão pode ser cancelada. */
+  /**
+   * Sessão e aula compartilham a conclusão; só a sessão pode ser cancelada. A
+   * aula "Não vem" não aceita a conclusão (`409` da API, issue #334).
+   */
   get podeRealizar(): boolean {
-    return this.eventoSelecionado?.status === 'AGENDADA';
+    return this.eventoSelecionado?.status === 'AGENDADA' && this.eventoSelecionado.confirmacao !== 'NAO_VEM';
   }
 
   get podeCancelar(): boolean {
@@ -789,6 +905,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
       evento?.origem === 'AULA' &&
       !evento.feriado &&
       !evento.reservada &&
+      evento.confirmacao !== 'NAO_VEM' &&
       this.authService.hasAnyRole(PAPEIS.clinica)
     );
   }

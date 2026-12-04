@@ -111,6 +111,17 @@
               @if (aula.feriado) {
                 <span class="badge badge--info badge-feriado">Feriado</span>
               }
+              <!-- Confirmação da recepção (issue #334): quem avisou que não vem e a reposição já remarcada. -->
+              @if (aula.statusConfirmacao === 'NAO_VEM') {
+                <span class="badge badge--warning badge-nao-vem">
+                  {{ aula.desfechoAusencia === 'REPOSICAO' ? 'Não vem · reposição pendente' : 'Não vem' }}
+                </span>
+              } @else if (aula.statusConfirmacao === 'CONFIRMADA') {
+                <span class="badge badge--success badge-confirmada">Confirmada</span>
+              }
+              @if (aula.reposicao) {
+                <span class="badge badge--info badge-reposicao">Reposição</span>
+              }
               <!-- Atendimento da aula (issue #303): sem atendimento, realizada
               sem evolução ou evoluída. -->
               @if (situacaoDaAula(aula); as situacao) {
@@ -176,10 +187,13 @@
                     </a>
                   }
                   @if (!aula.realizada) {
-                    <button class="btn btn-secondary btn-sm" (click)="solicitarRealizar(aula.id)"
-                      [disabled]="profissionais.length === 0 || acaoEmAndamento">
-                      Marcar como Realizada
-                    </button>
+                    <!-- A aula "Não vem" não aceita a conclusão (409, issue #334): desfaça a ausência antes. -->
+                    @if (aula.statusConfirmacao !== 'NAO_VEM') {
+                      <button class="btn btn-secondary btn-sm" (click)="solicitarRealizar(aula.id)"
+                        [disabled]="profissionais.length === 0 || acaoEmAndamento">
+                        Marcar como Realizada
+                      </button>
+                    }
                     <button class="btn btn-outline btn-sm" (click)="solicitarRemarcar(aula)"
                       [disabled]="acaoEmAndamento">
                       Remarcar

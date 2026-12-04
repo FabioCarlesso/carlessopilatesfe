@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { AtendimentoRequestDTO, AtendimentoResponseDTO } from '../models/atendimento';
 import { EvolucaoSessaoResponseDTO } from '../models/evolucao-sessao';
-import { AulaResponseDTO, ConversaoReservaResponseDTO } from '../models/plano';
+import { AulaResponseDTO, ConfirmacaoAulaRequestDTO, ConversaoReservaResponseDTO } from '../models/plano';
 import { SessaoApiResponseDTO, sessaoDaApi } from './sessao.service';
 import { Page } from '../models/common';
 import { buscarTodasAsPaginas, paramsPaginaHistorico } from '../models/paginacao';
@@ -102,6 +102,32 @@ export class AulaService {
   converterReserva(aulaId: number, valorComplemento?: number | null): Observable<ConversaoReservaResponseDTO> {
     const corpo = typeof valorComplemento === 'number' ? { valorComplemento } : {};
     return this.http.patch<ConversaoReservaResponseDTO>(`${this.apiUrl}/aulas/${aulaId}/converter-reserva`, corpo);
+  }
+
+  /**
+   * Confirmação ou ausência da aula (issue #334, carlessopilatesapi#275). Só
+   * `ADMIN` e `RECEPCAO`. O corpo só leva `desfecho` e `observacao` quando
+   * informados: a API recusa `desfecho` fora do `NAO_VEM` com `400`.
+   *
+   * `409`: aula de feriado ou reservada, ausência em aula com atendimento ou já
+   * realizada, ou alteração simultânea (`concurrent-modification`).
+   */
+  confirmar(aulaId: number, dto: ConfirmacaoAulaRequestDTO): Observable<AulaResponseDTO> {
+    const corpo: ConfirmacaoAulaRequestDTO = { status: dto.status };
+    if (dto.desfecho) corpo.desfecho = dto.desfecho;
+    const observacao = dto.observacao?.trim();
+    if (observacao) corpo.observacao = observacao;
+    return this.http.patch<AulaResponseDTO>(`${this.apiUrl}/aulas/${aulaId}/confirmacao`, corpo);
+  }
+
+  /**
+   * Ausências justificadas ainda não remarcadas, da mais antiga para a mais
+   * nova (carlessopilatesapi#275). Remarcar a aula a tira da lista.
+   */
+  listarReposicoesPendentes(pacienteId?: number | null): Observable<AulaResponseDTO[]> {
+    let params = new HttpParams();
+    if (pacienteId !== undefined && pacienteId !== null) params = params.set('pacienteId', pacienteId);
+    return this.http.get<AulaResponseDTO[]>(`${this.apiUrl}/aulas/reposicoes-pendentes`, { params });
   }
 
   buscar(aulaId: number): Observable<AulaResponseDTO> {
