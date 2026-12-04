@@ -17,6 +17,7 @@ import { UserRole } from '../../../core/models/auth';
 import { AulaResponseDTO, PagamentoResponseDTO } from '../../../core/models/plano';
 import { ProfissionalPage, ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { provideLocalePtBr } from '../../../../testing/locale';
+import { Location } from '@angular/common';
 
 const mockAula: AulaResponseDTO = {
   id: 1, pacienteId: 10, pacienteNome: 'Ana Silva', pagamentoId: 1, data: '2026-05-05', horario: null, realizada: false
@@ -1296,6 +1297,15 @@ describe('AulaListComponent', () => {
       TestBed.resetTestingModule();
       await setup([mockAula], 'abc');
       expect(fixture.componentInstance.remarcarAulaId).toBeNull();
+    });
+
+    it('should drop ?remarcar= from the address once handled', async () => {
+      const location = jasmine.createSpyObj('Location', ['path', 'replaceState']);
+      location.path.and.returnValue('/aulas/paciente/10?remarcar=7');
+      TestBed.overrideProvider(Location, { useValue: location });
+      await setup([pendenteDeReposicao], '7');
+      expect(location.replaceState).toHaveBeenCalledOnceWith('/aulas/paciente/10');
+      expect(fixture.componentInstance.remarcarAulaId).toBe(7);
     });
 
     it('should open the dialog only once, not again after the reload', async () => {

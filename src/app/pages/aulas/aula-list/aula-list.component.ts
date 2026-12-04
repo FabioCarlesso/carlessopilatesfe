@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { CurrencyPipe, DatePipe, formatCurrency, formatDate } from '@angular/common';
+import { CurrencyPipe, DatePipe, Location, formatCurrency, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
@@ -128,7 +128,8 @@ export class AulaListComponent implements OnInit, OnDestroy {
     private bloqueioService: BloqueioAgendaService,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
-    private destroyRef: DestroyRef
+    private destroyRef: DestroyRef,
+    private location?: Location
   ) {}
 
   ngOnInit(): void {
@@ -625,6 +626,9 @@ export class AulaListComponent implements OnInit, OnDestroy {
     const pedido = Number(this.route.snapshot.queryParamMap?.get('remarcar'));
     if (!Number.isInteger(pedido) || pedido <= 0) return;
     const aula = this.aulas.find(a => a.id === pedido);
+    // Sai da URL: recarregar a página depois de remarcar não deve reabrir o diálogo.
+    const caminho = this.location?.path() ?? '';
+    if (caminho.includes('?')) this.location?.replaceState(caminho.split('?')[0]);
     if (aula === undefined || aula.realizada) return;
     this.solicitarRemarcar(aula);
   }

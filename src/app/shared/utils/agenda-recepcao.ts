@@ -369,7 +369,9 @@ export function diaInicialDaRecepcao(colunas: readonly CalendarioDia[], hoje: st
  * vaga, e "lotado" mentiria sobre o motivo.
  */
 export function rotuloOcupacao(celula: CelulaRecepcao): string {
-  if (celula.ocupacao === 0) return '';
+  // A célula só com aula "Não vem" (issue #334) mostra "0/3 · 3 vagas": a vaga
+  // liberada é justamente o que a recepção procura para encaixe.
+  if (celula.ocupacao === 0 && !celula.eventos.some(evento => evento.origem === 'AULA')) return '';
   if (celula.capacidade === null || celula.vagas === null) {
     return celula.ocupacao === 1 ? '1 aluno' : `${celula.ocupacao} alunos`;
   }

@@ -175,6 +175,14 @@ describe('agenda-recepcao', () => {
       expect(rotuloOcupacao(celula)).toBe('2/3 · 1 vaga');
     });
 
+    it('shows the freed slot of a cell whose only class is "Não vem"', () => {
+      const dias = semana([evento({ dia: '2026-12-09', pacienteId: 1, confirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' })]);
+      const celula = montarGradeRecepcao(dias, [], profissionais, 3).linhas[0].subLinhas[0].celulas[2];
+      expect(rotuloOcupacao(celula)).toBe('0/3 · 3 vagas');
+      const semCapacidade = montarGradeRecepcao(dias, [], profissionais, null).linhas[0].subLinhas[0].celulas[2];
+      expect(rotuloOcupacao(semCapacidade)).toBe('0 alunos');
+    });
+
     it('shows full and the count without a known capacity', () => {
       const dias = semana([1, 2, 3].map(id => evento({ dia: '2026-12-09', pacienteId: id })));
       const cheia = montarGradeRecepcao(dias, [], profissionais, 3).linhas[0].subLinhas[0].celulas[2];
