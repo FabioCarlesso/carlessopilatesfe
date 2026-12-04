@@ -33,6 +33,7 @@ import {
   CalendarioEvento,
   DIAS_SEMANA_ABREVIADO,
   DIAS_SEMANA_EXTENSO,
+  etiquetaModalidade,
   paraData
 } from '../../../shared/utils/calendario';
 import {
@@ -83,6 +84,9 @@ export class AgendaRecepcaoComponent implements OnInit {
   readonly bloquear = output<BloqueioDialogInicial>();
   /** Bloqueio clicado: abrir a edição, a partir do dia da ocorrência. */
   readonly editarBloqueio = output<{ id: number; data: string }>();
+
+  /** Etiqueta da modalidade que foge do presencial (issue #335). */
+  readonly etiquetaModalidade = etiquetaModalidade;
 
   /**
    * Capacidade por horário (`app.agenda.capacidade-por-horario` da API). Não há

@@ -1,0 +1,150 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.quadro {
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-md);
+  background-color: var(--bg-paper);
+}
+
+.quadro__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quadro__titulo {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.quadro__contador {
+  min-width: 1.6em;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-pill);
+  background-color: var(--c-info-bg);
+  font-weight: 700;
+  text-align: center;
+}
+
+.quadro__caret {
+  margin-left: auto;
+}
+
+.quadro__corpo {
+  display: grid;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+
+.quadro__barra,
+.quadro__abas,
+.quadro__acoes,
+.quadro__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.quadro__filtro {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.quadro__lista,
+.quadro__sugestoes {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quadro__item {
+  min-width: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-sm);
+}
+
+.quadro__item--resolvido .quadro__texto {
+  color: var(--text-secondary);
+}
+
+.quadro__texto {
+  margin: 0 0 var(--sp-1);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.quadro__meta,
+.quadro__autoria,
+.quadro__contagem,
+.quadro__vazio {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.quadro__acoes {
+  margin-top: var(--sp-1);
+}
+
+.quadro__novo {
+  justify-self: start;
+}
+
+.quadro__campos {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quadro__contagem {
+  display: block;
+  text-align: right;
+}
+
+.quadro__paciente-escolhido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.quadro__sugestoes {
+  gap: 0;
+  margin-top: var(--sp-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-sm);
+}
+
+.quadro__sugestao {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--bg-sunken);
+  }
+}

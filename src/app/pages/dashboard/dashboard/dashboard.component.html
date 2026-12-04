@@ -15,6 +15,12 @@
   <div class="alert alert-danger">{{ erro }}</div>
 }
 
+<!-- Quadro de recados (issue #336): é a porta de entrada de quem não usa a
+agenda, como o financeiro. Não depende do resumo: aparece mesmo se ele falhar. -->
+@if (authService.hasAnyRole(papeis.equipe)) {
+  <app-quadro-recados class="dashboard-recados" [data]="hoje" />
+}
+
 @if (loading) {
   <app-carregando mensagem="Carregando indicadores..." />
 }

@@ -217,6 +217,38 @@ export interface AulaResponseDTO {
   numeroNoPacote?: number | null;
   /** Quantas aulas o pagamento da aula tem (o "4" de "1/4"). */
   aulasPacote?: number | null;
+  /**
+   * Onde a aula acontece (issue #335, carlessopilatesapi#276). Opcional para
+   * tolerar a API anterior à V61 — ausente vale `PRESENCIAL`.
+   */
+  modalidade?: ModalidadeAula | null;
+  /** Observação curta da agenda ("09/12 apenas"); `null` sem observação. */
+  observacao?: string | null;
+}
+
+/** Modalidade da aula (carlessopilatesapi#276): só informa a agenda, não muda preço nem vaga. */
+export type ModalidadeAula = 'PRESENCIAL' | 'ONLINE' | 'DOMICILIAR';
+
+export const MODALIDADE_AULA_LABEL: Record<ModalidadeAula, string> = {
+  PRESENCIAL: 'Presencial',
+  ONLINE: 'Online',
+  DOMICILIAR: 'Domiciliar'
+};
+
+/** Ordem do seletor do painel: a presencial, padrão, primeiro. */
+export const MODALIDADES_AULA: readonly ModalidadeAula[] = ['PRESENCIAL', 'ONLINE', 'DOMICILIAR'];
+
+/** Limite da observação da aula, o mesmo da API (`400` acima dele). */
+export const AULA_OBSERVACAO_MAX = 200;
+
+/**
+ * Corpo do `PATCH /aulas/{id}/detalhes` (carlessopilatesapi#276). Substitui os
+ * dois campos: `modalidade` é obrigatória, e a observação ausente ou em branco
+ * apaga a atual.
+ */
+export interface AulaDetalhesRequestDTO {
+  modalidade: ModalidadeAula;
+  observacao: string | null;
 }
 
 /** Confirmação da aula (carlessopilatesapi#275): o verde e o riscado da planilha da recepção. */

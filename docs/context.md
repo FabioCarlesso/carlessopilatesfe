@@ -470,6 +470,14 @@ O browser bloqueia requisições cross-origin de `localhost:4200` para `localhos
 
 A planilha da recepção virou uma terceira visão da agenda, e não uma tela nova: ela lê os mesmos dias, filtros e painel de ações, então não há como mostrar outra semana ou outro evento. É um componente próprio (`agenda-recepcao`) porque o SCSS da agenda já beira o orçamento de 8 kB. A capacidade por horário vem do relatório de ocupação porque a API não expõe a configuração; sem acesso a ele, a tela mostra só a contagem, em vez de fixar um 3 que o servidor pode mudar. A cor por fisio é atribuída pela ordem do id até existir a cor configurável (#337).
 
+### Modalidade e observação da aula (issue #335)
+
+A etiqueta só aparece fora do presencial, porque marcar todas as aulas apagaria o destaque que a planilha dava às exceções. A edição fica no painel da aula, e não num diálogo, porque são dois campos curtos e o painel já é onde a recepção mexe na aula. A modalidade não é herdada pela renovação do pacote: é a API quem cria as aulas novas, e ela começa todas como presenciais.
+
+### Quadro de recados (issue #336)
+
+O filtro por destinatário é feito no cliente sobre `GET /recados?data=`: a API, com `profissionalId`, devolve só os recados daquele fisio e esconde os gerais, que precisam aparecer em qualquer filtro. A lista do dia é pequena, então trazer tudo e filtrar não pesa. O quadro é um componente próprio porque o SCSS da agenda está no limite do orçamento, e o layout lado a lado mora no SCSS global `_agenda-recados.scss`, com a folha impressa fora do novo invólucro: o `@media print` só a encontra como filha direta de `app-agenda`. O `FINANCEIRO` não tem agenda, então o quadro também foi para o `/inicio`. Na semana, o dia do quadro é hoje se ela o contém (o caso normal da recepção) e o primeiro dia nas outras semanas. A aba Resolvidos mostra os 30 mais recentes, porque a rota não é paginada e a aba é consulta, não arquivo.
+
 ### Docker com Nginx
 A imagem Docker usa build multi-stage: `node:22-alpine3.24` instala dependências e executa `npm run build`; `nginx:1.27-alpine3.21` serve o conteúdo de `dist/carlessopilatesfe/browser`. A tag do estágio de build carrega a versão do Alpine porque as tags antigas deixam de ser atualizadas — a `node:22-alpine3.21` anterior parou no Node 22.21.1, abaixo do piso declarado em `engines`.
 

@@ -33,12 +33,16 @@ import {
   CalendarioStatus,
   DIAS_SEMANA_ABREVIADO,
   DIAS_SEMANA_EXTENSO,
+  etiquetaModalidade,
   hojeIso,
   intervaloDoPeriodo,
   mapearEventosComPaciente,
   montarGrade,
-  navegarPeriodo
+  navegarPeriodo,
+  temDetalhesAula
 } from '../../../shared/utils/calendario';
+import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
+import { diaDosRecados } from '../../../shared/utils/recados';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 
 /** Contadores do período, sobre os eventos que o próprio período trouxe. */
@@ -71,7 +75,7 @@ export interface ProfissionalAgendaComissao {
  */
 @Component({
   selector: 'app-profissional-agenda',
-  imports: [CurrencyPipe, RouterLink, BreadcrumbComponent, CarregandoComponent, BloqueioDialogComponent],
+  imports: [CurrencyPipe, RouterLink, BreadcrumbComponent, CarregandoComponent, BloqueioDialogComponent, QuadroRecadosComponent],
   templateUrl: './profissional-agenda.component.html',
   styleUrl: './profissional-agenda.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -337,6 +341,15 @@ export class ProfissionalAgendaComponent implements OnInit {
   }
 
   readonly descreverBloqueio = descreverBloqueio;
+  /** Etiqueta da modalidade que foge do presencial (issue #335). */
+  readonly etiquetaModalidade = etiquetaModalidade;
+  readonly temDetalhes = temDetalhesAula;
+
+  /** Dia do quadro de recados (issue #336): hoje, se a semana exibida o contém, senão o primeiro dia dela. */
+  get dataDosRecados(): string {
+    const { inicio, fim } = intervaloDoPeriodo('semanal', this.referencia);
+    return diaDosRecados(inicio, fim, this.hoje);
+  }
 
   abrirNovoBloqueio(): void {
     this.bloqueioDialog = {

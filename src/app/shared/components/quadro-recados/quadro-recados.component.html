@@ -1,0 +1,163 @@
+<section class="quadro" aria-labelledby="quadroRecadosTitulo">
+  <!-- Recolhível (issue #336): no celular o quadro fica abaixo da agenda e não
+  deve empurrá-la para baixo quando ninguém precisa dele. -->
+  <button type="button" class="quadro__toggle" [attr.aria-expanded]="aberto()" aria-controls="quadroRecadosCorpo"
+    (click)="alternar()">
+    <h2 id="quadroRecadosTitulo" class="quadro__titulo">Recados</h2>
+    <span class="quadro__contador" [attr.aria-label]="abertosFiltrados().length + ' recados abertos'">
+      {{ abertosFiltrados().length }}
+    </span>
+    <span class="quadro__caret" aria-hidden="true">{{ aberto() ? '▾' : '▸' }}</span>
+  </button>
+
+  @if (aberto()) {
+    <div id="quadroRecadosCorpo" class="quadro__corpo">
+      <div class="quadro__barra">
+        <div class="quadro__abas" role="group" aria-label="Situação dos recados">
+          <button type="button" class="btn btn-sm" [class.btn-primary]="aba() === 'abertos'"
+            [class.btn-outline]="aba() !== 'abertos'" [attr.aria-pressed]="aba() === 'abertos'"
+            (click)="mudarAba('abertos')">Do dia {{ diaLabel() }}</button>
+          <button type="button" class="btn btn-sm" [class.btn-primary]="aba() === 'resolvidos'"
+            [class.btn-outline]="aba() !== 'resolvidos'" [attr.aria-pressed]="aba() === 'resolvidos'"
+            (click)="mudarAba('resolvidos')">Resolvidos</button>
+        </div>
+        <select id="quadroRecadosFiltro" class="form-control quadro__filtro" aria-label="Destinatário" [ngModel]="filtro()"
+          (ngModelChange)="filtro.set($event)">
+          <option [ngValue]="'todos'">Todos</option>
+          <option [ngValue]="'geral'">Geral</option>
+          @for (profissional of listaProfissionais(); track profissional.id) {
+            <option [ngValue]="profissional.id">{{ profissional.nome }}</option>
+          }
+        </select>
+      </div>
+
+      @if (erro(); as mensagem) {
+        <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+      }
+
+      @if (aba() === 'abertos') {
+        @if (carregando()) {
+          <p class="quadro__vazio" role="status">Carregando recados…</p>
+        } @else {
+          <ul class="quadro__lista">
+            @for (recado of abertosFiltrados(); track recado.id) {
+              <ng-container *ngTemplateOutlet="item; context: { $implicit: recado }" />
+            } @empty {
+              <li class="quadro__vazio">Nenhum recado aberto para o dia.</li>
+            }
+          </ul>
+        }
+        @if (!formularioAberto()) {
+          <button type="button" class="btn btn-outline btn-sm quadro__novo" (click)="novo()">Novo recado</button>
+        }
+      } @else {
+        <ul class="quadro__lista">
+          @for (recado of resolvidosFiltrados(); track recado.id) {
+            <ng-container *ngTemplateOutlet="item; context: { $implicit: recado }" />
+          } @empty {
+            <li class="quadro__vazio">{{ resolvidos() === null ? 'Carregando…' : 'Nenhum recado resolvido.' }}</li>
+          }
+        </ul>
+      }
+
+      @if (formularioAberto()) {
+        <form class="quadro__form" (ngSubmit)="salvar()" [attr.aria-label]="editandoId() ? 'Editar recado' : 'Novo recado'">
+          <fieldset class="quadro__campos" [disabled]="salvando()">
+            <div class="form-group">
+              <label for="recadoTexto">Recado *</label>
+              <textarea id="recadoTexto" class="form-control" name="texto" rows="2" required
+                [maxlength]="textoMax" placeholder="Ex.: Gabi retorna 09/12" aria-describedby="recadoTextoContador"
+                [ngModel]="texto()" (ngModelChange)="texto.set($event)"></textarea>
+              <span id="recadoTextoContador" class="quadro__contagem">{{ texto().length }}/{{ textoMax }}</span>
+            </div>
+            <div class="form-group">
+              <label for="recadoDestinatario">Para</label>
+              <select id="recadoDestinatario" class="form-control" name="destinatario"
+                [ngModel]="destinatarioId()" (ngModelChange)="destinatarioId.set($event)">
+                <option [ngValue]="null">Geral (toda a equipe)</option>
+                @for (profissional of listaProfissionais(); track profissional.id) {
+                  <option [ngValue]="profissional.id">{{ profissional.nome }}</option>
+                }
+              </select>
+            </div>
+            <div class="form-group quadro__paciente">
+              <label for="recadoPaciente">Paciente (opcional)</label>
+              @if (paciente(); as escolhido) {
+                <span class="quadro__paciente-escolhido">
+                  {{ escolhido.nome }}
+                  <button type="button" class="btn btn-outline btn-sm" [attr.aria-label]="'Remover paciente ' + escolhido.nome"
+                    (click)="removerPaciente()">Remover</button>
+                </span>
+              } @else {
+                <input id="recadoPaciente" type="search" class="form-control" name="buscaPaciente" autocomplete="off"
+                  placeholder="Digite o nome" aria-controls="recadoPacienteSugestoes"
+                  [ngModel]="buscaPaciente()" (ngModelChange)="digitarPaciente($event)" />
+                @if (sugestoes().length > 0) {
+                  <ul id="recadoPacienteSugestoes" class="quadro__sugestoes" aria-label="Pacientes encontrados">
+                    @for (sugestao of sugestoes(); track sugestao.id) {
+                      <li><button type="button" class="quadro__sugestao" (click)="escolherPaciente(sugestao)">{{ sugestao.nome }}</button></li>
+                    }
+                  </ul>
+                }
+              }
+            </div>
+            <div class="form-group">
+              <label for="recadoLembrete">Lembrar a partir de (opcional)</label>
+              <input id="recadoLembrete" type="date" class="form-control" name="lembrete"
+                [ngModel]="lembrete()" (ngModelChange)="lembrete.set($event)" />
+            </div>
+          </fieldset>
+          @if (erroFormulario(); as mensagem) {
+            <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+          }
+          <div class="quadro__acoes">
+            <button type="submit" class="btn btn-primary btn-sm" [disabled]="!textoValido() || salvando()">
+              {{ salvando() ? 'Salvando…' : editandoId() ? 'Salvar recado' : 'Adicionar recado' }}
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="salvando()" (click)="fecharFormulario()">Cancelar</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+</section>
+
+<ng-template #item let-recado>
+  <li class="quadro__item" [class.quadro__item--resolvido]="recado.resolvido">
+    <p class="quadro__texto">{{ recado.texto }}</p>
+    <p class="quadro__meta">
+      <span>{{ recado.profissionalNome ? 'Para ' + recado.profissionalNome : 'Geral' }}</span>
+      @if (recado.pacienteId) {
+        <a [routerLink]="['/pacientes', recado.pacienteId]">{{ recado.pacienteNome }}</a>
+      }
+      @if (recado.dataLembrete) {
+        <span>Lembrete {{ lembreteLabel(recado) }}</span>
+      }
+    </p>
+    <p class="quadro__autoria">Por {{ autoria(recado.criadoPor, recado.dataCriacao) }}</p>
+    @if (recado.resolvido) {
+      <p class="quadro__autoria">Resolvido por {{ autoria(recado.resolvidoPor, recado.resolvidoEm) }}</p>
+    }
+    <div class="quadro__acoes" role="group" [attr.aria-label]="'Ações do recado ' + recado.texto">
+      @if (confirmandoExclusaoId() === recado.id) {
+        <span class="quadro__pergunta">Excluir o recado?</span>
+        <button type="button" class="btn btn-danger btn-sm" (click)="excluir(recado)">Excluir</button>
+        <button type="button" class="btn btn-outline btn-sm" (click)="cancelarExclusao()">Cancelar</button>
+      } @else {
+        @if (recado.resolvido) {
+          <button type="button" class="btn btn-outline btn-sm" [disabled]="processandoId() !== null"
+            (click)="reabrir(recado)">Reabrir</button>
+        } @else {
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="processandoId() !== null"
+            (click)="resolver(recado)">Resolver</button>
+        }
+        <button type="button" class="btn btn-outline btn-sm" [disabled]="processandoId() !== null"
+          (click)="editar(recado)">Editar</button>
+        @if (podeExcluir(recado)) {
+          <button type="button" class="btn btn-outline btn-sm" [disabled]="processandoId() !== null"
+            (click)="pedirExclusao(recado)">Excluir</button>
+        }
+      }
+    </div>
+  </li>
+</ng-template>

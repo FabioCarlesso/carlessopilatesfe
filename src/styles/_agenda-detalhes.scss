@@ -1,0 +1,64 @@
+/* ---------------------------------------------------------------------------
+   Modalidade e observação da aula na agenda (issue #335)
+   Global pelo mesmo motivo de `_agenda-confirmacao.scss`: as marcas se repetem
+   nas visões da agenda, na agenda do profissional e na folha impressa, e o SCSS
+   da agenda está no limite do orçamento por componente. A aula presencial sem
+   observação não ganha marca nenhuma: o chip continua igual ao de antes.
+   --------------------------------------------------------------------------- */
+
+/* "ONLINE", "DOMICILIAR": texto, e não só ícone ou cor (WCAG 1.4.1). */
+.evento-modalidade {
+  flex: none;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* A observação truncada no chip; a inteira está no `title`, na descrição
+   acessível e no painel. */
+.evento-observacao {
+  min-width: 0;
+  max-width: 14ch;
+  overflow: hidden;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.badge-modalidade {
+  margin-left: var(--sp-1);
+}
+
+.detalhe-observacao {
+  overflow-wrap: anywhere;
+}
+
+/* Chip da grade com modalidade ou observação: os dois vão para uma segunda
+   linha. Na mesma linha do nome, a etiqueta (que não encolhe) deixava o nome
+   com 4px numa coluna de 136px — a recepção não via quem era o paciente. */
+.evento--detalhes {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* Base zero: com `flex-wrap`, o nome inteiro como base empurraria o "2/8"
+   para a linha de baixo em vez de cortar o nome com reticências. */
+.evento--detalhes .evento-titulo {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.evento-detalhes {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Na linha própria, a observação usa a largura que sobrar da etiqueta. */
+.evento-detalhes .evento-observacao {
+  flex: 1 1 0;
+  max-width: none;
+}

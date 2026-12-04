@@ -1,0 +1,30 @@
+<form class="aula-detalhes" (ngSubmit)="salvar()" aria-label="Modalidade e observação da aula">
+  <fieldset class="aula-detalhes__campos" [disabled]="processando()">
+    <div class="form-group">
+      <label for="aulaModalidade">Modalidade</label>
+      <select id="aulaModalidade" class="form-control" name="modalidade"
+        [ngModel]="modalidadeRascunho()" (ngModelChange)="modalidadeRascunho.set($event)">
+        @for (opcao of opcoes; track opcao.valor) {
+          <option [ngValue]="opcao.valor">{{ opcao.rotulo }}</option>
+        }
+      </select>
+    </div>
+    <div class="form-group aula-detalhes__observacao">
+      <label for="aulaObservacao">Observação (opcional)</label>
+      <textarea id="aulaObservacao" class="form-control" name="observacao" rows="2"
+        [maxlength]="observacaoMax" placeholder="Ex.: 09/12 apenas" aria-describedby="aulaObservacaoContador"
+        [class.is-invalid]="observacaoLonga()"
+        [ngModel]="observacaoRascunho()" (ngModelChange)="observacaoRascunho.set($event)"></textarea>
+      <span id="aulaObservacaoContador" class="aula-detalhes__contador" [class.aula-detalhes__contador--erro]="observacaoLonga()">
+        {{ tamanhoObservacao() }}/{{ observacaoMax }}
+        @if (observacaoLonga()) { · máximo de {{ observacaoMax }} caracteres }
+      </span>
+    </div>
+  </fieldset>
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger" role="alert">{{ mensagem }}</div>
+  }
+  <button type="submit" class="btn btn-outline btn-sm" [disabled]="!alterado() || observacaoLonga() || processando()">
+    {{ processando() ? 'Salvando…' : 'Salvar modalidade e observação' }}
+  </button>
+</form>

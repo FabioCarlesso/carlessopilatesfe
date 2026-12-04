@@ -1,3 +1,6 @@
+import { RecadoService } from '../../../core/services/recado.service';
+import { ProfissionalService } from '../../../core/services/profissional.service';
+import { ProfissionalPage } from '../../../core/models/profissional';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NEVER, of, throwError } from 'rxjs';
@@ -35,11 +38,18 @@ describe('DashboardComponent', () => {
   let fixture: ComponentFixture<DashboardComponent>;
   let serviceSpy: jasmine.SpyObj<DashboardService>;
   let authServiceSpy: jasmine.SpyObj<AuthService>;
+  let recadoSpy: jasmine.SpyObj<RecadoService>;
+  let profissionalSpy: jasmine.SpyObj<ProfissionalService>;
 
   beforeEach(async () => {
     serviceSpy = jasmine.createSpyObj('DashboardService', ['resumo']);
     serviceSpy.resumo.and.returnValue(of(mockResumo));
-    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAdmin', 'hasAnyRole']);
+    authServiceSpy = jasmine.createSpyObj('AuthService', ['isAdmin', 'hasAnyRole', 'getCurrentUser']);
+    authServiceSpy.getCurrentUser.and.returnValue(null);
+    recadoSpy = jasmine.createSpyObj('RecadoService', ['listar']);
+    recadoSpy.listar.and.returnValue(of([]));
+    profissionalSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
+    profissionalSpy.listar.and.returnValue(of({ content: [] } as unknown as ProfissionalPage));
     authServiceSpy.isAdmin.and.returnValue(true);
     authServiceSpy.hasAnyRole.and.returnValue(true);
 
@@ -48,6 +58,8 @@ describe('DashboardComponent', () => {
       providers: [
         { provide: DashboardService, useValue: serviceSpy },
         { provide: AuthService, useValue: authServiceSpy },
+        { provide: RecadoService, useValue: recadoSpy },
+        { provide: ProfissionalService, useValue: profissionalSpy },
         provideLocalePtBr()
       ]
     }).compileComponents();
@@ -240,5 +252,19 @@ describe('DashboardComponent', () => {
     expect(component.erro).toBe('Erro ao carregar indicadores do sistema.');
     expect(component.loading).toBeFalse();
     expect(component.resumo).toBeNull();
+  });
+
+  describe('quadro de recados (issue #336)', () => {
+    it('should show the board of today to the team, including the financial role', () => {
+      expect(fixture.nativeElement.querySelector('app-quadro-recados')).not.toBeNull();
+      expect(recadoSpy.listar).toHaveBeenCalledWith({ data: component.hoje });
+    });
+
+    it('should hide the board without a team role', () => {
+      authServiceSpy.hasAnyRole.and.returnValue(false);
+      const outro = TestBed.createComponent(DashboardComponent);
+      outro.detectChanges();
+      expect(outro.nativeElement.querySelector('app-quadro-recados')).toBeNull();
+    });
   });
 });

@@ -12,6 +12,8 @@ import {
   navegarPeriodo,
   ordenarEventos,
   posicaoNoPacote,
+  etiquetaModalidade,
+  temDetalhesAula,
   rotuloNaoVem,
   somarDias,
   diasEntre,
@@ -278,6 +280,43 @@ describe('calendario', () => {
       expect(posicaoNoPacote({ numeroNoPacote: 0, aulasPacote: 4 })).toBeNull();
       expect(posicaoNoPacote({ numeroNoPacote: 3, aulasPacote: 4 })).toBe('3/4');
       expect(rotuloNaoVem(null)).toBe('Não vem');
+    });
+  });
+
+  describe('modalidade e observação da aula (issue #335)', () => {
+    it('should carry the modality and the note, and describe both', () => {
+      const [evento] = mapearEventosComPaciente([], [aula({
+        id: 1, data: '2026-12-09', horario: '08:00:00', modalidade: 'ONLINE', observacao: ' 09/12 apenas '
+      })]);
+      expect(evento.modalidade).toBe('ONLINE');
+      expect(evento.observacao).toBe('09/12 apenas');
+      expect(evento.descricao).toContain('online');
+      expect(evento.descricao).toContain('obs.: 09/12 apenas');
+    });
+
+    it('should keep the presencial class without label nor note, as before', () => {
+      const [antes] = mapearEventosComPaciente([], [aula({ id: 1, data: '2026-12-09', horario: '08:00:00' })]);
+      const [depois] = mapearEventosComPaciente([], [aula({
+        id: 1, data: '2026-12-09', horario: '08:00:00', modalidade: 'PRESENCIAL', observacao: '   '
+      })]);
+      expect(antes.modalidade).toBe('PRESENCIAL');
+      expect(depois.observacao).toBeNull();
+      expect(depois.descricao).toBe(antes.descricao);
+    });
+
+    it('should label only the modality that is not presencial', () => {
+      expect(etiquetaModalidade('PRESENCIAL')).toBeNull();
+      expect(etiquetaModalidade(null)).toBeNull();
+      expect(etiquetaModalidade(undefined)).toBeNull();
+      expect(etiquetaModalidade('ONLINE')).toBe('Online');
+      expect(etiquetaModalidade('DOMICILIAR')).toBe('Domiciliar');
+    });
+
+    it('should flag the second chip line only for non-presencial modality or a note', () => {
+      expect(temDetalhesAula({ modalidade: 'PRESENCIAL', observacao: null })).toBeFalse();
+      expect(temDetalhesAula({ modalidade: undefined, observacao: '' })).toBeFalse();
+      expect(temDetalhesAula({ modalidade: 'ONLINE', observacao: null })).toBeTrue();
+      expect(temDetalhesAula({ modalidade: 'PRESENCIAL', observacao: '09/12 apenas' })).toBeTrue();
     });
   });
 
