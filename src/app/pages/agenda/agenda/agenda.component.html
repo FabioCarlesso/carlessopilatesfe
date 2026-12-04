@@ -125,6 +125,11 @@ daqui. Trocar de período, sim, busca de novo — a coleção é do período. --
 leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
 <p class="calendario-resumo" role="status">{{ resumoPeriodo }}</p>
 
+<!-- Agenda e quadro de recados (issue #336): lado a lado no desktop, o quadro
+abaixo no celular. A folha impressa fica fora deste bloco, como filha direta do
+componente: é por isso que o `@media print` a encontra. -->
+<div class="agenda-corpo" [class.agenda-corpo--recados]="quadroRecadosVisivel">
+<div class="agenda-principal">
 @if (loading) {
   <app-carregando />
 }
@@ -237,7 +242,26 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
             </div>
           }
         }
+        <!-- Modalidade e observação (issue #335): só leitura para quem não edita. -->
+        @if (evento.origem === 'AULA' && !podeEditarDetalhes) {
+          <div class="detail-item" data-testid="detalhe-modalidade">
+            <span class="label">Modalidade</span>
+            <span>{{ modalidadeLabel[evento.modalidade ?? 'PRESENCIAL'] }}</span>
+          </div>
+          @if (evento.observacao) {
+            <div class="detail-item">
+              <span class="label">Observação</span>
+              <span class="detalhe-observacao">{{ evento.observacao }}</span>
+            </div>
+          }
+        }
       </div>
+
+      <!-- Modalidade e observação editáveis pelos papéis da agenda (issue #335). -->
+      @if (podeEditarDetalhes) {
+        <app-aula-detalhes-form [aulaId]="evento.id" [modalidade]="evento.modalidade ?? 'PRESENCIAL'"
+          [observacao]="evento.observacao ?? null" (salvo)="aoSalvarDetalhes()" />
+      }
 
       <!-- Aula reservada (issue #321): o horário é do paciente ausente; para atendê-lo, a recepção converte a aula. -->
       @if (evento.reservada) {
@@ -367,6 +391,13 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                   @if (evento.reposicao) {
                     <span class="evento-reposicao" aria-hidden="true">Reposição</span>
                   }
+                  <!-- Modalidade e observação (issue #335): a frase inteira está no aria-label e no title. -->
+                  @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                    <span class="evento-modalidade" aria-hidden="true">{{ etiqueta }}</span>
+                  }
+                  @if (evento.observacao) {
+                    <span class="evento-observacao" aria-hidden="true">{{ evento.observacao }}</span>
+                  }
                   @if (evento.feriado) {
                     <span class="evento-feriado" aria-hidden="true">Feriado</span>
                   }
@@ -440,6 +471,12 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
               @if (evento.reposicao) {
                 <span class="badge badge--info badge-reposicao">Reposição</span>
               }
+              @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                <span class="badge badge--info badge-modalidade">{{ etiqueta }}</span>
+              }
+              @if (evento.observacao) {
+                <span class="evento-observacao">{{ evento.observacao }}</span>
+              }
               @if (evento.atendimento; as situacao) {
                 <span [class]="situacaoClasse[situacao]">{{ situacaoLabel[situacao] }}</span>
               }
@@ -461,6 +498,15 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
   </div>
   }
 
+}
+</div>
+@if (quadroRecadosVisivel) {
+  <app-quadro-recados class="agenda-recados" [data]="dataDosRecados" [profissionais]="profissionais"
+    [profissionalInicial]="profissionalDosRecados" />
+}
+</div>
+
+@if (!loading && !erro) {
   <!-- Folha impressa (issue #291). Fica sempre no DOM e só aparece no
   `@media print`, onde todo o resto da tela some — assim o Ctrl+P do navegador
   imprime o mesmo que o botão. `aria-hidden` porque na tela ela nunca é
@@ -521,6 +567,12 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                         @if (evento.reposicao) {
                           <span class="impressao-detalhe">Reposição</span>
                         }
+                        @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                          <span class="impressao-detalhe">{{ etiqueta }}</span>
+                        }
+                        @if (evento.observacao) {
+                          <span class="impressao-detalhe">{{ evento.observacao }}</span>
+                        }
                         @if (evento.feriado) {
                           <span class="impressao-detalhe impressao-feriado">Feriado</span>
                         }
@@ -577,6 +629,12 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                     }
                     @if (evento.reposicao) {
                       (Reposição)
+                    }
+                    @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                      ({{ etiqueta }})
+                    }
+                    @if (evento.observacao) {
+                      <span class="impressao-detalhe">{{ evento.observacao }}</span>
                     }
                   </td>
                   <td>

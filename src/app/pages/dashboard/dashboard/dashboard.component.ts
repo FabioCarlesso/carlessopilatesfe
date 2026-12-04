@@ -9,10 +9,12 @@ import { AuthService } from '../../../core/services/auth.service';
 import { GraficoProporcaoComponent } from '../../../shared/components/grafico-proporcao/grafico-proporcao.component';
 import { SegmentoProporcao } from '../../../shared/utils/grafico-proporcao';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
+import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
+import { hojeIso } from '../../../shared/utils/calendario';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, CurrencyPipe, DatePipe, GraficoProporcaoComponent, CarregandoComponent],
+  imports: [RouterLink, CurrencyPipe, DatePipe, GraficoProporcaoComponent, CarregandoComponent, QuadroRecadosComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -33,6 +35,8 @@ export class DashboardComponent implements OnInit {
   segmentosAulas: SegmentoProporcao[] = [];
   segmentosPacientes: SegmentoProporcao[] = [];
   readonly papeis = PAPEIS;
+  /** Dia do quadro de recados: o início mostra os recados de hoje. */
+  readonly hoje = hojeIso();
 
   constructor(
     private service: DashboardService,

@@ -5,6 +5,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { AulaResponseDTO } from '../../../core/models/plano';
 import {
+  ProfissionalPage,
   ProfissionalPagamentoRelatorioDTO,
   ProfissionalResponseDTO
 } from '../../../core/models/profissional';
@@ -12,6 +13,8 @@ import { SessaoResponseDTO } from '../../../core/models/sessao';
 import { AulaService } from '../../../core/services/aula.service';
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
+import { RecadoService } from '../../../core/services/recado.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { isOnPush } from '../../../../testing/onpush';
 import { ProfissionalAgendaComponent } from './profissional-agenda.component';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
@@ -111,6 +114,7 @@ describe('ProfissionalAgendaComponent', () => {
   let profissionalServiceSpy: jasmine.SpyObj<ProfissionalService>;
   let sessaoServiceSpy: jasmine.SpyObj<SessaoService>;
   let aulaServiceSpy: jasmine.SpyObj<AulaService>;
+  let recadoServiceSpy: jasmine.SpyObj<RecadoService>;
   let bloqueioServiceSpy: jasmine.SpyObj<BloqueioAgendaService>;
 
   async function setup(opcoes: {
@@ -122,7 +126,10 @@ describe('ProfissionalAgendaComponent', () => {
     erroSessoes?: HttpErrorResponse;
     erroComissao?: HttpErrorResponse;
   } = {}) {
-    profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['buscar', 'relatorioPagamento']);
+    profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['buscar', 'relatorioPagamento', 'listar']);
+    profissionalServiceSpy.listar.and.returnValue(of({ content: [profissional] } as unknown as ProfissionalPage));
+    recadoServiceSpy = jasmine.createSpyObj('RecadoService', ['listar']);
+    recadoServiceSpy.listar.and.returnValue(of([]));
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo']);
     aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo']);
     bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
@@ -153,6 +160,9 @@ describe('ProfissionalAgendaComponent', () => {
         { provide: SessaoService, useValue: sessaoServiceSpy },
         { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
         { provide: AulaService, useValue: aulaServiceSpy },
+        // O quadro de recados (issue #336) fica abaixo da agenda.
+        { provide: RecadoService, useValue: recadoServiceSpy },
+        { provide: AuthService, useValue: { getCurrentUser: () => null, hasAnyRole: () => true } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: opcoes.id ?? '3' }) } } }
       ]
     }).compileComponents();
@@ -416,5 +426,14 @@ describe('ProfissionalAgendaComponent', () => {
     expect(component.erro).toBe('Identificador inválido.');
     expect(profissionalServiceSpy.buscar).not.toHaveBeenCalled();
     expect(sessaoServiceSpy.listarPorPeriodo).not.toHaveBeenCalled();
+  });
+
+  describe('quadro de recados (issue #336)', () => {
+    it('should show the board filtered on the professional, on today when the week contains it', async () => {
+      await setup();
+      const quadro = (fixture.nativeElement as HTMLElement).querySelector('app-quadro-recados');
+      expect(quadro).not.toBeNull();
+      expect(recadoServiceSpy.listar).toHaveBeenCalledWith({ data: component.hoje });
+    });
   });
 });

@@ -28,7 +28,7 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | Caminho                 | Função                                      |
 |-------------------------|---------------------------------------------|
 | `/`                     | Landing pública de produto (**sem autenticação**); com sessão ativa, redireciona para a página inicial: `/agenda` para `PROFISSIONAL` sem `ADMIN`, `/inicio` para os demais (issue #312) |
-| `/inicio`               | Dashboard inicial com indicadores do sistema |
+| `/inicio`               | Dashboard inicial com indicadores do sistema e o quadro de recados de hoje para a equipe (issue #336) |
 | `/agenda`               | Página inicial de quem só atende, já filtrada no profissional vinculado ao usuário (issue #312). Agenda geral do estúdio: aulas e atendimentos de todos os pacientes no período, com visões semanal e diária, situação do atendimento da aula e a ação Atender / Evoluir para _clínica_ (_agenda_) |
 | `/agenda/confirmacoes`  | Confirmações das aulas de hoje e do próximo dia útil, com WhatsApp, Confirmar, Não vem e Desfazer, e as reposições pendentes (issue #334) (_confirmação_) |
 | `/lista-espera`         | Fila de interessados por dia da semana e faixa de horário, em ordem de chegada, com conversão em sessão e remoção (_agenda_) |

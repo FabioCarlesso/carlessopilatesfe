@@ -3,7 +3,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { AtendimentoRequestDTO, AtendimentoResponseDTO } from '../models/atendimento';
 import { EvolucaoSessaoResponseDTO } from '../models/evolucao-sessao';
-import { AulaResponseDTO, ConfirmacaoAulaRequestDTO, ConversaoReservaResponseDTO } from '../models/plano';
+import {
+  AulaDetalhesRequestDTO,
+  AulaResponseDTO,
+  ConfirmacaoAulaRequestDTO,
+  ConversaoReservaResponseDTO
+} from '../models/plano';
 import { SessaoApiResponseDTO, sessaoDaApi } from './sessao.service';
 import { Page } from '../models/common';
 import { buscarTodasAsPaginas, paramsPaginaHistorico } from '../models/paginacao';
@@ -118,6 +123,20 @@ export class AulaService {
     const observacao = dto.observacao?.trim();
     if (observacao) corpo.observacao = observacao;
     return this.http.patch<AulaResponseDTO>(`${this.apiUrl}/aulas/${aulaId}/confirmacao`, corpo);
+  }
+
+  /**
+   * Modalidade e observação da aula (issue #335, carlessopilatesapi#276). Os
+   * papéis da agenda editam, em qualquer estado da aula. A observação vai
+   * aparada e, vazia, como `null`: o corpo substitui os dois campos, e é assim
+   * que a observação é apagada.
+   */
+  atualizarDetalhes(aulaId: number, dto: AulaDetalhesRequestDTO): Observable<AulaResponseDTO> {
+    const observacao = dto.observacao?.trim() || null;
+    return this.http.patch<AulaResponseDTO>(`${this.apiUrl}/aulas/${aulaId}/detalhes`, {
+      modalidade: dto.modalidade,
+      observacao
+    });
   }
 
   /**

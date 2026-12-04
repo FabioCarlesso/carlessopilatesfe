@@ -1,4 +1,10 @@
-import { AulaResponseDTO, DesfechoAusencia, StatusConfirmacao } from '../../core/models/plano';
+import {
+  AulaResponseDTO,
+  DesfechoAusencia,
+  MODALIDADE_AULA_LABEL,
+  ModalidadeAula,
+  StatusConfirmacao
+} from '../../core/models/plano';
 import { normalizarHora } from './hora';
 import { SITUACAO_ATENDIMENTO_LABEL, SituacaoAtendimento, situacaoAtendimento } from './atendimento';
 import {
@@ -166,6 +172,14 @@ export interface CalendarioEvento {
   reposicao?: boolean;
   /** "1/4": a posição da aula no pacote; `null` sem os dois números. */
   posicaoPacote?: string | null;
+  /**
+   * Modalidade da aula (issue #335): `PRESENCIAL` (o padrão, sem etiqueta no
+   * chip), `ONLINE` ou `DOMICILIAR`. Ausente na sessão e com a API anterior à
+   * carlessopilatesapi#276, o que vale `PRESENCIAL`.
+   */
+  modalidade?: ModalidadeAula | null;
+  /** Observação curta da aula; truncada no chip, inteira no `title` e no painel. */
+  observacao?: string | null;
 }
 
 export interface CalendarioDia {
@@ -307,6 +321,10 @@ function descrever(evento: Omit<CalendarioEvento, 'descricao'>): string {
   if (evento.confirmacao === 'CONFIRMADA') partes.push('confirmada');
   if (evento.reposicao) partes.push('reposição');
   if (evento.posicaoPacote) partes.push(`aula ${evento.posicaoPacote.replace('/', ' de ')} do pacote`);
+  // A etiqueta da modalidade e a observação truncada também são `aria-hidden` (issue #335).
+  const etiqueta = etiquetaModalidade(evento.modalidade);
+  if (etiqueta) partes.push(etiqueta.toLowerCase());
+  if (evento.observacao) partes.push(`obs.: ${evento.observacao}`);
   return `${formatarDiaExtenso(evento.dia)}, ${partes.join(', ')}`;
 }
 
@@ -345,6 +363,15 @@ export const AULA_FERIADO_STATUS_LABEL = 'Realizada (feriado)';
 
 /** Situação por extenso da aula reservada pela ausência do paciente (issue #321). */
 export const AULA_RESERVADA_STATUS_LABEL = 'Reservada (ausência do paciente)';
+
+/**
+ * Etiqueta da modalidade no chip (issue #335): só a que foge do padrão. A aula
+ * presencial — quase todas — fica com o chip igual ao de antes.
+ */
+export function etiquetaModalidade(modalidade: ModalidadeAula | null | undefined): string | null {
+  if (!modalidade || modalidade === 'PRESENCIAL') return null;
+  return MODALIDADE_AULA_LABEL[modalidade] ?? modalidade;
+}
 
 /** Situação por extenso da aula "Não vem" (issue #334), com o desfecho. */
 export function rotuloNaoVem(desfecho: DesfechoAusencia | null): string {
@@ -403,7 +430,9 @@ function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEv
     confirmacaoPor: aula.confirmacaoPor ?? null,
     confirmacaoEm: aula.confirmacaoEm ?? null,
     reposicao: aula.reposicao === true,
-    posicaoPacote: posicaoNoPacote(aula)
+    posicaoPacote: posicaoNoPacote(aula),
+    modalidade: aula.modalidade ?? 'PRESENCIAL',
+    observacao: aula.observacao?.trim() || null
   };
   return { ...base, descricao: descrever(base) };
 }

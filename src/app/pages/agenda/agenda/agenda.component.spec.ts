@@ -18,6 +18,7 @@ import { isOnPush } from '../../../../testing/onpush';
 import { ocorrenciasDe } from '../../../../testing/bloqueios';
 import { RelatorioOcupacaoDTO } from '../../../core/models/relatorio-ocupacao';
 import { RelatorioService } from '../../../core/services/relatorio.service';
+import { RecadoService } from '../../../core/services/recado.service';
 import {
   AgendaComponent,
   CHAVE_VISAO_AGENDA,
@@ -135,6 +136,7 @@ describe('AgendaComponent', () => {
   let profissionalServiceSpy: jasmine.SpyObj<ProfissionalService>;
   let bloqueioServiceSpy: jasmine.SpyObj<BloqueioAgendaService>;
   let listaEsperaServiceSpy: jasmine.SpyObj<ListaEsperaService>;
+  let recadoServiceSpy: jasmine.SpyObj<RecadoService>;
 
   async function setup(opcoes: {
     sessoes?: SessaoResponseDTO[];
@@ -154,7 +156,9 @@ describe('AgendaComponent', () => {
     localStorage.removeItem(CHAVE_VISAO_AGENDA);
     if (opcoes.visaoGravada !== undefined) localStorage.setItem(CHAVE_VISAO_AGENDA, opcoes.visaoGravada);
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
-    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar']);
+    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar', 'atualizarDetalhes']);
+    recadoServiceSpy = jasmine.createSpyObj('RecadoService', ['listar']);
+    recadoServiceSpy.listar.and.returnValue(of([]));
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
     bloqueioServiceSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarPorPeriodo', 'listarOcorrencias']);
     listaEsperaServiceSpy = jasmine.createSpyObj('ListaEsperaService', ['listar']);
@@ -186,6 +190,8 @@ describe('AgendaComponent', () => {
         { provide: ProfissionalService, useValue: profissionalServiceSpy },
         { provide: BloqueioAgendaService, useValue: bloqueioServiceSpy },
         { provide: ListaEsperaService, useValue: listaEsperaServiceSpy },
+        // O quadro de recados (issue #336) vive dentro da agenda.
+        { provide: RecadoService, useValue: recadoServiceSpy },
         {
           provide: RelatorioService,
           useValue: { relatorioOcupacao: () => of({ capacidadePorHorario: 3 } as RelatorioOcupacaoDTO) }
@@ -195,7 +201,8 @@ describe('AgendaComponent', () => {
           useValue: {
             hasAnyRole: (aceitos: readonly UserRole[]) => aceitos.some(papel => papeis.includes(papel)),
             getCurrentUserRoles: () => papeis,
-            getProfissionalVinculadoId: () => opcoes.profissionalVinculadoId ?? null
+            getProfissionalVinculadoId: () => opcoes.profissionalVinculadoId ?? null,
+            getCurrentUser: () => ({ id: 1, name: 'Teste', email: 'teste@x.com', roles: papeis })
           }
         }
       ]
@@ -1455,6 +1462,82 @@ describe('AgendaComponent', () => {
       abrir(40);
       expect(todos('[data-testid="detalhe-confirmacao"]').length).toBe(0);
       expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
+    });
+  });
+
+  describe('modalidade e observação (issue #335)', () => {
+    const online = aula({
+      id: 41, data: '2026-05-20', horario: '08:00:00', pacienteNome: 'Raquel', modalidade: 'ONLINE', observacao: '09/12 apenas'
+    });
+    const presencial = aula({ id: 42, data: '2026-05-21', horario: '09:00:00', pacienteNome: 'Paula' });
+
+    function abrir(aulaId: number): void {
+      const indice = component.eventos.filter(e => e.origem === 'AULA').findIndex(e => e.id === aulaId);
+      todos('.calendario-grade .evento-aula')[indice].click();
+      fixture.detectChanges();
+    }
+
+    it('should show the modality label and the truncated note in the chip, with the full text in the title', async () => {
+      await setup({ sessoes: [], aulas: [online, presencial], papeis: ['RECEPCAO'] });
+      const [chipOnline, chipPresencial] = todos('.calendario-grade .evento-aula');
+      expect(chipOnline.querySelector('.evento-modalidade')?.textContent?.trim()).toBe('Online');
+      expect(chipOnline.querySelector('.evento-observacao')?.textContent?.trim()).toBe('09/12 apenas');
+      expect(chipOnline.getAttribute('title')).toContain('obs.: 09/12 apenas');
+      expect(chipPresencial.querySelector('.evento-modalidade')).toBeNull();
+      expect(chipPresencial.querySelector('.evento-observacao')).toBeNull();
+    });
+
+    it('should show both in the day list and on the printed sheets', async () => {
+      await setup({ sessoes: [], aulas: [online, presencial], papeis: ['RECEPCAO'] });
+      expect(todos('.calendario-lista .badge-modalidade').map(e => e.textContent?.trim())).toEqual(['Online']);
+      expect(todos('.calendario-lista .evento-observacao').map(e => e.textContent?.trim())).toEqual(['09/12 apenas']);
+      const folha = todos('.impressao-grade .impressao-detalhe').map(e => e.textContent?.trim());
+      expect(folha).toContain('Online');
+      expect(folha).toContain('09/12 apenas');
+    });
+
+    it('should offer the edit form in the class panel to the agenda roles and reload after saving', async () => {
+      await setup({ sessoes: [], aulas: [online], papeis: ['PROFISSIONAL'] });
+      abrir(41);
+      const form = (fixture.nativeElement as HTMLElement).querySelector('app-aula-detalhes-form');
+      expect(form).not.toBeNull();
+      const chamadas = aulaServiceSpy.listarPorPeriodo.calls.count();
+
+      component.aoSalvarDetalhes();
+      fixture.detectChanges();
+
+      expect(component.eventoSelecionado).toBeNull();
+      expect(texto('.alert-success')).toContain('Modalidade e observação salvas');
+      expect(aulaServiceSpy.listarPorPeriodo.calls.count()).toBe(chamadas + 1);
+    });
+
+    it('should not offer the form on a session', async () => {
+      await setup({ sessoes: [sessaoDoDia], aulas: [], papeis: ['RECEPCAO'] });
+      todos('.calendario-grade .evento-sessao')[0].click();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-aula-detalhes-form')).toBeNull();
+      expect(component.podeEditarDetalhes).toBeFalse();
+    });
+  });
+
+  describe('quadro de recados (issue #336)', () => {
+    it('should show the board beside the agenda for the team, on the day of the period', async () => {
+      await setup({ papeis: ['RECEPCAO'] });
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-quadro-recados')).not.toBeNull();
+      expect(todos('.agenda-corpo--recados').length).toBe(1);
+      expect(recadoServiceSpy.listar).toHaveBeenCalledWith({ data: '2026-05-20' });
+      expect(component.profissionalDosRecados).toBeNull();
+    });
+
+    it('should keep the printed sheet as a direct child of the component', async () => {
+      await setup({ papeis: ['RECEPCAO'] });
+      const folha = (fixture.nativeElement as HTMLElement).querySelector('.agenda-impressao');
+      expect(folha?.parentElement).toBe(fixture.nativeElement);
+    });
+
+    it('should not render the board without a team role', async () => {
+      await setup({ papeis: [] });
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-quadro-recados')).toBeNull();
     });
   });
 });

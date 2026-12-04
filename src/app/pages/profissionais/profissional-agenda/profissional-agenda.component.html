@@ -161,6 +161,13 @@
                 @if (evento.reservada) {
                   <span class="evento-reservada" aria-hidden="true">Reservada</span>
                 }
+                <!-- Modalidade e observação (issue #335): a frase inteira está no aria-label e no title. -->
+                @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                  <span class="evento-modalidade" aria-hidden="true">{{ etiqueta }}</span>
+                }
+                @if (evento.observacao) {
+                  <span class="evento-observacao" aria-hidden="true">{{ evento.observacao }}</span>
+                }
               </a>
             }
           </div>
@@ -202,6 +209,12 @@
               </span>
               <span class="agenda-rotulo">{{ evento.rotulo }}</span>
               <span class="agenda-status">{{ evento.statusLabel }}</span>
+              @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                <span class="badge badge--info badge-modalidade">{{ etiqueta }}</span>
+              }
+              @if (evento.observacao) {
+                <span class="evento-observacao">{{ evento.observacao }}</span>
+              }
             </span>
           </a>
         }
@@ -222,6 +235,9 @@
       Aulas aparecem aqui depois que o profissional é atribuído a elas.
     </div>
   }
+
+  <!-- Quadro de recados (issue #336), já filtrado no profissional da agenda (e nos gerais). -->
+  <app-quadro-recados class="profissional-recados" [data]="dataDosRecados" [profissionalInicial]="profissionalId" />
 }
 
 @if (bloqueioDialog; as dialogo) {

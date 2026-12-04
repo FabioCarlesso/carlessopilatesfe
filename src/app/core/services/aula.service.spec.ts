@@ -153,6 +153,25 @@ describe('AulaService', () => {
     });
   });
 
+  describe('detalhes (issue #335)', () => {
+    it('should PATCH /api/aulas/:id/detalhes with the modality and the trimmed note', () => {
+      service.atualizarDetalhes(1, { modalidade: 'ONLINE', observacao: '  09/12 apenas ' })
+        .subscribe(aula => expect(aula.modalidade).toBe('ONLINE'));
+      const req = httpMock.expectOne('/api/aulas/1/detalhes');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ modalidade: 'ONLINE', observacao: '09/12 apenas' });
+      req.flush({ ...mockAula, modalidade: 'ONLINE', observacao: '09/12 apenas' });
+    });
+
+    // O corpo substitui os dois campos: a observação em branco vai como null e apaga a atual.
+    it('should send a blank note as null', () => {
+      service.atualizarDetalhes(1, { modalidade: 'PRESENCIAL', observacao: '   ' }).subscribe();
+      const req = httpMock.expectOne('/api/aulas/1/detalhes');
+      expect(req.request.body).toEqual({ modalidade: 'PRESENCIAL', observacao: null });
+      req.flush(mockAula);
+    });
+  });
+
   describe('confirmação (issue #334)', () => {
     it('should PATCH /api/aulas/:id/confirmacao with only the status to confirm', () => {
       service.confirmar(1, { status: 'CONFIRMADA' }).subscribe(aula => expect(aula.statusConfirmacao).toBe('CONFIRMADA'));

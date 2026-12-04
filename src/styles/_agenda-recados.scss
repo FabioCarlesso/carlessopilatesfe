@@ -1,0 +1,36 @@
+/* ---------------------------------------------------------------------------
+   Quadro de recados ao lado da agenda (issue #336)
+   Global porque o SCSS da agenda está no limite do orçamento por componente, e
+   o layout é dela, não do quadro. No desktop largo o quadro fica numa coluna à
+   direita; abaixo disso, depois da agenda, na largura toda.
+   --------------------------------------------------------------------------- */
+.agenda-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+
+.agenda-principal {
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .agenda-corpo--recados {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  /* Acompanha a rolagem da grade, sem passar da altura da tela. */
+  .agenda-recados {
+    position: sticky;
+    top: var(--sp-4);
+    max-height: calc(100vh - 2 * var(--sp-4));
+    overflow-y: auto;
+  }
+}
+
+/* No início e na agenda do profissional o quadro fica entre os blocos da tela. */
+.dashboard-recados,
+.profissional-recados {
+  margin: var(--sp-4) 0;
+}

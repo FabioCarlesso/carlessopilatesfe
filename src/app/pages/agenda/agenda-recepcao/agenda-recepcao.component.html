@@ -32,6 +32,13 @@ do profissional, então a situação da aula vai por marca e texto. -->
       @if (evento.reposicao) {
         <span class="rc-etiqueta" aria-hidden="true">Reposição</span>
       }
+      <!-- Modalidade e observação (issue #335): a frase inteira está no aria-label e no title. -->
+      @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+        <span class="rc-etiqueta" aria-hidden="true">{{ etiqueta }}</span>
+      }
+      @if (evento.observacao) {
+        <span class="evento-observacao" aria-hidden="true">{{ evento.observacao }}</span>
+      }
       @if (marcaDoEvento(evento); as marca) {
         <span class="rc-marca" aria-hidden="true">{{ marca }}</span>
       }

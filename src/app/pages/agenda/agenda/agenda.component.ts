@@ -16,7 +16,12 @@ import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
-import { AulaResponseDTO, DESFECHO_AUSENCIA_LABEL, StatusConfirmacao } from '../../../core/models/plano';
+import {
+  AulaResponseDTO,
+  DESFECHO_AUSENCIA_LABEL,
+  MODALIDADE_AULA_LABEL,
+  StatusConfirmacao
+} from '../../../core/models/plano';
 import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { SessaoResponseDTO, SessaoTipo, SESSAO_TIPO_LABEL } from '../../../core/models/sessao';
 import { PAPEIS, abreNaAgenda } from '../../../core/models/auth';
@@ -28,7 +33,10 @@ import { ProfissionalService } from '../../../core/services/profissional.service
 import { SessaoService } from '../../../core/services/sessao.service';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { AulaDoNaoVem, NaoVemDialogComponent } from '../../../shared/components/nao-vem-dialog/nao-vem-dialog.component';
+import { AulaDetalhesFormComponent } from '../../../shared/components/aula-detalhes-form/aula-detalhes-form.component';
+import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { descreverMarcacao } from '../../../shared/utils/confirmacao';
+import { diaDosRecados } from '../../../shared/utils/recados';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
 import {
   agruparBloqueiosPorDia,
@@ -53,6 +61,7 @@ import {
   CalendarioStatus,
   DIAS_SEMANA_ABREVIADO,
   DIAS_SEMANA_EXTENSO,
+  etiquetaModalidade,
   formatarDiaExtenso,
   hojeIso,
   intervaloDoPeriodo,
@@ -150,7 +159,9 @@ const TAMANHO_PAGINA_PROFISSIONAIS = 100;
     CarregandoComponent,
     AgendaRecepcaoComponent,
     BloqueioDialogComponent,
-    NaoVemDialogComponent
+    NaoVemDialogComponent,
+    AulaDetalhesFormComponent,
+    QuadroRecadosComponent
   ],
   templateUrl: './agenda.component.html',
   styleUrl: './agenda.component.scss',
@@ -300,6 +311,8 @@ export class AgendaComponent implements OnInit, OnDestroy {
     { marca: SITUACAO_ATENDIMENTO_MARCA.SEM_EVOLUCAO, rotulo: 'Aula realizada sem evolução' }
   ];
   readonly desfechoLabel = DESFECHO_AUSENCIA_LABEL;
+  readonly modalidadeLabel = MODALIDADE_AULA_LABEL;
+  readonly etiquetaModalidade = etiquetaModalidade;
 
   /** Aula com o diálogo "Não vem" aberto (issue #334). */
   naoVemAlvo: AulaDoNaoVem | null = null;
@@ -799,6 +812,46 @@ export class AgendaComponent implements OnInit, OnDestroy {
 
   /** O `409` do diálogo quer dizer que a aula mudou: a grade é recarregada por trás. */
   aoRecusarNaoVem(): void {
+    this.carregar();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Quadro de recados (issue #336)
+  // ---------------------------------------------------------------------------
+
+  /** Toda a equipe vê o quadro; a agenda já é só dos papéis da agenda. */
+  get quadroRecadosVisivel(): boolean {
+    return this.authService.hasAnyRole(PAPEIS.equipe);
+  }
+
+  /** O dia da visão diária; na semana, hoje se ela o contém, senão o primeiro dia. */
+  get dataDosRecados(): string {
+    const { inicio, fim } = intervaloDoPeriodo(this.periodo, this.referencia);
+    return diaDosRecados(inicio, fim, this.hoje);
+  }
+
+  /** O filtro do quadro acompanha o profissional da agenda: o fisio abre nos próprios recados (e nos gerais). */
+  get profissionalDosRecados(): number | null {
+    return typeof this.filtro.profissionalId === 'number' ? this.filtro.profissionalId : null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Modalidade e observação da aula (issue #335)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Os papéis da agenda editam modalidade e observação de qualquer aula, em
+   * qualquer estado (carlessopilatesapi#276): são anotações, não mexem em vaga,
+   * repasse nem confirmação.
+   */
+  get podeEditarDetalhes(): boolean {
+    return this.eventoSelecionado?.origem === 'AULA' && this.authService.hasAnyRole(PAPEIS.agenda);
+  }
+
+  aoSalvarDetalhes(): void {
+    this.eventoSelecionado = null;
+    this.disparadorDoPainel = null;
+    this.exibirSucesso('Modalidade e observação salvas.');
     this.carregar();
   }
 
