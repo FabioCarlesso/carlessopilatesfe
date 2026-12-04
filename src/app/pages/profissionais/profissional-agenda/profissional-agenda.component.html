@@ -145,7 +145,7 @@
               </button>
             }
             @for (evento of dia.eventos; track trackByEvento($index, evento)) {
-              <a [class]="classesDoEvento(evento, 'evento')"
+              <a [class]="classesDoEvento(evento, 'evento')" [class.evento--detalhes]="temDetalhes(evento)"
                 [routerLink]="evento.link" [attr.aria-label]="evento.descricao" [title]="evento.descricao">
                 @if (evento.horario) {
                   <span class="evento-hora" aria-hidden="true">{{ evento.horario }}</span>
@@ -161,12 +161,17 @@
                 @if (evento.reservada) {
                   <span class="evento-reservada" aria-hidden="true">Reservada</span>
                 }
-                <!-- Modalidade e observação (issue #335): a frase inteira está no aria-label e no title. -->
-                @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
-                  <span class="evento-modalidade" aria-hidden="true">{{ etiqueta }}</span>
-                }
-                @if (evento.observacao) {
-                  <span class="evento-observacao" aria-hidden="true">{{ evento.observacao }}</span>
+                <!-- Modalidade e observação (issue #335) numa segunda linha: na mesma linha
+                tiravam toda a largura do nome. A frase inteira está no aria-label e no title. -->
+                @if (temDetalhes(evento)) {
+                  <span class="evento-detalhes" aria-hidden="true">
+                    @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                      <span class="evento-modalidade">{{ etiqueta }}</span>
+                    }
+                    @if (evento.observacao) {
+                      <span class="evento-observacao">{{ evento.observacao }}</span>
+                    }
+                  </span>
                 }
               </a>
             }

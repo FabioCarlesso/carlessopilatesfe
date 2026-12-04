@@ -33,3 +33,32 @@
 .detalhe-observacao {
   overflow-wrap: anywhere;
 }
+
+/* Chip da grade com modalidade ou observação: os dois vão para uma segunda
+   linha. Na mesma linha do nome, a etiqueta (que não encolhe) deixava o nome
+   com 4px numa coluna de 136px — a recepção não via quem era o paciente. */
+.evento--detalhes {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* Base zero: com `flex-wrap`, o nome inteiro como base empurraria o "2/8"
+   para a linha de baixo em vez de cortar o nome com reticências. */
+.evento--detalhes .evento-titulo {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.evento-detalhes {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+/* Na linha própria, a observação usa a largura que sobrar da etiqueta. */
+.evento-detalhes .evento-observacao {
+  flex: 1 1 0;
+  max-width: none;
+}

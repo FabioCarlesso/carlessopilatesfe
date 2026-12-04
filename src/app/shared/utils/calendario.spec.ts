@@ -13,6 +13,7 @@ import {
   ordenarEventos,
   posicaoNoPacote,
   etiquetaModalidade,
+  temDetalhesAula,
   rotuloNaoVem,
   somarDias,
   diasEntre,
@@ -309,6 +310,13 @@ describe('calendario', () => {
       expect(etiquetaModalidade(undefined)).toBeNull();
       expect(etiquetaModalidade('ONLINE')).toBe('Online');
       expect(etiquetaModalidade('DOMICILIAR')).toBe('Domiciliar');
+    });
+
+    it('should flag the second chip line only for non-presencial modality or a note', () => {
+      expect(temDetalhesAula({ modalidade: 'PRESENCIAL', observacao: null })).toBeFalse();
+      expect(temDetalhesAula({ modalidade: undefined, observacao: '' })).toBeFalse();
+      expect(temDetalhesAula({ modalidade: 'ONLINE', observacao: null })).toBeTrue();
+      expect(temDetalhesAula({ modalidade: 'PRESENCIAL', observacao: '09/12 apenas' })).toBeTrue();
     });
   });
 

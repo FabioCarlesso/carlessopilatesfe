@@ -373,6 +373,14 @@ export function etiquetaModalidade(modalidade: ModalidadeAula | null | undefined
   return MODALIDADE_AULA_LABEL[modalidade] ?? modalidade;
 }
 
+/**
+ * O chip ganha a segunda linha de detalhes (issue #335): modalidade fora do
+ * padrão ou observação. Na mesma linha do nome, os dois tiravam a largura dele.
+ */
+export function temDetalhesAula(evento: Pick<CalendarioEvento, 'modalidade' | 'observacao'>): boolean {
+  return etiquetaModalidade(evento.modalidade) !== null || !!evento.observacao;
+}
+
 /** Situação por extenso da aula "Não vem" (issue #334), com o desfecho. */
 export function rotuloNaoVem(desfecho: DesfechoAusencia | null): string {
   if (desfecho === 'REPOSICAO') return 'Não vem (reposição)';

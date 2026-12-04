@@ -38,7 +38,8 @@ import {
   intervaloDoPeriodo,
   mapearEventosComPaciente,
   montarGrade,
-  navegarPeriodo
+  navegarPeriodo,
+  temDetalhesAula
 } from '../../../shared/utils/calendario';
 import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { diaDosRecados } from '../../../shared/utils/recados';
@@ -342,6 +343,7 @@ export class ProfissionalAgendaComponent implements OnInit {
   readonly descreverBloqueio = descreverBloqueio;
   /** Etiqueta da modalidade que foge do presencial (issue #335). */
   readonly etiquetaModalidade = etiquetaModalidade;
+  readonly temDetalhes = temDetalhesAula;
 
   /** Dia do quadro de recados (issue #336): hoje, se a semana exibida o contém, senão o primeiro dia dela. */
   get dataDosRecados(): string {

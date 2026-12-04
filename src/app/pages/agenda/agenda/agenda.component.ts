@@ -67,7 +67,8 @@ import {
   intervaloDoPeriodo,
   mapearEventosComPaciente,
   montarGrade,
-  navegarPeriodo
+  navegarPeriodo,
+  temDetalhesAula
 } from '../../../shared/utils/calendario';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { AgendaRecepcaoComponent } from '../agenda-recepcao/agenda-recepcao.component';
@@ -313,6 +314,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
   readonly desfechoLabel = DESFECHO_AUSENCIA_LABEL;
   readonly modalidadeLabel = MODALIDADE_AULA_LABEL;
   readonly etiquetaModalidade = etiquetaModalidade;
+  readonly temDetalhes = temDetalhesAula;
 
   /** Aula com o diálogo "Não vem" aberto (issue #334). */
   naoVemAlvo: AulaDoNaoVem | null = null;

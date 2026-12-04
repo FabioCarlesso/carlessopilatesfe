@@ -376,6 +376,7 @@ componente: é por isso que o `@media print` a encontra. -->
               @for (evento of dia.eventos; track trackByEvento($index, evento)) {
                 <button type="button" [class]="classesDoEvento(evento, 'evento')"
                   [class.evento-selecionado]="eventoSelecionado?.chave === evento.chave"
+                  [class.evento--detalhes]="temDetalhes(evento)"
                   [attr.aria-label]="evento.descricao" [title]="evento.descricao"
                   (click)="abrirDetalhe(evento)">
                   @if (evento.horario) {
@@ -391,13 +392,6 @@ componente: é por isso que o `@media print` a encontra. -->
                   @if (evento.reposicao) {
                     <span class="evento-reposicao" aria-hidden="true">Reposição</span>
                   }
-                  <!-- Modalidade e observação (issue #335): a frase inteira está no aria-label e no title. -->
-                  @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
-                    <span class="evento-modalidade" aria-hidden="true">{{ etiqueta }}</span>
-                  }
-                  @if (evento.observacao) {
-                    <span class="evento-observacao" aria-hidden="true">{{ evento.observacao }}</span>
-                  }
                   @if (evento.feriado) {
                     <span class="evento-feriado" aria-hidden="true">Feriado</span>
                   }
@@ -406,6 +400,18 @@ componente: é por isso que o `@media print` a encontra. -->
                   }
                   @if (evento.atendimento && situacaoMarca[evento.atendimento]; as marca) {
                     <span class="evento-atendimento" aria-hidden="true">{{ marca }}</span>
+                  }
+                  <!-- Modalidade e observação (issue #335) numa segunda linha: na mesma linha
+                  tiravam toda a largura do nome. A frase inteira está no aria-label e no title. -->
+                  @if (temDetalhes(evento)) {
+                    <span class="evento-detalhes" aria-hidden="true">
+                      @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
+                        <span class="evento-modalidade">{{ etiqueta }}</span>
+                      }
+                      @if (evento.observacao) {
+                        <span class="evento-observacao">{{ evento.observacao }}</span>
+                      }
+                    </span>
                   }
                 </button>
               }

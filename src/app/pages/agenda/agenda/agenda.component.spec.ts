@@ -1487,6 +1487,18 @@ describe('AgendaComponent', () => {
       expect(chipPresencial.querySelector('.evento-observacao')).toBeNull();
     });
 
+    it('should put modality and note on a second line of the chip, keeping the name on the first', async () => {
+      await setup({ sessoes: [], aulas: [online, presencial], papeis: ['RECEPCAO'] });
+      const [chipOnline, chipPresencial] = todos('.calendario-grade .evento-aula');
+      expect(chipOnline.classList).toContain('evento--detalhes');
+      const detalhes = chipOnline.querySelector('.evento-detalhes');
+      expect(detalhes?.querySelector('.evento-modalidade')).not.toBeNull();
+      expect(detalhes?.querySelector('.evento-observacao')).not.toBeNull();
+      expect(detalhes?.querySelector('.evento-titulo')).toBeNull();
+      expect(chipPresencial.classList).not.toContain('evento--detalhes');
+      expect(chipPresencial.querySelector('.evento-detalhes')).toBeNull();
+    });
+
     it('should show both in the day list and on the printed sheets', async () => {
       await setup({ sessoes: [], aulas: [online, presencial], papeis: ['RECEPCAO'] });
       expect(todos('.calendario-lista .badge-modalidade').map(e => e.textContent?.trim())).toEqual(['Online']);
