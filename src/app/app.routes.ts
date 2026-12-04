@@ -53,6 +53,13 @@ export const routes: Routes = [
       import('./pages/agenda/agenda/agenda.component').then(m => m.AgendaComponent)
   },
   {
+    // Confirmações do dia (issue #334): só quem marca a confirmação na API.
+    path: 'agenda/confirmacoes',
+    canActivate: [roleGuard(PAPEIS.confirmacao)],
+    loadComponent: () =>
+      import('./pages/agenda/confirmacoes/confirmacoes.component').then(m => m.ConfirmacoesComponent)
+  },
+  {
     path: 'lista-espera',
     canActivate: [roleGuard(PAPEIS.agenda)],
     loadComponent: () =>

@@ -161,6 +161,28 @@ describe('agenda-recepcao', () => {
       expect(ocupacaoDasAulas(eventos)).toBe(1);
     });
 
+    // Issue #334: quem avisou que não vem libera a vaga, nos dois desfechos.
+    it('does not count a "Não vem" class in the occupancy', () => {
+      const dias = semana([
+        evento({ dia: '2026-12-09', pacienteId: 1 }),
+        evento({ dia: '2026-12-09', pacienteId: 2, confirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' }),
+        evento({ dia: '2026-12-09', pacienteId: 3, confirmacao: 'NAO_VEM', desfechoAusencia: 'REALIZADA', status: 'REALIZADA' }),
+        evento({ dia: '2026-12-09', pacienteId: 4, confirmacao: 'CONFIRMADA' })
+      ]);
+      const celula = montarGradeRecepcao(dias, [], profissionais, 3).linhas[0].subLinhas[0].celulas[2];
+      expect(celula.eventos.length).toBe(4);
+      expect(celula.ocupacao).toBe(2);
+      expect(rotuloOcupacao(celula)).toBe('2/3 · 1 vaga');
+    });
+
+    it('shows the freed slot of a cell whose only class is "Não vem"', () => {
+      const dias = semana([evento({ dia: '2026-12-09', pacienteId: 1, confirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' })]);
+      const celula = montarGradeRecepcao(dias, [], profissionais, 3).linhas[0].subLinhas[0].celulas[2];
+      expect(rotuloOcupacao(celula)).toBe('0/3 · 3 vagas');
+      const semCapacidade = montarGradeRecepcao(dias, [], profissionais, null).linhas[0].subLinhas[0].celulas[2];
+      expect(rotuloOcupacao(semCapacidade)).toBe('0 alunos');
+    });
+
     it('shows full and the count without a known capacity', () => {
       const dias = semana([1, 2, 3].map(id => evento({ dia: '2026-12-09', pacienteId: id })));
       const cheia = montarGradeRecepcao(dias, [], profissionais, 3).linhas[0].subLinhas[0].celulas[2];

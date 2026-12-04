@@ -1,0 +1,39 @@
+.nao-vem__form,
+.nao-vem__desfechos {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.nao-vem__desfechos {
+  display: grid;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+
+  legend {
+    font-weight: 600;
+    margin-bottom: var(--sp-1);
+  }
+}
+
+// Alvo de toque inteiro na opção, não só no círculo do rádio: a recepção usa no celular.
+.nao-vem__opcao {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: flex-start;
+  padding: var(--sp-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-md);
+  cursor: pointer;
+
+  input {
+    margin-top: var(--sp-1);
+  }
+}
+
+.nao-vem__descricao {
+  display: block;
+  color: var(--text-light);
+  font-size: var(--fs-caption);
+}

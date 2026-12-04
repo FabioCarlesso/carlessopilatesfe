@@ -16,6 +16,10 @@
     @if (podeBloquear) {
       <button type="button" class="btn btn-outline" (click)="abrirNovoBloqueio()">Bloquear horário</button>
     }
+    <!-- Confirmações do dia (issue #334): só para quem marca a confirmação. -->
+    @if (podeAbrirConfirmacoes) {
+      <a routerLink="/agenda/confirmacoes" class="btn btn-primary">Confirmações</a>
+    }
     <a routerLink="/lista-espera" class="btn btn-outline">Lista de espera</a>
   </div>
 </div>
@@ -142,6 +146,13 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
         <span class="evento-atendimento legenda-atendimento" aria-hidden="true">{{ item.marca }}</span>{{ item.rotulo }}
       </li>
     }
+    <!-- Confirmação da aula (issue #334): o verde e o riscado da planilha. -->
+    <li class="legenda-item">
+      <span class="evento-confirmada legenda-confirmada" aria-hidden="true">✓</span>Confirmada
+    </li>
+    <li class="legenda-item">
+      <span class="legenda-nao-vem" aria-hidden="true">Nome</span>Não vem
+    </li>
   </ul>
   }
 
@@ -195,6 +206,37 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
             </span>
           </div>
         }
+        <!-- Confirmação da aula (issue #334): quem marcou e quando. -->
+        @if (evento.origem === 'AULA' && !evento.feriado && !evento.reservada) {
+          <div class="detail-item" data-testid="detalhe-confirmacao">
+            <span class="label">Confirmação</span>
+            <span>
+              @switch (evento.confirmacao) {
+                @case ('CONFIRMADA') { <span class="evento-confirmada" aria-hidden="true">✓</span> Confirmada }
+                @case ('NAO_VEM') {
+                  Não vem
+                  @if (evento.desfechoAusencia) { · {{ desfechoLabel[evento.desfechoAusencia] }} }
+                }
+                @default { Pendente }
+              }
+              @if (evento.reposicao) {
+                <span class="badge badge--info badge-reposicao">Reposição</span>
+              }
+              @if (marcacaoDoEvento(evento); as marcacao) {
+                <span class="detalhe-marcacao">{{ marcacao }}</span>
+              }
+              @if (evento.confirmacaoObservacao) {
+                <span class="detalhe-marcacao">{{ evento.confirmacaoObservacao }}</span>
+              }
+            </span>
+          </div>
+          @if (evento.posicaoPacote) {
+            <div class="detail-item">
+              <span class="label">Pacote</span>
+              <span>Aula {{ evento.posicaoPacote.replace('/', ' de ') }}</span>
+            </div>
+          }
+        }
       </div>
 
       <!-- Aula reservada (issue #321): o horário é do paciente ausente; para atendê-lo, a recepção converte a aula. -->
@@ -228,6 +270,24 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
           <p id="profissionalDaAcaoDica" class="detalhe-dica">
             Vale só para esta aula: o fisioterapeuta padrão do paciente não muda.
           </p>
+        </div>
+      }
+
+      <!-- Confirmação e ausência (issue #334): só ADMIN e RECEPCAO marcam. -->
+      @if (podeMarcarConfirmacao) {
+        <div class="detalhe-acoes-confirmacao" role="group" aria-label="Confirmação da aula">
+          @if (confirmacaoDoSelecionado === 'PENDENTE') {
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="acaoEmAndamento"
+              (click)="marcarConfirmacao('CONFIRMADA')">Confirmar</button>
+          }
+          @if (podeNaoVem) {
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="acaoEmAndamento"
+              (click)="abrirNaoVem()">Não vem</button>
+          }
+          @if (confirmacaoDoSelecionado !== 'PENDENTE') {
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="acaoEmAndamento"
+              (click)="marcarConfirmacao('PENDENTE')">Desfazer</button>
+          }
         </div>
       }
 
@@ -297,7 +357,16 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                   @if (evento.horario) {
                     <span class="evento-hora" aria-hidden="true">{{ evento.horario }}</span>
                   }
+                  @if (evento.confirmacao === 'CONFIRMADA') {
+                    <span class="evento-confirmada" aria-hidden="true">✓</span>
+                  }
                   <span class="evento-titulo" aria-hidden="true">{{ evento.titulo }}</span>
+                  @if (evento.posicaoPacote) {
+                    <span class="evento-posicao" aria-hidden="true">{{ evento.posicaoPacote }}</span>
+                  }
+                  @if (evento.reposicao) {
+                    <span class="evento-reposicao" aria-hidden="true">Reposição</span>
+                  }
                   @if (evento.feriado) {
                     <span class="evento-feriado" aria-hidden="true">Feriado</span>
                   }
@@ -351,7 +420,15 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
             [attr.aria-label]="evento.descricao" (click)="abrirDetalhe(evento)">
             <span class="agenda-hora" aria-hidden="true">{{ evento.horario || '—' }}</span>
             <span class="agenda-descricao" aria-hidden="true">
-              <span class="agenda-titulo">{{ evento.paciente }}</span>
+              <span class="agenda-titulo">
+                @if (evento.confirmacao === 'CONFIRMADA') {
+                  <span class="evento-confirmada">✓</span>
+                }
+                <span class="agenda-nome">{{ evento.paciente }}</span>
+                @if (evento.posicaoPacote) {
+                  <span class="evento-posicao">{{ evento.posicaoPacote }}</span>
+                }
+              </span>
               <span class="agenda-rotulo">{{ evento.rotulo }}</span>
               <span class="agenda-status">{{ evento.statusLabel }}</span>
               @if (evento.feriado) {
@@ -359,6 +436,9 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
               }
               @if (evento.reservada) {
                 <span class="badge badge--warning badge-reservada">Reservada</span>
+              }
+              @if (evento.reposicao) {
+                <span class="badge badge--info badge-reposicao">Reposição</span>
               }
               @if (evento.atendimento; as situacao) {
                 <span [class]="situacaoClasse[situacao]">{{ situacaoLabel[situacao] }}</span>
@@ -424,8 +504,23 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
                 @for (celula of linha.celulas; track $index) {
                   <td>
                     @for (evento of celula; track evento.chave) {
-                      <div class="impressao-evento" [class.impressao-cancelado]="evento.status === 'CANCELADA'">
-                        <span class="impressao-paciente">{{ evento.paciente }}</span>
+                      <div class="impressao-evento" [class.impressao-cancelado]="evento.status === 'CANCELADA'"
+                        [class.impressao-nao-vem]="evento.confirmacao === 'NAO_VEM'">
+                        <span class="impressao-paciente">
+                          @if (evento.confirmacao === 'CONFIRMADA') {
+                            <span class="impressao-confirmada">✓</span>
+                          }
+                          {{ evento.paciente }}
+                          @if (evento.posicaoPacote) {
+                            <span class="impressao-posicao">{{ evento.posicaoPacote }}</span>
+                          }
+                        </span>
+                        @if (evento.confirmacao === 'NAO_VEM') {
+                          <span class="impressao-detalhe">Não vem</span>
+                        }
+                        @if (evento.reposicao) {
+                          <span class="impressao-detalhe">Reposição</span>
+                        }
                         @if (evento.feriado) {
                           <span class="impressao-detalhe impressao-feriado">Feriado</span>
                         }
@@ -466,9 +561,24 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
             </thead>
             <tbody>
               @for (evento of eventosDoDiaImpresso(dia); track evento.chave) {
-                <tr [class.impressao-cancelado]="evento.status === 'CANCELADA'">
+                <tr [class.impressao-cancelado]="evento.status === 'CANCELADA'"
+                  [class.impressao-nao-vem]="evento.confirmacao === 'NAO_VEM'">
                   <td class="impressao-coluna-hora">{{ evento.horario || 'Sem horário' }}</td>
-                  <td>{{ evento.paciente }}</td>
+                  <td>
+                    @if (evento.confirmacao === 'CONFIRMADA') {
+                      <span class="impressao-confirmada">✓</span>
+                    }
+                    <span class="impressao-paciente">{{ evento.paciente }}</span>
+                    @if (evento.posicaoPacote) {
+                      <span class="impressao-posicao">{{ evento.posicaoPacote }}</span>
+                    }
+                    @if (evento.confirmacao === 'NAO_VEM') {
+                      (Não vem)
+                    }
+                    @if (evento.reposicao) {
+                      (Reposição)
+                    }
+                  </td>
                   <td>
                     {{ evento.rotulo }}
                     @if (evento.status === 'CANCELADA') {
@@ -518,6 +628,11 @@ leitor de tela não teria nenhum retorno do que passou a estar na tela. -->
       }
     </div>
   </app-confirmar-dialog>
+}
+
+@if (naoVemAlvo; as alvo) {
+  <app-nao-vem-dialog [aula]="alvo" (concluido)="aoConcluirNaoVem($event)" (recusado)="aoRecusarNaoVem()"
+    (cancelar)="fecharNaoVem()" />
 }
 
 @if (bloqueioDialog; as dialogo) {

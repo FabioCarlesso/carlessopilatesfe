@@ -15,6 +15,7 @@ grupo; sem nenhum, o `roleGuard` leva a `/403`.
 | equipe | `ADMIN`, `PROFISSIONAL`, `RECEPCAO`, `FINANCEIRO` | Cadastro de pacientes |
 | clínica | `ADMIN`, `PROFISSIONAL` | Prontuário: anamnese, avaliações, análise postural, evoluções, planos de tratamento, reavaliações; atendimento da aula |
 | agenda | `ADMIN`, `PROFISSIONAL`, `RECEPCAO` | Agenda, lista de espera, atendimentos (sessões), calendário e aulas |
+| confirmação | `ADMIN`, `RECEPCAO` | Confirmação e ausência das aulas (`/agenda/confirmacoes`); o `PROFISSIONAL` só vê o ✓ e o "Não vem" na agenda |
 | cobrança | `ADMIN`, `RECEPCAO`, `FINANCEIRO` | Planos e pagamentos do paciente |
 | fiscal | `ADMIN`, `FINANCEIRO` | NFSEs emitidas e relatórios de pagamento de profissional, de NFSE e financeiro do estúdio |
 | admin | `ADMIN` | Profissionais, indicadores, inadimplência e `/admin` |
@@ -29,6 +30,7 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | `/`                     | Landing pública de produto (**sem autenticação**); com sessão ativa, redireciona para a página inicial: `/agenda` para `PROFISSIONAL` sem `ADMIN`, `/inicio` para os demais (issue #312) |
 | `/inicio`               | Dashboard inicial com indicadores do sistema |
 | `/agenda`               | Página inicial de quem só atende, já filtrada no profissional vinculado ao usuário (issue #312). Agenda geral do estúdio: aulas e atendimentos de todos os pacientes no período, com visões semanal e diária, situação do atendimento da aula e a ação Atender / Evoluir para _clínica_ (_agenda_) |
+| `/agenda/confirmacoes`  | Confirmações das aulas de hoje e do próximo dia útil, com WhatsApp, Confirmar, Não vem e Desfazer, e as reposições pendentes (issue #334) (_confirmação_) |
 | `/lista-espera`         | Fila de interessados por dia da semana e faixa de horário, em ordem de chegada, com conversão em sessão e remoção (_agenda_) |
 | `/lista-espera/nova`    | Inscrição de um paciente na lista de espera (_agenda_) |
 | `/pacientes`            | Lista de pacientes com filtros e paginação (_equipe_) |
@@ -94,6 +96,6 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | `/planos/novo/:pacienteId` | Criar novo plano (_cobrança_) |
 | `/pagamentos/paciente/:pacienteId` | Lista completa de pagamentos do paciente; subtela do financeiro do paciente (_cobrança_) |
 | `/pagamentos/novo/:pacienteId` | Registrar novo pagamento (_cobrança_); aceita `planoId`, `valor`, `periodoInicio` e `dataVencimento` na query string para a renovação (issue #133) |
-| `/aulas/paciente/:pacienteId` | Lista de aulas geradas, com a situação do atendimento e a ação Atender / Evoluir para _clínica_ (_agenda_) |
+| `/aulas/paciente/:pacienteId` | Lista de aulas geradas, com a situação do atendimento e a ação Atender / Evoluir para _clínica_; `?remarcar=<aulaId>` abre o diálogo de remarcação da aula (atalho das reposições pendentes, issue #334) (_agenda_) |
 | `/aulas/pagamento/:pagamentoId` | Lista de aulas por pagamento (_agenda + cobrança_) |
 | `/aulas/:aulaId/atendimento` | Atendimento da aula (issue #303): realiza a aula e registra ou edita a evolução numa tela só; aviso no lugar do formulário na aula de feriado (_clínica_) |

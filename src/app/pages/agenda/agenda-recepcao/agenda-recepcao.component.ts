@@ -280,7 +280,8 @@ export class AgendaRecepcaoComponent implements OnInit {
    * cancelada sai riscada, e feriado e reserva continuam escritos.
    */
   marcaDoEvento(evento: CalendarioEvento): string {
-    if (evento.status !== 'REALIZADA' || evento.feriado || evento.reservada) return '';
+    // A aula "Não vem" + realizada (issue #334) não foi dada: o riscado já diz tudo.
+    if (evento.status !== 'REALIZADA' || evento.feriado || evento.reservada || evento.confirmacao === 'NAO_VEM') return '';
     if (evento.atendimento) return this.marcaAtendimento[evento.atendimento] || '✓';
     return '✓';
   }

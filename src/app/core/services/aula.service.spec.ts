@@ -153,6 +153,45 @@ describe('AulaService', () => {
     });
   });
 
+  describe('confirmação (issue #334)', () => {
+    it('should PATCH /api/aulas/:id/confirmacao with only the status to confirm', () => {
+      service.confirmar(1, { status: 'CONFIRMADA' }).subscribe(aula => expect(aula.statusConfirmacao).toBe('CONFIRMADA'));
+      const req = httpMock.expectOne('/api/aulas/1/confirmacao');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ status: 'CONFIRMADA' });
+      req.flush({ ...mockAula, statusConfirmacao: 'CONFIRMADA' });
+    });
+
+    it('should send the outcome and the trimmed note with NAO_VEM', () => {
+      service.confirmar(1, { status: 'NAO_VEM', desfecho: 'REPOSICAO', observacao: '  Filho doente ' }).subscribe();
+      const req = httpMock.expectOne('/api/aulas/1/confirmacao');
+      expect(req.request.body).toEqual({ status: 'NAO_VEM', desfecho: 'REPOSICAO', observacao: 'Filho doente' });
+      req.flush({ ...mockAula, statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' });
+    });
+
+    // A API recusa `desfecho` fora do NAO_VEM com 400; observação em branco não vai.
+    it('should omit a null outcome and a blank note', () => {
+      service.confirmar(1, { status: 'PENDENTE', desfecho: null, observacao: '   ' }).subscribe();
+      const req = httpMock.expectOne('/api/aulas/1/confirmacao');
+      expect(req.request.body).toEqual({ status: 'PENDENTE' });
+      req.flush(mockAula);
+    });
+
+    it('should GET the pending replacements, with the patient filter only when given', () => {
+      service.listarReposicoesPendentes().subscribe(aulas => expect(aulas).toEqual([mockAula]));
+      const semFiltro = httpMock.expectOne('/api/aulas/reposicoes-pendentes');
+      expect(semFiltro.request.method).toBe('GET');
+      expect(semFiltro.request.params.keys()).toEqual([]);
+      semFiltro.flush([mockAula]);
+
+      service.listarReposicoesPendentes(10).subscribe();
+      httpMock.expectOne('/api/aulas/reposicoes-pendentes?pacienteId=10').flush([]);
+
+      service.listarReposicoesPendentes(null).subscribe();
+      httpMock.expectOne('/api/aulas/reposicoes-pendentes').flush([]);
+    });
+  });
+
   describe('atendimento (issue #303)', () => {
     const sessaoApi = {
       id: 30,

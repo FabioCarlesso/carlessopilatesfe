@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { CurrencyPipe, DatePipe, formatCurrency, formatDate } from '@angular/common';
+import { CurrencyPipe, DatePipe, Location, formatCurrency, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
@@ -81,6 +81,8 @@ export class AulaListComponent implements OnInit, OnDestroy {
    */
   remarcarConflito: string | null = null;
   private remarcarConflitoAceito = false;
+  /** O `?remarcar=` da rota já foi atendido (ou não havia). */
+  private remarcacaoPedidaAtendida = false;
   /** Atribuição em espera de confirmação por cair num horário bloqueado do fisio. */
   conflitoAtribuicao: { aula: AulaResponseDTO; texto: string } | null = null;
   /**
@@ -126,7 +128,8 @@ export class AulaListComponent implements OnInit, OnDestroy {
     private bloqueioService: BloqueioAgendaService,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
-    private destroyRef: DestroyRef
+    private destroyRef: DestroyRef,
+    private location?: Location
   ) {}
 
   ngOnInit(): void {
@@ -215,6 +218,7 @@ export class AulaListComponent implements OnInit, OnDestroy {
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: aulas => {
         this.aulas = aulas;
+        this.abrirRemarcacaoPedida();
         // Rota por paciente: nome vem do DTO da aula (issue #143). Na rota por pagamento o
         // subtítulo já foi definido com a referência do pagamento e não deve ser sobrescrito.
         if (this.pagamentoId === null) {
@@ -607,6 +611,26 @@ export class AulaListComponent implements OnInit, OnDestroy {
     this.remarcarConflito = null;
     this.remarcarConflitoAceito = false;
     this.erro = null;
+  }
+
+  /**
+   * `?remarcar=<id>` (issue #334): o atalho "Remarcar" das reposições pendentes
+   * abre a lista do paciente já com o diálogo de remarcação da aula. Vale uma
+   * vez — a recarga depois de remarcar não reabre o diálogo —, e só para a aula
+   * ainda não realizada, a única que a API remarca.
+   */
+  private abrirRemarcacaoPedida(): void {
+    if (this.remarcacaoPedidaAtendida) return;
+    this.remarcacaoPedidaAtendida = true;
+    // `?.`: rotas montadas sem query string (e os specs antigos) não trazem o mapa.
+    const pedido = Number(this.route.snapshot.queryParamMap?.get('remarcar'));
+    if (!Number.isInteger(pedido) || pedido <= 0) return;
+    const aula = this.aulas.find(a => a.id === pedido);
+    // Sai da URL: recarregar a página depois de remarcar não deve reabrir o diálogo.
+    const caminho = this.location?.path() ?? '';
+    if (caminho.includes('?')) this.location?.replaceState(caminho.split('?')[0]);
+    if (aula === undefined || aula.realizada) return;
+    this.solicitarRemarcar(aula);
   }
 
   aoAlterarDataRemarcacao(): void {

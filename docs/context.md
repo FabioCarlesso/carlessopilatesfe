@@ -294,6 +294,13 @@ Os quatro comportamentos acima foram verificados contra o backend local (perfil 
 
 O **horário** que a issue pedia junto ficou de fora, e não por escolha de escopo: `AulaResponseDTO` não tem o campo, e o `AulaRemarcacaoRequestDTO` já reserva um `horario` que hoje é recusado com `400` por `@Null` — a entidade só ganha hora na issue #106 da API, ainda aberta. Por isso `AulaService.remarcar` envia **apenas** `data` no corpo, sem sequer serializar `horario: null`, e há teste garantindo que o corpo tem essa única chave. Quando a #106 fechar, entram o campo na exibição das listagens/calendário e um `input[type=time]` neste mesmo diálogo.
 
+### Confirmação e ausência da aula (issue #334)
+A tela de confirmações reaproveita o que já existia em vez de duplicar: o **Remarcar** das reposições pendentes leva à lista de aulas do paciente com `?remarcar=<aulaId>`, que abre o diálogo de remarcação de lá (com o aviso de bloqueio do fisio e o `409` dentro do diálogo), e a cor do fisio é a da visão Recepção (`mapaDeCores`). As ações devolvem a aula atualizada, que **substitui** a da lista em vez de recarregar o período: a recepção percorre a lista de cima para baixo e perderia a posição a cada clique.
+
+Três decisões sem regra explícita na issue: (1) qualquer bloqueio **do estúdio** de dia inteiro fecha o dia para o "próximo dia útil", não só o do tipo `FERIADO` — com o estúdio fechado não há aula a confirmar; o de um fisio e o parcial não fecham. (2) A aula de feriado e a reservada ficam fora da lista e dos contadores, porque a API não as confirma (`409`). (3) O desfecho do "Não vem" não tem padrão: escolher sem querer o que cobra (ou o que não cobra) mexe no repasse do fisio, então o botão só habilita depois da escolha.
+
+As marcas (✓ em círculo verde, riscado, "1/4", "Reposição") ficam num SCSS global, `src/styles/_agenda-confirmacao.scss`, porque se repetem na agenda, na Recepção, na agenda do profissional e na folha impressa, e o SCSS da agenda já está no limite de 8 kB do orçamento por componente.
+
 ### Relatório de pagamento de profissional
 O relatório usa `GET /profissionais/{id}/relatorio-pagamento?inicio=YYYY-MM-DD&fim=YYYY-MM-DD`. A tela valida seleção de profissional, datas obrigatórias e impede consulta quando a data inicial é posterior à final. O retorno usa o contrato estruturado da API com `profissional`, `periodo`, `resumo`, `pagamentos`, `aulas` e `geradoEm`, consolidando total de aulas, total devido, agrupamento por pagamento e detalhamento por aula.
 

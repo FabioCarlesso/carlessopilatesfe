@@ -1,5 +1,6 @@
 @use './styles/tokens';
 @use './styles/agenda-impressao';
+@use './styles/agenda-confirmacao';
 
 *, *::before, *::after {
   box-sizing: border-box;

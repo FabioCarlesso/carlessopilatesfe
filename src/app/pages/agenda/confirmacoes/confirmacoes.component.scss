@@ -1,0 +1,252 @@
+:host {
+  display: block;
+}
+
+.cabecalho-acoes {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+// Seletor do dia: os dois botões dividem a largura, e cada um diz o dia e quantas aulas faltam.
+.cf-dias {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.cf-dia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--btn-h);
+  padding: var(--sp-2) var(--sp-3);
+  text-align: left;
+  white-space: normal;
+}
+
+.cf-dia-papel {
+  font-weight: 700;
+}
+
+.cf-dia-rotulo,
+.cf-dia-pendentes {
+  font-size: var(--fs-caption);
+}
+
+.cf-contadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-4);
+  padding: 0;
+  list-style: none;
+}
+
+.cf-contador {
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-caption);
+  border: 1px solid var(--border-default);
+
+  &--confirmada {
+    background-color: var(--c-success-bg);
+    color: var(--c-success-text);
+  }
+
+  &--pendente {
+    background-color: var(--c-warning-bg);
+    color: var(--c-warning-text);
+  }
+
+  &--ausencia {
+    background-color: var(--c-danger-bg);
+    color: var(--c-danger-text);
+  }
+}
+
+.cf-horario {
+  margin-bottom: var(--sp-4);
+}
+
+.cf-hora {
+  font-size: var(--fs-h3);
+  margin: 0 0 var(--sp-2);
+}
+
+// A cor do fisio é a mesma da visão Recepção: a faixa à esquerda do grupo.
+.cf-fisio {
+  // O `[style]` do template sobrescreve os dois tons com a cor do fisio.
+  --cf-destaque-claro: var(--border-strong);
+  --cf-destaque-escuro: var(--border-strong);
+  --cf-destaque: var(--cf-destaque-claro);
+
+  border-left: 4px solid var(--cf-destaque);
+  padding-left: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+:host-context([data-theme="dark"]) .cf-fisio {
+  --cf-destaque: var(--cf-destaque-escuro);
+}
+
+.cf-fisio-nome {
+  font-size: var(--fs-body);
+  margin: 0 0 var(--sp-1);
+}
+
+.cf-aulas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.cf-aula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background-color: var(--bg-elev);
+
+  &--confirmada {
+    border-color: var(--c-success);
+    background-color: var(--c-success-bg);
+  }
+
+  // O riscado da planilha: só o nome é riscado, as ações continuam legíveis.
+  &--nao-vem .cf-nome {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+}
+
+.cf-aula-dados {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.cf-paciente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  font-weight: 600;
+}
+
+.cf-check {
+  color: var(--c-success-text);
+  font-weight: 700;
+}
+
+.cf-posicao {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.cf-situacao,
+.cf-marcacao {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.cf-aula-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.cf-whatsapp {
+  border-color: var(--c-success);
+  color: var(--c-success-text);
+}
+
+.cf-sem-telefone {
+  font-size: var(--fs-caption);
+  color: var(--c-warning-text);
+  background-color: var(--c-warning-bg);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+}
+
+.cf-feedback {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--c-success-text);
+
+  &--erro {
+    color: var(--c-danger-text);
+  }
+}
+
+.cf-reposicoes {
+  margin-top: var(--sp-6);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border-default);
+}
+
+.cf-dica {
+  color: var(--text-secondary);
+}
+
+.cf-filtro {
+  max-width: 24rem;
+}
+
+.cf-reposicao-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.cf-reposicao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+}
+
+.cf-reposicao-dados {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  font-size: var(--fs-caption);
+
+  strong {
+    font-size: var(--fs-body);
+  }
+}
+
+.cf-reposicao-vazia {
+  color: var(--text-secondary);
+}
+
+// No celular, as ações vão para a linha de baixo, com alvo de toque inteiro.
+@media (max-width: 600px) {
+  .cf-aula-acoes {
+    width: 100%;
+
+    .btn {
+      flex: 1 1 auto;
+      min-height: 44px;
+    }
+  }
+}
