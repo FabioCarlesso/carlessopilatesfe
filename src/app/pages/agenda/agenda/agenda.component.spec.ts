@@ -1318,8 +1318,14 @@ describe('AgendaComponent', () => {
       id: 32, data: '2026-05-21', horario: '09:00:00', pacienteNome: 'Vagner', statusConfirmacao: 'NAO_VEM',
       desfechoAusencia: 'REPOSICAO', confirmacaoObservacao: 'Filho doente'
     });
-    const pendente = aula({ id: 33, data: '2026-05-22', horario: '10:00:00', pacienteNome: 'Paula', reposicao: true });
-    const aulas = [confirmada, naoVem, pendente];
+    // `sessaoId`/`temEvolucao` como a API manda: a pendente sem atendimento é `SEM_ATENDIMENTO`.
+    const pendente = aula({
+      id: 33, data: '2026-05-22', horario: '10:00:00', pacienteNome: 'Paula', reposicao: true, sessaoId: null, temEvolucao: false
+    });
+    const comSessao = aula({
+      id: 34, data: '2026-05-23', horario: '10:00:00', pacienteNome: 'Rui', sessaoId: 80, temEvolucao: false
+    });
+    const aulas = [confirmada, naoVem, pendente, comSessao];
 
     function abrir(aulaId: number): void {
       const indice = component.eventos.filter(e => e.origem === 'AULA').findIndex(e => e.id === aulaId);
@@ -1410,6 +1416,13 @@ describe('AgendaComponent', () => {
       expect(todos('app-nao-vem-dialog').length).toBe(0);
       expect(component.sucesso).toContain('realizada');
       expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not offer "Não vem" on a class with a linked session (the API refuses it)', async () => {
+      await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+      abrir(34);
+      expect(botaoConfirmacao('Confirmar')).not.toBeNull();
+      expect(botaoConfirmacao('Não vem')).toBeNull();
     });
 
     it('should show the API refusal inside the panel', async () => {

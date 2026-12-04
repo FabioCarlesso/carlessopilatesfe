@@ -735,7 +735,9 @@ export class AgendaComponent implements OnInit, OnDestroy {
       this.podeMarcarConfirmacao &&
       this.confirmacaoDoSelecionado !== 'NAO_VEM' &&
       evento?.status === 'AGENDADA' &&
-      !evento.atendimento
+      // Sem sessão vinculada: a aula pendente vem como `SEM_ATENDIMENTO` (ou
+      // sem situação, com a API anterior); com sessão, a API recusa o `NAO_VEM`.
+      (evento.atendimento ?? 'SEM_ATENDIMENTO') === 'SEM_ATENDIMENTO'
     );
   }
 
