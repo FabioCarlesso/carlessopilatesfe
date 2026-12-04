@@ -258,7 +258,7 @@ As marcas moram no SCSS global `src/styles/_agenda-detalhes.scss`, pelo mesmo mo
 
 O quadro de recados substitui a coluna de lembretes da planilha ("Gabi retorna 09/12", "Raquel Abati - contato janeiro", "Vagner 04/12 não vem"), sobre `/api/recados` (carlessopilatesapi#277). É um componente próprio (`shared/components/quadro-recados`), usado em três lugares:
 
-- **Agenda** (`/agenda`): ao lado da grade no desktop largo (coluna de 20rem a partir de 1200px, acompanhando a rolagem) e abaixo dela no celular. O dia é o da visão diária; nas visões semanal e Recepção, **hoje** se a semana o contém, senão o primeiro dia dela. O filtro de destinatário começa no profissional filtrado na agenda.
+- **Agenda** (`/agenda`): ao lado da grade no desktop largo (coluna de 20rem a partir de 1200px, acompanhando a rolagem; o bloco agenda + quadro passa do limite de 1120px do conteúdo, até a largura da tela, para a grade semanal não encolher) e abaixo dela no celular. O dia é o da visão diária; nas visões semanal e Recepção, **hoje** se a semana o contém, senão o primeiro dia dela. O filtro de destinatário começa no profissional filtrado na agenda.
 - **Agenda do profissional** (`/profissionais/:id/agenda`): abaixo da semana, já filtrado no fisio.
 - **Início** (`/inicio`): os recados de hoje para toda a equipe — é por aqui que o `FINANCEIRO`, que não tem agenda, vê o quadro.
 
