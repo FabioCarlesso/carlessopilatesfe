@@ -125,6 +125,7 @@ describe('ProfissionalAgendaComponent', () => {
     erroProfissional?: HttpErrorResponse;
     erroSessoes?: HttpErrorResponse;
     erroComissao?: HttpErrorResponse;
+    cor?: string | null;
   } = {}) {
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['buscar', 'relatorioPagamento', 'listar']);
     profissionalServiceSpy.listar.and.returnValue(of({ content: [profissional] } as unknown as ProfissionalPage));
@@ -137,7 +138,7 @@ describe('ProfissionalAgendaComponent', () => {
       of(inicio === SEMANA_DE_HOJE ? ocorrenciasDe(opcoes.bloqueios ?? []) : []));
 
     profissionalServiceSpy.buscar.and.returnValue(
-      opcoes.erroProfissional ? throwError(() => opcoes.erroProfissional) : of(profissional));
+      opcoes.erroProfissional ? throwError(() => opcoes.erroProfissional) : of({ ...profissional, cor: opcoes.cor ?? null }));
     profissionalServiceSpy.relatorioPagamento.and.returnValue(
       opcoes.erroComissao ? throwError(() => opcoes.erroComissao) : of(relatorio(180, 2)));
     // Os spies respondem **por período**: fora da semana de 17/05 as listagens
@@ -230,6 +231,18 @@ describe('ProfissionalAgendaComponent', () => {
     expect(texto('.page-subtitle')).toBe('Carla Fisio');
     expect(component.loading).toBeFalse();
     expect(component.erro).toBeNull();
+  });
+
+  // Issue #337: a marca da cor escolhida no cadastro, a mesma da visão Recepção.
+  it('should show the color chosen in the registry next to the name, and no mark without one', async () => {
+    await setup({ cor: '#BE185D' });
+    expect(texto('.pa-cor')).toBe('cor rosa na agenda');
+    const marca = fixture.nativeElement.querySelector('.pa-cor') as HTMLElement;
+    expect(marca.style.getPropertyValue('--pa-destaque-claro')).toBe('#be185d');
+
+    TestBed.resetTestingModule();
+    await setup();
+    expect(fixture.nativeElement.querySelector('.pa-cor')).toBeNull();
   });
 
   it('should tag a reserved class in the grid and say why in the list (issue #321)', async () => {

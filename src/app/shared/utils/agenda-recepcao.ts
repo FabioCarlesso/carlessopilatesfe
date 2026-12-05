@@ -20,6 +20,12 @@ export interface TonsCor {
 }
 
 export interface CorProfissional {
+  /**
+   * Código gravado na API (`profissionais.cor`, carlessopilatesapi#278): o
+   * `destaque` do tema claro, em maiúsculas como a API devolve. Escolher a cor no
+   * cadastro (#337) grava este código, e a agenda o traduz de volta pela paleta.
+   */
+  codigo: string;
   /** Nome da cor, para a legenda acessível ("Claudia, cor rosa"). */
   nome: string;
   claro: TonsCor;
@@ -36,46 +42,55 @@ export interface CorProfissional {
  *   que identifica o fisio é um componente gráfico).
  *
  * A ordem começa por rosa e azul, as cores que a equipe já usa na planilha
- * (Claudia e Camila). A cor escolhida no cadastro (#337) substituirá esta
- * atribuição automática.
+ * (Claudia e Camila). É também a paleta **restrita** do cadastro (#337): só
+ * estas cores podem ser escolhidas, porque uma cor livre não garante o
+ * contraste nos dois temas.
  */
 export const PALETA_PROFISSIONAIS: readonly CorProfissional[] = [
   {
+    codigo: '#BE185D',
     nome: 'rosa',
     claro: { fundo: '#fce7f3', texto: '#831843', destaque: '#be185d' },
     escuro: { fundo: '#4a1630', texto: '#fbcfe8', destaque: '#f472b6' }
   },
   {
+    codigo: '#1D4ED8',
     nome: 'azul',
     claro: { fundo: '#dbeafe', texto: '#1e3a8a', destaque: '#1d4ed8' },
     escuro: { fundo: '#172b4d', texto: '#bfdbfe', destaque: '#60a5fa' }
   },
   {
+    codigo: '#15803D',
     nome: 'verde',
     claro: { fundo: '#dcfce7', texto: '#14532d', destaque: '#15803d' },
     escuro: { fundo: '#13311f', texto: '#bbf7d0', destaque: '#4ade80' }
   },
   {
+    codigo: '#B45309',
     nome: 'âmbar',
     claro: { fundo: '#fef3c7', texto: '#78350f', destaque: '#b45309' },
     escuro: { fundo: '#3a2a0c', texto: '#fde68a', destaque: '#fbbf24' }
   },
   {
+    codigo: '#6D28D9',
     nome: 'roxo',
     claro: { fundo: '#ede9fe', texto: '#4c1d95', destaque: '#6d28d9' },
     escuro: { fundo: '#2e1d52', texto: '#ddd6fe', destaque: '#a78bfa' }
   },
   {
+    codigo: '#0F766E',
     nome: 'turquesa',
     claro: { fundo: '#ccfbf1', texto: '#134e4a', destaque: '#0f766e' },
     escuro: { fundo: '#0f3533', texto: '#99f6e4', destaque: '#2dd4bf' }
   },
   {
+    codigo: '#C2410C',
     nome: 'laranja',
     claro: { fundo: '#ffedd5', texto: '#7c2d12', destaque: '#c2410c' },
     escuro: { fundo: '#3d1f0d', texto: '#fed7aa', destaque: '#fb923c' }
   },
   {
+    codigo: '#4338CA',
     nome: 'índigo',
     claro: { fundo: '#e0e7ff', texto: '#312e81', destaque: '#4338ca' },
     escuro: { fundo: '#22265a', texto: '#c7d2fe', destaque: '#818cf8' }
@@ -84,6 +99,7 @@ export const PALETA_PROFISSIONAIS: readonly CorProfissional[] = [
 
 /** Cinza da sub-linha "Sem profissional": a aula sem fisio não pode parecer de alguém. */
 export const COR_SEM_PROFISSIONAL: CorProfissional = {
+  codigo: '#64748B',
   nome: 'cinza',
   claro: { fundo: '#eef0f2', texto: '#2f3b45', destaque: '#64748b' },
   escuro: { fundo: '#222d3a', texto: '#d5dbe1', destaque: '#94a3b8' }
@@ -105,15 +121,43 @@ export function razaoDeContraste(a: string, b: string): number {
 }
 
 /**
- * Cor de cada profissional pela ordem do id: estável entre semanas e filtros —
- * filtrar a Camila não pode pintá-la de rosa só porque a Claudia sumiu da tela.
- * Por isso o mapa sai de **todos** os profissionais carregados (ativos e
- * inativos), e não dos que aparecem no período. Passando de oito, as cores se
- * repetem; o nome na sub-linha continua desfazendo a ambiguidade.
+ * Cor da paleta pelo código gravado na API, sem diferenciar maiúsculas. Um
+ * código fora da paleta (gravado direto na API) devolve `null`: a agenda o
+ * trata como "sem cor" em vez de pintar o chip sem garantia de contraste.
  */
-export function mapaDeCores(profissionais: readonly { id: number }[]): Map<number, CorProfissional> {
-  const ids = [...new Set(profissionais.map(p => p.id))].sort((a, b) => a - b);
-  return new Map(ids.map((id, indice) => [id, PALETA_PROFISSIONAIS[indice % PALETA_PROFISSIONAIS.length]]));
+export function corDaPaleta(codigo: string | null | undefined): CorProfissional | null {
+  if (!codigo) return null;
+  const normalizado = codigo.trim().toUpperCase();
+  return PALETA_PROFISSIONAIS.find(cor => cor.codigo === normalizado) ?? null;
+}
+
+/**
+ * Cor de cada profissional: a escolhida no cadastro (#337), quando é da paleta;
+ * senão a automática, pela ordem do id. A automática é estável entre semanas e
+ * filtros — filtrar a Camila não pode pintá-la de rosa só porque a Claudia
+ * sumiu da tela. Por isso o mapa sai de **todos** os profissionais carregados
+ * (ativos e inativos), e não dos que aparecem no período.
+ *
+ * A automática pula as cores já escolhidas por alguém, para o fisio sem cor
+ * não repetir a de quem escolheu. Esgotada a paleta, as cores se repetem; o
+ * nome na sub-linha continua desfazendo a ambiguidade.
+ */
+export function mapaDeCores(
+  profissionais: readonly { id: number; cor?: string | null }[]
+): Map<number, CorProfissional> {
+  const porId = new Map<number, CorProfissional | null>();
+  for (const profissional of profissionais) {
+    if (!porId.get(profissional.id)) porId.set(profissional.id, corDaPaleta(profissional.cor));
+  }
+  const escolhidas = new Set([...porId.values()].filter((cor): cor is CorProfissional => cor !== null));
+  const livres = PALETA_PROFISSIONAIS.filter(cor => !escolhidas.has(cor));
+  const automaticas = livres.length > 0 ? livres : PALETA_PROFISSIONAIS;
+
+  const mapa = new Map<number, CorProfissional>();
+  const semCor = [...porId.keys()].filter(id => porId.get(id) === null).sort((a, b) => a - b);
+  semCor.forEach((id, indice) => mapa.set(id, automaticas[indice % automaticas.length]));
+  for (const [id, cor] of porId) if (cor !== null) mapa.set(id, cor);
+  return mapa;
 }
 
 /**
@@ -249,7 +293,7 @@ function compararPaciente(a: CalendarioEvento, b: CalendarioEvento): number {
 export function montarGradeRecepcao(
   dias: readonly CalendarioDia[],
   bloqueios: readonly BloqueioAgendaResponseDTO[],
-  profissionais: readonly { id: number; nome: string }[],
+  profissionais: readonly { id: number; nome: string; cor?: string | null }[],
   capacidade: number | null
 ): GradeRecepcao {
   const colunas = colunasDaRecepcao(dias);

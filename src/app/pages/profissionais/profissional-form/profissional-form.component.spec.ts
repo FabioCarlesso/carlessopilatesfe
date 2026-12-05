@@ -8,6 +8,19 @@ import { ProfissionalService } from '../../../core/services/profissional.service
 import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { MENSAGEM_CONFLITO_CONCORRENCIA } from '../../../shared/utils/api-error';
 import { conflitoConcorrencia } from '../../../../testing/conflito';
+import { PALETA_PROFISSIONAIS } from '../../../shared/utils/agenda-recepcao';
+
+const [ROSA, AZUL] = PALETA_PROFISSIONAIS;
+
+const dadosValidos = {
+  nome: 'Paula Mendes',
+  email: 'paula@carlessopilates.com',
+  cpf: '123.456.111-54',
+  numeroRegistro: '350544-F',
+  tipoContrato: 'PJ',
+  percentualPagamentoAula: 45,
+  dataInicio: '2024-01-15'
+};
 
 const mockProfissional: ProfissionalResponseDTO = {
   version: 0,
@@ -164,6 +177,56 @@ describe('ProfissionalFormComponent', () => {
       component.salvar();
       expect(serviceSpy.cadastrar).toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/profissionais']);
+    });
+
+    // Issue #337: cor do profissional na agenda, só da paleta.
+    describe('cor na agenda', () => {
+      function opcoes(): HTMLInputElement[] {
+        return Array.from(fixture.nativeElement.querySelectorAll('.pf-cor input[type="radio"]'));
+      }
+
+      it('should offer Automática plus every palette color, starting on Automática', () => {
+        expect(opcoes().length).toBe(PALETA_PROFISSIONAIS.length + 1);
+        expect(opcoes()[0].checked).toBeTrue();
+        expect(component.form.get('cor')?.value).toBe('');
+        expect(fixture.nativeElement.querySelector('.pf-previa')).toBeNull();
+      });
+
+      it('should select a color by its radio and preview the chip in both themes', () => {
+        opcoes()[1].click();
+        component.form.patchValue({ nome: 'Claudia' });
+        fixture.detectChanges();
+
+        expect(component.form.get('cor')?.value).toBe(ROSA.codigo);
+        const claro = fixture.nativeElement.querySelector('.pf-chip-claro') as HTMLElement;
+        const escuro = fixture.nativeElement.querySelector('.pf-chip-escuro') as HTMLElement;
+        expect(claro.textContent).toContain('Claudia');
+        expect(escuro.closest('[data-theme="dark"]')).not.toBeNull();
+        const previa = fixture.nativeElement.querySelector('.pf-previa') as HTMLElement;
+        expect(previa.style.getPropertyValue('--pf-fundo-claro')).toBe(ROSA.claro.fundo);
+        expect(previa.style.getPropertyValue('--pf-texto-escuro')).toBe(ROSA.escuro.texto);
+      });
+
+      it('should reject a color outside the palette', () => {
+        component.form.patchValue({ ...dadosValidos, cor: '#123456' });
+        expect(component.form.get('cor')?.errors?.['corForaDaPaleta']).toBeTrue();
+        component.salvar();
+        expect(serviceSpy.cadastrar).not.toHaveBeenCalled();
+      });
+
+      it('should send the chosen color on create', () => {
+        serviceSpy.cadastrar.and.returnValue(of(mockProfissional));
+        component.form.patchValue({ ...dadosValidos, cor: AZUL.codigo });
+        component.salvar();
+        expect(serviceSpy.cadastrar).toHaveBeenCalledWith(jasmine.objectContaining({ cor: AZUL.codigo }));
+      });
+
+      it('should omit the color on create when it is automatic', () => {
+        serviceSpy.cadastrar.and.returnValue(of(mockProfissional));
+        component.form.patchValue(dadosValidos);
+        component.salvar();
+        expect(serviceSpy.cadastrar.calls.mostRecent().args[0].cor).toBeUndefined();
+      });
     });
 
     it('should not call service when form is invalid', () => {
@@ -396,6 +459,55 @@ describe('ProfissionalFormComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('#numeroRegistroErro')).not.toBeNull();
       component.salvar();
       expect(serviceSpy.atualizar).not.toHaveBeenCalled();
+    });
+
+    // Issue #337: omitida no PUT, a API mantém a cor; vazia, apaga.
+    describe('cor na agenda', () => {
+      function carregar(cor: string | null): void {
+        serviceSpy.buscar.and.returnValue(of({ ...mockProfissional, cor }));
+        serviceSpy.atualizar.and.returnValue(of(mockProfissional));
+        fixture = TestBed.createComponent(ProfissionalFormComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+      }
+
+      it('should load the stored color, whatever the case', () => {
+        carregar(ROSA.codigo.toLowerCase());
+        expect(component.form.get('cor')?.value).toBe(ROSA.codigo);
+        expect(component.corForaDaPaleta).toBeFalse();
+      });
+
+      it('should not send the color when it was not touched', () => {
+        carregar(ROSA.codigo);
+        component.salvar();
+        expect('cor' in serviceSpy.atualizar.calls.mostRecent().args[1]).toBeFalse();
+      });
+
+      it('should send the new color when it changes', () => {
+        carregar(ROSA.codigo);
+        // O `[value]` vai para a diretiva de rádio, não para o DOM: a busca é pela
+        // posição (0 é "Automática", e depois a paleta na ordem).
+        const radios = fixture.nativeElement.querySelectorAll('.pf-cor input') as NodeListOf<HTMLInputElement>;
+        radios[PALETA_PROFISSIONAIS.indexOf(AZUL) + 1].click();
+        component.salvar();
+        expect(serviceSpy.atualizar).toHaveBeenCalledWith(1, jasmine.objectContaining({ cor: AZUL.codigo }));
+      });
+
+      it('should send an empty color to go back to the automatic one', () => {
+        carregar(ROSA.codigo);
+        const radio = fixture.nativeElement.querySelector('.pf-cor input[value=""]') as HTMLInputElement;
+        radio.click();
+        component.salvar();
+        expect(serviceSpy.atualizar).toHaveBeenCalledWith(1, jasmine.objectContaining({ cor: '' }));
+      });
+
+      it('should warn about a stored color outside the palette without erasing it', () => {
+        carregar('#123456');
+        expect(component.form.get('cor')?.value).toBe('');
+        expect(fixture.nativeElement.querySelector('.pf-cor .alert-warning')).not.toBeNull();
+        component.salvar();
+        expect('cor' in serviceSpy.atualizar.calls.mostRecent().args[1]).toBeFalse();
+      });
     });
 
     it('should set erro when buscar fails', () => {

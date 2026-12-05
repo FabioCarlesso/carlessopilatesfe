@@ -8,6 +8,34 @@
   color: var(--text-secondary);
 }
 
+/* Cor do profissional na agenda (#337), a mesma da visão Recepção. Os valores
+   abaixo são só o ponto de partida, sobrescrito pelo estilo inline. */
+.pa-cor {
+  --pa-fundo-claro: transparent;
+  --pa-destaque-claro: currentColor;
+  --pa-fundo-escuro: transparent;
+  --pa-destaque-escuro: currentColor;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: var(--sp-2);
+  font-size: var(--fs-caption);
+}
+
+.pa-amostra {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--pa-fundo-claro);
+  border: 3px solid var(--pa-destaque-claro);
+}
+
+:host-context([data-theme="dark"]) .pa-amostra {
+  background-color: var(--pa-fundo-escuro);
+  border-color: var(--pa-destaque-escuro);
+}
+
 /* ---------------------------------------------------------------------------
    Barra de período e contadores
 --------------------------------------------------------------------------- */

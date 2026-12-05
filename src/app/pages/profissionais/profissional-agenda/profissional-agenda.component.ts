@@ -44,6 +44,7 @@ import {
 import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { diaDosRecados } from '../../../shared/utils/recados';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
+import { corDaPaleta, CorProfissional } from '../../../shared/utils/agenda-recepcao';
 
 /** Contadores do período, sobre os eventos que o próprio período trouxe. */
 export interface ProfissionalAgendaResumo {
@@ -83,6 +84,14 @@ export interface ProfissionalAgendaComissao {
 export class ProfissionalAgendaComponent implements OnInit {
   profissionalId: number | null = null;
   profissional: ProfissionalResponseDTO | null = null;
+  /**
+   * Cor escolhida no cadastro (#337), marcada ao lado do nome para a leitura
+   * bater com a visão Recepção. Aqui a cor do chip continua dizendo a situação,
+   * e sem cor escolhida não há marca: a automática depende da lista de todos os
+   * profissionais, que esta tela não carrega.
+   */
+  cor: CorProfissional | null = null;
+  corEstilo: Record<string, string> | null = null;
 
   /**
    * Data do relógio, resolvida uma vez na inicialização. Não é lida no template
@@ -191,6 +200,13 @@ export class ProfissionalAgendaComponent implements OnInit {
       .subscribe({
         next: profissional => {
           this.profissional = profissional;
+          this.cor = corDaPaleta(profissional.cor);
+          this.corEstilo = this.cor && {
+            '--pa-fundo-claro': this.cor.claro.fundo,
+            '--pa-destaque-claro': this.cor.claro.destaque,
+            '--pa-fundo-escuro': this.cor.escuro.fundo,
+            '--pa-destaque-escuro': this.cor.escuro.destaque
+          };
           this.carregar();
           this.cdr.markForCheck();
         },
