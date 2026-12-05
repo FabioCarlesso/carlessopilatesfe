@@ -10,3 +10,141 @@
     color: var(--text-primary);
   }
 }
+
+/* Cor do profissional na agenda (#337). O template grava os seis tons da cor no
+   elemento (`[style]`); a prévia usa os dois pares lado a lado, sem depender do
+   tema atual, porque a escolha vale para quem usa qualquer um dos dois. Os
+   valores abaixo são só o ponto de partida, sobrescrito pelo estilo inline. */
+.pf-cor-opcao,
+.pf-previa {
+  --pf-fundo-claro: transparent;
+  --pf-texto-claro: currentColor;
+  --pf-destaque-claro: currentColor;
+  --pf-fundo-escuro: transparent;
+  --pf-texto-escuro: currentColor;
+  --pf-destaque-escuro: currentColor;
+}
+
+.pf-cor {
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: var(--sp-1);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+}
+
+.pf-cor-ajuda {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.pf-cor-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.pf-cor-opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  text-transform: capitalize;
+  color: var(--text-primary);
+
+  &:has(input:checked) {
+    border-color: var(--text-primary);
+    box-shadow: inset 0 0 0 1px var(--text-primary);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--text-brand);
+    outline-offset: 2px;
+  }
+
+  input {
+    margin: 0;
+  }
+}
+
+.pf-amostra {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--pf-fundo-claro);
+  border: 3px solid var(--pf-destaque-claro);
+}
+
+:host-context([data-theme="dark"]) .pf-amostra {
+  background-color: var(--pf-fundo-escuro);
+  border-color: var(--pf-destaque-escuro);
+}
+
+.pf-amostra-auto,
+:host-context([data-theme="dark"]) .pf-amostra-auto {
+  background-color: transparent;
+  border: 2px dashed var(--text-muted);
+}
+
+.pf-previa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.pf-previa-tema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  min-width: 200px;
+}
+
+/* `--c-branco`, `--c-grafite` e `--c-linha` não mudam no tema escuro: a prévia
+   clara continua clara mesmo com o tema escuro ativo. */
+.pf-previa-claro {
+  background-color: var(--c-branco);
+  border: 1px solid var(--c-linha);
+  color: var(--c-grafite);
+}
+
+/* O `data-theme="dark"` do elemento aplica os tokens do tema escuro só aqui. */
+.pf-previa-escuro {
+  background-color: var(--bg-elev);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.pf-previa-rotulo {
+  font-size: var(--fs-caption);
+}
+
+.pf-chip {
+  align-self: flex-start;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.pf-chip-claro {
+  background-color: var(--pf-fundo-claro);
+  color: var(--pf-texto-claro);
+  border-left: 4px solid var(--pf-destaque-claro);
+}
+
+.pf-chip-escuro {
+  background-color: var(--pf-fundo-escuro);
+  color: var(--pf-texto-escuro);
+  border-left: 4px solid var(--pf-destaque-escuro);
+}

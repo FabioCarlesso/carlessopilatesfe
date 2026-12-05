@@ -14,6 +14,12 @@ export interface ProfissionalResponseDTO {
   percentualPagamentoAula: number;
   dataInicio: string;
   ativo: boolean;
+  /**
+   * Cor do profissional na agenda (#337, carlessopilatesapi#278): `#RRGGBB` em
+   * maiúsculas, ou `null` para a cor automática. O FE só grava cores da paleta
+   * (`PALETA_PROFISSIONAIS`). Opcional porque respostas anteriores à V63 não a têm.
+   */
+  cor?: string | null;
   /** Versão do registro para o locking otimista: devolva-a no próximo update. */
   version: number;
 }
@@ -27,6 +33,8 @@ export interface ProfissionalRequestDTO {
   tipoContrato: TipoContrato;
   percentualPagamentoAula: number;
   dataInicio: string;
+  /** `#RRGGBB` da paleta; omitida, o profissional fica com a cor automática. */
+  cor?: string;
 }
 
 export interface ProfissionalUpdateDTO {
@@ -37,6 +45,8 @@ export interface ProfissionalUpdateDTO {
   tipoContrato?: TipoContrato;
   percentualPagamentoAula?: number;
   dataInicio?: string;
+  /** Omitida mantém a cor atual; a string vazia apaga (volta à automática). */
+  cor?: string;
   /** Versão recebida no GET (locking otimista da API); divergente da atual responde `409 concurrent-modification`. */
   version?: number | null;
 }

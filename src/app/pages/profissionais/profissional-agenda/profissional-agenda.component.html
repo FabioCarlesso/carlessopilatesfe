@@ -10,7 +10,15 @@
   <div>
     <h1>Agenda do profissional</h1>
     @if (profissional) {
-      <p class="page-subtitle">{{ profissional.nome }}</p>
+      <p class="page-subtitle">
+        {{ profissional.nome }}
+        @if (cor && corEstilo) {
+          <span class="pa-cor" [style]="corEstilo">
+            <span class="pa-amostra" aria-hidden="true"></span>
+            cor {{ cor.nome }} na agenda
+          </span>
+        }
+      </p>
     }
   </div>
   @if (profissionalId) {

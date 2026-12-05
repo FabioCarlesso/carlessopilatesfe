@@ -3,6 +3,7 @@ import { CalendarioDia, CalendarioEvento, montarGrade } from './calendario';
 import {
   COR_SEM_PROFISSIONAL,
   colunasDaRecepcao,
+  corDaPaleta,
   corDoProfissional,
   diaInicialDaRecepcao,
   horariosDoDia,
@@ -105,6 +106,59 @@ describe('agenda-recepcao', () => {
       expect(mapa.get(PALETA_PROFISSIONAIS.length + 1)).toBe(PALETA_PROFISSIONAIS[0]);
     });
 
+    // Issue #337: o código é o que vai para a API (`#RRGGBB` em maiúsculas).
+    it('gives every color a unique API code, the light highlight in uppercase', () => {
+      const codigos = PALETA_PROFISSIONAIS.map(cor => cor.codigo);
+      expect(new Set(codigos).size).toBe(codigos.length);
+      for (const cor of PALETA_PROFISSIONAIS) {
+        expect(cor.codigo).toMatch(/^#[0-9A-F]{6}$/);
+        expect(cor.codigo).toBe(cor.claro.destaque.toUpperCase());
+      }
+    });
+
+    it('finds a palette color by its code, ignoring case, and nothing outside the palette', () => {
+      expect(corDaPaleta('#BE185D')).toBe(PALETA_PROFISSIONAIS[0]);
+      expect(corDaPaleta('#1d4ed8')).toBe(PALETA_PROFISSIONAIS[1]);
+      expect(corDaPaleta('#123456')).toBeNull();
+      expect(corDaPaleta('')).toBeNull();
+      expect(corDaPaleta(null)).toBeNull();
+      expect(corDaPaleta(undefined)).toBeNull();
+    });
+
+    it('uses the color chosen in the registry over the automatic one', () => {
+      const azul = PALETA_PROFISSIONAIS[1];
+      const rosa = PALETA_PROFISSIONAIS[0];
+      const mapa = mapaDeCores([
+        { id: 1, cor: azul.codigo },
+        { id: 2, cor: rosa.codigo }
+      ]);
+      expect(mapa.get(1)).toBe(azul);
+      expect(mapa.get(2)).toBe(rosa);
+    });
+
+    it('keeps the automatic color for a professional without a color, skipping the chosen ones', () => {
+      const mapa = mapaDeCores([
+        { id: 1, cor: null },
+        { id: 2, cor: PALETA_PROFISSIONAIS[0].codigo },
+        { id: 3 }
+      ]);
+      expect(mapa.get(2)).toBe(PALETA_PROFISSIONAIS[0]);
+      expect(mapa.get(1)).toBe(PALETA_PROFISSIONAIS[1]);
+      expect(mapa.get(3)).toBe(PALETA_PROFISSIONAIS[2]);
+    });
+
+    it('treats a color outside the palette as no color', () => {
+      const mapa = mapaDeCores([{ id: 1, cor: '#123456' }, { id: 2 }]);
+      expect(mapa.get(1)).toBe(PALETA_PROFISSIONAIS[0]);
+      expect(mapa.get(2)).toBe(PALETA_PROFISSIONAIS[1]);
+    });
+
+    it('repeats the whole palette for the automatic colors when every color is taken', () => {
+      const todos = PALETA_PROFISSIONAIS.map((cor, i) => ({ id: i + 1, cor: cor.codigo }));
+      const mapa = mapaDeCores([...todos, { id: 100 }]);
+      expect(mapa.get(100)).toBe(PALETA_PROFISSIONAIS[0]);
+    });
+
     it('falls back to a stable color for an unknown id and to gray without a professional', () => {
       const mapa = mapaDeCores([]);
       expect(corDoProfissional(10, mapa)).toBe(corDoProfissional(10, mapa));
@@ -150,6 +204,28 @@ describe('agenda-recepcao', () => {
       expect(grade.legenda.map(l => l.profissional)).toEqual(['Claudia', 'Camila']);
       expect(grade.legenda[0].cor).toBe(PALETA_PROFISSIONAIS[0]);
       expect(grade.legenda[1].cor).toBe(PALETA_PROFISSIONAIS[1]);
+    });
+
+    // Issue #337: Claudia em rosa e Camila em azul, na sub-linha e na legenda.
+    it('paints the sub-lines and the legend with the color chosen in the registry', () => {
+      const [rosa, azul] = PALETA_PROFISSIONAIS;
+      const dias = semana([
+        evento({ dia: '2026-12-09', paciente: 'Marcinha', pacienteId: 11 }),
+        evento({ dia: '2026-12-09', paciente: 'Raquel', pacienteId: 13, profissionalId: 2, profissional: 'Camila' })
+      ]);
+
+      const grade = montarGradeRecepcao(
+        dias,
+        [],
+        [
+          { id: 1, nome: 'Claudia', cor: azul.codigo },
+          { id: 2, nome: 'Camila', cor: rosa.codigo }
+        ],
+        3
+      );
+
+      expect(grade.legenda.map(l => l.cor)).toEqual([azul, rosa]);
+      expect(grade.linhas[0].subLinhas.map(s => s.cor)).toEqual([azul, rosa]);
     });
 
     it('counts only distinct patients of classes, not sessions', () => {

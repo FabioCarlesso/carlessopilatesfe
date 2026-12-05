@@ -118,6 +118,44 @@
         }
       </div>
     </div>
+    <fieldset class="pf-cor" aria-describedby="corAjuda">
+      <legend>Cor na agenda</legend>
+      <p id="corAjuda" class="pf-cor-ajuda">
+        Pinta a linha do profissional na visão Recepção, na legenda e nas confirmações.
+        Sem escolha, a agenda atribui uma cor automática.
+      </p>
+      @if (corForaDaPaleta && campo('cor')?.pristine) {
+        <div class="alert alert-warning" role="status">
+          A cor gravada não é da paleta e a agenda usa a automática. Escolha uma cor abaixo para corrigir.
+        </div>
+      }
+      <div class="pf-cor-opcoes">
+        <label class="pf-cor-opcao">
+          <input type="radio" formControlName="cor" value="" />
+          <span class="pf-amostra pf-amostra-auto" aria-hidden="true"></span>
+          Automática
+        </label>
+        @for (cor of paleta; track cor.codigo) {
+          <label class="pf-cor-opcao" [style]="estiloDaCor(cor)">
+            <input type="radio" formControlName="cor" [value]="cor.codigo" />
+            <span class="pf-amostra" aria-hidden="true"></span>
+            {{ cor.nome }}
+          </label>
+        }
+      </div>
+      @if (corSelecionada; as cor) {
+        <div class="pf-previa" [style]="estiloDaCor(cor)" aria-label="Prévia do chip na agenda">
+          <div class="pf-previa-tema pf-previa-claro">
+            <span class="pf-previa-rotulo">Tema claro</span>
+            <span class="pf-chip pf-chip-claro">{{ campo('nome')?.value || 'Profissional' }} · 2/3</span>
+          </div>
+          <div class="pf-previa-tema pf-previa-escuro" data-theme="dark">
+            <span class="pf-previa-rotulo">Tema escuro</span>
+            <span class="pf-chip pf-chip-escuro">{{ campo('nome')?.value || 'Profissional' }} · 2/3</span>
+          </div>
+        </div>
+      }
+    </fieldset>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary" [disabled]="salvando">
         {{ salvando ? 'Salvando...' : 'Salvar' }}

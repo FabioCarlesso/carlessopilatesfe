@@ -18,11 +18,21 @@ import { cpfValidator } from '../../../core/validators/cpf.validator';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
 import { somenteDigitos } from '../../../shared/utils/mascara';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
+import { corDaPaleta, CorProfissional, PALETA_PROFISSIONAIS } from '../../../shared/utils/agenda-recepcao';
 
 /** `Validators.required` aceita "   "; a API recusa o registro em branco com `400`. */
 function naoEmBranco(control: AbstractControl): ValidationErrors | null {
   const valor = control.value;
   return typeof valor === 'string' && valor.length > 0 && valor.trim().length === 0 ? { emBranco: true } : null;
+}
+
+/**
+ * Só cores da paleta (#337): uma cor livre não garante o contraste do chip nos
+ * dois temas. Vazio é a cor automática.
+ */
+function corDaPaletaValidator(control: AbstractControl): ValidationErrors | null {
+  const valor = control.value;
+  return !valor || corDaPaleta(valor) ? null : { corForaDaPaleta: true };
 }
 
 @Component({
@@ -45,6 +55,15 @@ export class ProfissionalFormComponent implements OnInit, AfterViewInit {
 
   readonly tiposContrato: TipoContrato[] = ['CLT', 'PJ', 'AUTONOMO'];
   readonly tipoContratoLabel = TIPO_CONTRATO_LABEL;
+  readonly paleta = PALETA_PROFISSIONAIS;
+  /**
+   * A cor gravada não é da paleta (só pela API direta): o seletor começa em
+   * "Automática" e avisa, em vez de exibir uma cor que a agenda não usa. O
+   * aviso some quando o ADMIN escolhe outra opção (o controle deixa de estar
+   * `pristine`); sem mexer, o PUT omite a cor e a API mantém a gravada.
+   */
+  corForaDaPaleta = false;
+  private readonly estilos = new Map<CorProfissional, Record<string, string>>();
 
   constructor(
     private fb: FormBuilder,
@@ -70,7 +89,9 @@ export class ProfissionalFormComponent implements OnInit, AfterViewInit {
       numeroRegistro: ['', [Validators.required, naoEmBranco, Validators.maxLength(30)]],
       tipoContrato: ['', Validators.required],
       percentualPagamentoAula: [null, [Validators.required, Validators.min(0.01), Validators.max(100)]],
-      dataInicio: ['', Validators.required]
+      dataInicio: ['', Validators.required],
+      // Código da paleta (`#RRGGBB`), ou vazio para a cor automática (#337).
+      cor: ['', corDaPaletaValidator]
     });
 
     const rawId = this.route.snapshot.paramMap.get('id');
@@ -87,7 +108,9 @@ export class ProfissionalFormComponent implements OnInit, AfterViewInit {
     this.loading = true;
     this.service.buscar(this.profissionalId).subscribe({
       next: profissional => {
-        this.form.patchValue(profissional);
+        const cor = corDaPaleta(profissional.cor);
+        this.corForaDaPaleta = !!profissional.cor && cor === null;
+        this.form.patchValue({ ...profissional, cor: cor?.codigo ?? '' });
         this.version = profissional.version;
         this.form.get('cpf')?.disable();
         // Cadastro antigo sem CREFITO (issue #308): a pendência aparece já na abertura.
@@ -126,10 +149,14 @@ export class ProfissionalFormComponent implements OnInit, AfterViewInit {
           tipoContrato: valor.tipoContrato,
           percentualPagamentoAula: valor.percentualPagamentoAula,
           dataInicio: valor.dataInicio,
+          // Só vai no PUT quando o ADMIN mexeu nela: omitida, a API mantém a
+          // atual, e a string vazia a apaga (volta à automática).
+          ...(this.campo('cor')?.dirty ? { cor: valor.cor ?? '' } : {}),
           version: this.version
         })
       : this.service.cadastrar({
           ...valor,
+          cor: valor.cor || undefined,
           numeroRegistro: (valor.numeroRegistro ?? '').trim(),
           // Só dígitos, o formato único de envio (ver `shared/utils/mascara.ts`).
           cpf: somenteDigitos(valor.cpf),
@@ -148,5 +175,27 @@ export class ProfissionalFormComponent implements OnInit, AfterViewInit {
 
   campo(nome: string): AbstractControl | null {
     return this.form.get(nome);
+  }
+
+  /** Cor selecionada, ou `null` com "Automática". */
+  get corSelecionada(): CorProfissional | null {
+    return corDaPaleta(this.form.get('cor')?.value);
+  }
+
+  /** Tons claro e escuro no elemento; o SCSS escolhe pelo tema da prévia. */
+  estiloDaCor(cor: CorProfissional): Record<string, string> {
+    // Memorizado: o `[style]` recebe sempre o mesmo objeto para a mesma cor.
+    let estilo = this.estilos.get(cor);
+    if (estilo) return estilo;
+    estilo = {
+      '--pf-fundo-claro': cor.claro.fundo,
+      '--pf-texto-claro': cor.claro.texto,
+      '--pf-destaque-claro': cor.claro.destaque,
+      '--pf-fundo-escuro': cor.escuro.fundo,
+      '--pf-texto-escuro': cor.escuro.texto,
+      '--pf-destaque-escuro': cor.escuro.destaque
+    };
+    this.estilos.set(cor, estilo);
+    return estilo;
   }
 }

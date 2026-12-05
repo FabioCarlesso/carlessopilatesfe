@@ -10,6 +10,7 @@ import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { AulaService } from '../../../core/services/aula.service';
 import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
 import { ProfissionalService } from '../../../core/services/profissional.service';
+import { PALETA_PROFISSIONAIS } from '../../../shared/utils/agenda-recepcao';
 import { ConfirmacoesComponent } from './confirmacoes.component';
 
 // Dezembro de 2026: 04 sex, 05 sáb, 06 dom, 07 seg, 08 ter.
@@ -53,6 +54,7 @@ describe('ConfirmacoesComponent', () => {
     aulas?: AulaResponseDTO[];
     ocorrencias?: BloqueioAgendaOcorrenciaDTO[];
     reposicoes?: AulaResponseDTO[];
+    profissionais?: ProfissionalResponseDTO[];
   } = {}): void {
     aulaSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'listarReposicoesPendentes', 'confirmar']);
     bloqueioSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
@@ -60,7 +62,7 @@ describe('ConfirmacoesComponent', () => {
     aulaSpy.listarPorPeriodo.and.returnValue(of(opcoes.aulas ?? []));
     aulaSpy.listarReposicoesPendentes.and.returnValue(of(opcoes.reposicoes ?? []));
     bloqueioSpy.listarOcorrencias.and.returnValue(of(opcoes.ocorrencias ?? []));
-    profissionalSpy.listar.and.returnValue(of(pagina(profissionais)));
+    profissionalSpy.listar.and.returnValue(of(pagina(opcoes.profissionais ?? profissionais)));
 
     TestBed.configureTestingModule({
       imports: [ConfirmacoesComponent],
@@ -142,6 +144,22 @@ describe('ConfirmacoesComponent', () => {
   });
 
   describe('lista do dia', () => {
+    // Issue #337: a faixa do fisio usa a cor escolhida no cadastro.
+    it('should paint each physio with the color chosen in the registry, or the automatic one', () => {
+      const azul = PALETA_PROFISSIONAIS[1];
+      setup({
+        aulas: [aula({ id: 1 }), aula({ id: 2, profissionalId: 2, profissionalNome: 'Camila' })],
+        profissionais: [
+          { id: 1, nome: 'Claudia', cor: azul.codigo },
+          { id: 2, nome: 'Camila', cor: null }
+        ] as ProfissionalResponseDTO[]
+      });
+      const faixas = todos('.cf-fisio') as HTMLElement[];
+      expect(faixas[0].style.getPropertyValue('--cf-destaque-claro')).toBe(azul.claro.destaque);
+      // Sem cor, a Camila fica com a primeira automática livre: rosa.
+      expect(faixas[1].style.getPropertyValue('--cf-destaque-claro')).toBe(PALETA_PROFISSIONAIS[0].claro.destaque);
+    });
+
     it('should group by time and physio, with name, phone link and package position', () => {
       setup({
         aulas: [
