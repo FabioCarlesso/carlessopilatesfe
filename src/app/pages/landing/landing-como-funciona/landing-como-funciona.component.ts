@@ -30,12 +30,12 @@ export class LandingComoFuncionaComponent {
     {
       titulo: 'As aulas aparecem na agenda',
       descricao:
-        'Geradas automaticamente a partir do pagamento e distribuídas nos dias do plano, prontas para a semana do estúdio.'
+        'Geradas automaticamente a partir do pagamento, nos dias do plano. A recepção confirma as aulas do dia e marca quem não vem.'
     },
     {
       titulo: 'Cada atendimento vira histórico',
       descricao:
-        'Presença confirmada, evolução clínica registrada e tudo consolidado em linha do tempo, reavaliações e relatórios.'
+        'O profissional realiza a aula e registra a evolução numa ação só, e tudo fica na linha do tempo, no prontuário e nos relatórios.'
     }
   ];
 }

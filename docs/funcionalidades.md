@@ -565,11 +565,15 @@ vê a página; quem já está autenticado é redirecionado pelo `visitanteGuard`
 
 A página não consome nenhum endpoint — todo o conteúdo é estático — e se divide
 em seis faixas: topo com marca, alternância de tema e botão **Entrar**; hero com
-o CTA **Acessar o sistema**; "o que é", com três números de amplitude (módulos,
-telas e perfis); "como funciona", em quatro passos que descrevem o fluxo real do
-produto (cadastro → plano e pagamento → geração automática das aulas → evolução
-clínica); "funcionalidades", com um card por módulo desta documentação; "por
-dentro", com quatro capturas de tela; e o fechamento, que leva ao login.
+o CTA **Acessar o sistema**; "o que é", com três números (22 módulos em
+produção, 9 relatórios e 4 perfis de acesso); "como funciona", em quatro passos que
+descrevem o fluxo real do
+produto (cadastro → plano e pagamento → aulas geradas e confirmadas pela recepção
+→ atendimento com evolução); "funcionalidades", com nove cards; "por dentro", com
+cinco capturas de tela (dashboard com o quadro de recados, agenda na visão
+Recepção, confirmações do dia, pacientes e prontuário); e o fechamento, que leva
+ao login. Os números acompanham a tabela [Módulos implementados](#módulos-implementados)
+e a seção [Relatórios](#relatórios): ao entregar um módulo ou relatório, reveja a landing.
 
 Todos os CTAs apontam para `/login`. A página **não** oferece autocadastro, teste
 grátis ou criação de conta, porque não existe esse fluxo: usuários são criados

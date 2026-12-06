@@ -38,9 +38,10 @@ describe('LandingFuncionalidadesComponent', () => {
 
     expect(titulos).toEqual([
       'Agenda do estúdio',
+      'Recepção do dia',
       'Prontuário completo',
       'Simetrógrafo virtual',
-      'Planos e pagamentos',
+      'Planos, cobrança e inadimplência',
       'Lista de espera',
       'Relatórios e NFSE',
       'Administração e acesso',
