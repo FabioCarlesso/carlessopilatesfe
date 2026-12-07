@@ -409,11 +409,14 @@ componente: é por isso que o `@media print` a encontra. -->
                   }
                   <!-- Modalidade e observação (issue #335) numa segunda linha: na mesma linha
                   tiravam toda a largura do nome. A frase inteira está no aria-label e no title. -->
+                  @if (evento.pagamento; as pagamento) {
+                    <!-- Linha própria (issue #347): junto da modalidade, o selo a cortava. -->
+                    <span class="evento-detalhes" aria-hidden="true">
+                      <span class="evento-pagamento" [class.evento-pagamento--vencido]="pagamento === 'VENCIDO'">{{ pagamentoCurto[pagamento] }}</span>
+                    </span>
+                  }
                   @if (temDetalhes(evento)) {
                     <span class="evento-detalhes" aria-hidden="true">
-                      @if (evento.pagamento; as pagamento) {
-                        <span class="evento-pagamento" [class.evento-pagamento--vencido]="pagamento === 'VENCIDO'">{{ pagamentoCurto[pagamento] }}</span>
-                      }
                       @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
                         <span class="evento-modalidade">{{ etiqueta }}</span>
                       }
