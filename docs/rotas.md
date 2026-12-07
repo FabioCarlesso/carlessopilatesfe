@@ -96,6 +96,6 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | `/planos/novo/:pacienteId` | Criar novo plano (_cobrança_) |
 | `/pagamentos/paciente/:pacienteId` | Lista completa de pagamentos do paciente; subtela do financeiro do paciente (_cobrança_) |
 | `/pagamentos/novo/:pacienteId` | Registrar novo pagamento (_cobrança_); aceita `planoId`, `valor`, `periodoInicio` e `dataVencimento` na query string para a renovação (issue #133) |
-| `/aulas/paciente/:pacienteId` | Lista de aulas geradas, com a situação do atendimento e a ação Atender / Evoluir para _clínica_; `?remarcar=<aulaId>` abre o diálogo de remarcação da aula (atalho das reposições pendentes, issue #334) (_agenda_) |
+| `/aulas/paciente/:pacienteId` | Lista de aulas geradas, com a situação do atendimento e a ação Atender / Evoluir para _clínica_ (_agenda_) |
 | `/aulas/pagamento/:pagamentoId` | Lista de aulas por pagamento (_agenda + cobrança_) |
 | `/aulas/:aulaId/atendimento` | Atendimento da aula (issue #303): realiza a aula e registra ou edita a evolução numa tela só; aviso no lugar do formulário na aula de feriado (_clínica_) |
