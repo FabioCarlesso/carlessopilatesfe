@@ -14,6 +14,7 @@ import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.se
 import { ListaEsperaService } from '../../../core/services/lista-espera.service';
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
+import { CHAVE_QUADRO_ABERTO } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { isOnPush } from '../../../../testing/onpush';
 import { ocorrenciasDe } from '../../../../testing/bloqueios';
 import { RelatorioOcupacaoDTO } from '../../../core/models/relatorio-ocupacao';
@@ -1578,6 +1579,46 @@ describe('AgendaComponent', () => {
     it('should not render the board without a team role', async () => {
       await setup({ papeis: [] });
       expect((fixture.nativeElement as HTMLElement).querySelector('app-quadro-recados')).toBeNull();
+    });
+  });
+
+  describe('lateral na Recepção (issue #350)', () => {
+    beforeEach(() => localStorage.removeItem(CHAVE_QUADRO_ABERTO));
+    afterEach(() => localStorage.removeItem(CHAVE_QUADRO_ABERTO));
+
+    const recolhido = () => todos('.agenda-corpo--recolhido').length === 1;
+    const alternar = () => {
+      todos('.quadro__toggle')[0].click();
+      fixture.detectChanges();
+    };
+
+    it('should free the side only in the reception view with the board collapsed', async () => {
+      await setup({ papeis: ['RECEPCAO'] });
+      component.alterarVisao('recepcao');
+      fixture.detectChanges();
+      const quadro = todos('app-quadro-recados')[0];
+      expect(recolhido()).toBeFalse();
+
+      alternar();
+      expect(recolhido()).toBeTrue();
+
+      component.alterarVisao('semanal');
+      fixture.detectChanges();
+      expect(recolhido()).toBeFalse();
+
+      component.alterarVisao('recepcao');
+      fixture.detectChanges();
+      alternar();
+      expect(recolhido()).toBeFalse();
+      expect(todos('app-quadro-recados')[0]).toBe(quadro);
+    });
+
+    it('should start with the side free when the board was left collapsed', async () => {
+      localStorage.setItem(CHAVE_QUADRO_ABERTO, 'false');
+      await setup({ papeis: ['RECEPCAO'] });
+      component.alterarVisao('recepcao');
+      fixture.detectChanges();
+      expect(recolhido()).toBeTrue();
     });
   });
 });

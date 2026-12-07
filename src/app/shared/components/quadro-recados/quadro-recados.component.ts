@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, linkedSignal, model, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -61,7 +61,8 @@ export class QuadroRecadosComponent {
   readonly profissionais = input<ProfissionalResponseDTO[] | null>(null);
   readonly profissionalInicial = input<number | null>(null);
 
-  readonly aberto = signal(lerPreferenciaAberto());
+  /** Aberto ou recolhido. `model` porque a agenda muda o layout com ele (issue #350). */
+  readonly aberto = model(lerPreferenciaAberto());
   readonly aba = signal<Aba>('abertos');
   readonly filtro = linkedSignal<FiltroRecados>(() => this.profissionalInicial() ?? 'todos');
   readonly abertos = signal<RecadoResponseDTO[]>([]);
@@ -308,7 +309,8 @@ export class QuadroRecadosComponent {
   }
 }
 
-function lerPreferenciaAberto(): boolean {
+/** Exportada para quem liga `[(aberto)]` começar do mesmo valor do quadro. */
+export function lerPreferenciaAberto(): boolean {
   try {
     return localStorage.getItem(CHAVE_QUADRO_ABERTO) !== 'false';
   } catch {

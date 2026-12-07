@@ -8,6 +8,7 @@ import {
   inject,
   OnDestroy,
   OnInit,
+  signal,
   ViewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -34,7 +35,7 @@ import { SessaoService } from '../../../core/services/sessao.service';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { AulaDoNaoVem, NaoVemDialogComponent } from '../../../shared/components/nao-vem-dialog/nao-vem-dialog.component';
 import { AulaDetalhesFormComponent } from '../../../shared/components/aula-detalhes-form/aula-detalhes-form.component';
-import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
+import { lerPreferenciaAberto, QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { descreverMarcacao } from '../../../shared/utils/confirmacao';
 import { diaDosRecados } from '../../../shared/utils/recados';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
@@ -828,6 +829,9 @@ export class AgendaComponent implements OnInit, OnDestroy {
   // ---------------------------------------------------------------------------
   // Quadro de recados (issue #336)
   // ---------------------------------------------------------------------------
+
+  /** Na visão Recepção, o quadro recolhido libera a lateral para a grade (issue #350). */
+  readonly recadosAbertos = signal(lerPreferenciaAberto());
 
   /** Toda a equipe vê o quadro; a agenda já é só dos papéis da agenda. */
   get quadroRecadosVisivel(): boolean {
