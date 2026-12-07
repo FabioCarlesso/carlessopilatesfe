@@ -429,3 +429,29 @@ export function rotuloOcupacao(celula: CelulaRecepcao): string {
 export function rotuloTurma(celula: CelulaRecepcao): string {
   return celula.eventos.map(evento => evento.paciente ?? evento.titulo).join(' · ');
 }
+
+/**
+ * Nome curto de cada profissional, para a coluna estreita da Recepção (issue
+ * #350): o primeiro nome; com o último sobrenome quando o primeiro se repete; e
+ * o nome inteiro quando nem isso distingue. "Sem profissional" não é um nome.
+ */
+export function nomesCurtosDosProfissionais(
+  itens: readonly Pick<ItemLegendaRecepcao, 'profissionalId' | 'profissional'>[]
+): Map<number | null, string> {
+  const partes = (nome: string) => nome.trim().split(/\s+/);
+  const primeiro = (nome: string) => partes(nome)[0];
+  const comSobrenome = (nome: string) => {
+    const todas = partes(nome);
+    return todas.length > 1 ? `${todas[0]} ${todas[todas.length - 1]}` : todas[0];
+  };
+  const iguais = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+  const pessoas = itens.filter(item => item.profissionalId !== null).map(item => item.profissional);
+  const unico = (nome: string, encurtar: (nome: string) => string) =>
+    pessoas.filter(outro => iguais(encurtar(outro), encurtar(nome))).length <= 1;
+
+  return new Map(itens.map(({ profissionalId, profissional }) => {
+    if (profissionalId === null) return [profissionalId, profissional];
+    const encurtar = [primeiro, comSobrenome].find(forma => unico(profissional, forma));
+    return [profissionalId, encurtar ? encurtar(profissional) : profissional.trim()];
+  }));
+}

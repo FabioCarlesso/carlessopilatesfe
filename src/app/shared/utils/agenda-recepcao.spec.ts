@@ -9,6 +9,7 @@ import {
   horariosDoDia,
   mapaDeCores,
   montarGradeRecepcao,
+  nomesCurtosDosProfissionais,
   ocupacaoDasAulas,
   PALETA_PROFISSIONAIS,
   razaoDeContraste,
@@ -339,5 +340,38 @@ describe('agenda-recepcao', () => {
     const grade = montarGradeRecepcao(semana([evento({ dia: '2026-12-09' })]), [], profissionais, 3);
     expect(rotuloOcupacao(grade.linhas[0].subLinhas[0].celulas[0])).toBe('');
     expect(rotuloOcupacao({ ...grade.linhas[0].subLinhas[0].celulas[2], capacidade: null, vagas: null })).toBe('1 aluno');
+  });
+
+  describe('nomesCurtosDosProfissionais (issue #350)', () => {
+    const curtos = (...nomes: (string | null)[]) => [...nomesCurtosDosProfissionais(nomes.map((nome, indice) => ({
+      profissionalId: nome === null ? null : indice + 1,
+      profissional: nome ?? ROTULO_SEM_PROFISSIONAL
+    }))).values()];
+
+    it('uses the first name and keeps the line without professional', () => {
+      expect(curtos('Claudia Carlesso', 'Camila Souza', null)).toEqual(['Claudia', 'Camila', 'Sem profissional']);
+    });
+
+    it('adds the last surname only to repeated first names, ignoring case and accents', () => {
+      expect(curtos('Cláudia da Silva', 'claudia Lima', 'Camila Souza')).toEqual(['Cláudia Silva', 'claudia Lima', 'Camila']);
+    });
+
+    it('falls back to the full name when the surname also repeats', () => {
+      expect(curtos('Ana Paula Lima', 'Ana Maria Lima')).toEqual(['Ana Paula Lima', 'Ana Maria Lima']);
+    });
+  });
+
+  it('keeps the text readable over the soft row background (issue #350)', () => {
+    // `--text-secondary` de cada tema; o fundo da linha fica entre `--bg-elev` e o da cor.
+    const temas = [['claro', '#455157', BG_ELEV_CLARO], ['escuro', '#b9bcc1', BG_ELEV_ESCURO]] as const;
+    for (const cor of [...PALETA_PROFISSIONAIS, COR_SEM_PROFISSIONAL]) {
+      for (const [tema, texto, tela] of temas) {
+        const meio = '#' + [1, 3, 5].map(i => Math.round(
+          (parseInt(cor[tema].fundo.slice(i, i + 2), 16) + parseInt(tela.slice(i, i + 2), 16)) / 2
+        ).toString(16).padStart(2, '0')).join('');
+        expect(razaoDeContraste(texto, meio)).withContext(`${cor.nome} ${tema}`).toBeGreaterThanOrEqual(4.5);
+        expect(razaoDeContraste(cor[tema].destaque, meio)).withContext(`${cor.nome} ${tema}, faixa`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });

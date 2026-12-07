@@ -1,0 +1,12 @@
+.remarcar-form {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+// A faixa de erro dentro do diálogo, e não no topo da página: o motivo da recusa
+// precisa estar ao lado do campo que vai ser corrigido.
+.remarcar-erro {
+  margin: var(--sp-3) 0 0;
+}

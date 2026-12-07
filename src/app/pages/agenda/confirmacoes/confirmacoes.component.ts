@@ -25,6 +25,7 @@ import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.se
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { AulaDoNaoVem, NaoVemDialogComponent } from '../../../shared/components/nao-vem-dialog/nao-vem-dialog.component';
+import { RemarcarAulaDialogComponent } from '../../../shared/components/remarcar-aula-dialog/remarcar-aula-dialog.component';
 import { corDoProfissional, CorProfissional, mapaDeCores } from '../../../shared/utils/agenda-recepcao';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
 import { ocorrenciaComoBloqueio } from '../../../shared/utils/bloqueio-agenda';
@@ -81,7 +82,7 @@ interface DiaConfirmacao {
  */
 @Component({
   selector: 'app-confirmacoes',
-  imports: [FormsModule, RouterLink, CarregandoComponent, NaoVemDialogComponent],
+  imports: [FormsModule, RouterLink, CarregandoComponent, NaoVemDialogComponent, RemarcarAulaDialogComponent],
   templateUrl: './confirmacoes.component.html',
   styleUrl: './confirmacoes.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -119,6 +120,10 @@ export class ConfirmacoesComponent implements OnInit, OnDestroy {
   readonly reposicoesLoading = signal(false);
   readonly reposicoesErro = signal<string | null>(null);
   readonly filtroReposicao = signal('');
+  /** Reposição com o diálogo "Remarcar" aberto (issue #349). */
+  readonly remarcar = signal<AulaResponseDTO | null>(null);
+  /** Resultado da remarcação, junto da lista: a linha sai dela e a faixa do topo está fora da tela. */
+  readonly reposicaoFeedback = signal<string | null>(null);
 
   readonly statusLabel = STATUS_CONFIRMACAO_LABEL;
   readonly desfechoLabel = DESFECHO_AUSENCIA_LABEL;
@@ -157,11 +162,16 @@ export class ConfirmacoesComponent implements OnInit, OnDestroy {
    * feriado do estúdio é pulado). Os bloqueios e os profissionais são
    * acessórios — sem eles, nenhum dia é pulado por feriado e as cores caem na
    * derivada do id —, então a falha deles não derruba a tela.
+   *
+   * `silencioso` atualiza por trás: sem o "carregando" e, se falhar, com o que
+   * já está na tela.
    */
-  carregar(): void {
+  carregar(silencioso = false): void {
     const fim = somarDias(this.hoje, JANELA_PROXIMO_DIA_UTIL);
-    this.loading.set(true);
-    this.erro.set(null);
+    if (!silencioso) {
+      this.loading.set(true);
+      this.erro.set(null);
+    }
     forkJoin({
       aulas: this.aulaService.listarPorPeriodo(this.hoje, fim),
       bloqueios: this.bloqueioService.listarOcorrencias(this.hoje, fim).pipe(
@@ -192,6 +202,7 @@ export class ConfirmacoesComponent implements OnInit, OnDestroy {
           this.loading.set(false);
         },
         error: err => {
+          if (silencioso) return;
           this.aulas.set([]);
           this.dias.set([]);
           this.erro.set(extrairMensagemErro(err, 'Não foi possível carregar as aulas para confirmar.'));
@@ -322,6 +333,31 @@ export class ConfirmacoesComponent implements OnInit, OnDestroy {
   /** O `409` do diálogo quer dizer que a aula mudou: a lista por trás é recarregada. */
   aoRecusarNaoVem(): void {
     this.carregar();
+  }
+
+  abrirRemarcar(aula: AulaResponseDTO): void {
+    if (this.aulaEmAcao() !== null) return;
+    this.reposicaoFeedback.set(null);
+    this.remarcar.set(aula);
+  }
+
+  fecharRemarcar(): void {
+    this.remarcar.set(null);
+  }
+
+  /**
+   * A aula remarcada deixa de ser pendente e sai da lista na hora. As aulas do
+   * dia são recarregadas sem o "carregando": a reposição pode ter caído em hoje
+   * ou no próximo dia útil, e apagar a tela perderia a posição da recepção.
+   */
+  aoConcluirRemarcacao(aula: AulaResponseDTO): void {
+    this.remarcar.set(null);
+    this.reposicoes.update(aulas => aulas.filter(pendente => pendente.id !== aula.id));
+    this.substituir(aula);
+    const texto = `Aula de ${aula.pacienteNome} remarcada para ${this.quando(aula)}.`;
+    this.reposicaoFeedback.set(texto);
+    this.exibirSucesso(texto);
+    this.carregar(true);
   }
 
   private marcar(aula: AulaResponseDTO, status: 'CONFIRMADA' | 'PENDENTE', mensagem: string): void {
