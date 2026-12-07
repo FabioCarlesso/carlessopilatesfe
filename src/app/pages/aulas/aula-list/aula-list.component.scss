@@ -88,12 +88,6 @@ select.form-control-sm {
   max-width: 240px;
 }
 
-// A faixa de erro dentro do diálogo, e não no topo da página: o motivo da recusa
-// precisa estar ao lado do campo que vai ser corrigido.
-.remarcar-erro {
-  margin: var(--sp-3) 0 0;
-}
-
 .confirmacao-detalhes {
   display: grid;
   grid-template-columns: auto 1fr;

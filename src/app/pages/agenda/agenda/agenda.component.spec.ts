@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
@@ -19,6 +20,7 @@ import { ocorrenciasDe } from '../../../../testing/bloqueios';
 import { RelatorioOcupacaoDTO } from '../../../core/models/relatorio-ocupacao';
 import { RelatorioService } from '../../../core/services/relatorio.service';
 import { RecadoService } from '../../../core/services/recado.service';
+import { AgendaRecepcaoComponent } from '../agenda-recepcao/agenda-recepcao.component';
 import {
   AgendaComponent,
   CHAVE_VISAO_AGENDA,
@@ -156,7 +158,7 @@ describe('AgendaComponent', () => {
     localStorage.removeItem(CHAVE_VISAO_AGENDA);
     if (opcoes.visaoGravada !== undefined) localStorage.setItem(CHAVE_VISAO_AGENDA, opcoes.visaoGravada);
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
-    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar', 'atualizarDetalhes']);
+    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar', 'remarcar', 'atualizarDetalhes']);
     recadoServiceSpy = jasmine.createSpyObj('RecadoService', ['listar']);
     recadoServiceSpy.listar.and.returnValue(of([]));
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
@@ -1476,7 +1478,8 @@ describe('AgendaComponent', () => {
       expect(todos('.calendario-grade .evento-confirmada').length).toBe(1);
       abrir(33);
       expect(texto('[data-testid="detalhe-confirmacao"]')).toContain('Pendente');
-      expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
+      // O grupo aparece só com o Remarcar (issue #349).
+      expect(todos('.detalhe-acoes-confirmacao button').map(b => b.textContent?.trim())).toEqual(['Remarcar']);
       expect(todos('a[href="/agenda/confirmacoes"]').length).toBe(0);
     });
 
@@ -1490,6 +1493,156 @@ describe('AgendaComponent', () => {
       abrir(40);
       expect(todos('[data-testid="detalhe-confirmacao"]').length).toBe(0);
       expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
+    });
+  });
+
+  describe('remarcar (issue #349)', () => {
+    const pendente = aula({
+      id: 51, data: '2026-05-20', horario: '08:00:00', pacienteNome: 'Paula', profissionalId: 3, profissionalNome: 'Carla Fisio'
+    });
+
+    function botaoRemarcar(): HTMLButtonElement | null {
+      return todos('.detalhe-painel button').find(b => b.textContent?.trim() === 'Remarcar') as HTMLButtonElement ?? null;
+    }
+
+    function remarcarPara(data: string, horario?: string): void {
+      botaoRemarcar()!.click();
+      fixture.detectChanges();
+      preencher('#remarcarData', data);
+      if (horario !== undefined) preencher('#remarcarHorario', horario);
+      clicar('app-remarcar-aula-dialog .dialog-actions .btn-primary');
+    }
+
+    function preencher(seletor: string, valor: string): void {
+      const campo = (fixture.nativeElement as HTMLElement).querySelector(seletor) as HTMLInputElement;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    for (const papel of ['ADMIN', 'PROFISSIONAL', 'RECEPCAO'] as UserRole[]) {
+      it(`should offer it on a pending class to ${papel}`, async () => {
+        await setup({ sessoes: [], aulas: [pendente], papeis: [papel] });
+        clicar('.calendario-grade .evento');
+        expect(botaoRemarcar()).not.toBeNull();
+      });
+    }
+
+    it('should not offer it on a done, reserved or holiday class', async () => {
+      await setup({
+        sessoes: [],
+        aulas: [
+          aula({ id: 52, data: '2026-05-19', realizada: true }),
+          aula({ id: 53, data: '2026-05-20', realizada: true, reservada: true }),
+          aula({ id: 54, data: '2026-05-21', realizada: true, feriado: true }),
+          aula({ id: 55, data: '2026-05-22', realizada: false, reservada: true })
+        ],
+        papeis: ['RECEPCAO']
+      });
+      for (const chip of todos('.calendario-grade .evento')) {
+        chip.click();
+        fixture.detectChanges();
+        expect(todos('.detalhe-painel').length).toBe(1);
+        expect(botaoRemarcar()).toBeNull();
+      }
+    });
+
+    it('should not offer it on a session', async () => {
+      await setup({ aulas: [], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      expect(todos('.detalhe-painel').length).toBe(1);
+      expect(botaoRemarcar()).toBeNull();
+    });
+
+    const aberturas = [
+      { visao: 'semanal', chip: '.calendario-grade .evento' },
+      { visao: 'diaria', chip: '.calendario-lista .agenda-evento' },
+      { visao: 'recepcao', chip: null }
+    ] as const;
+    for (const { visao, chip } of aberturas) {
+      it(`should reschedule and reload the same period in the ${visao} view`, async () => {
+        await setup({ sessoes: [], aulas: [pendente], papeis: ['RECEPCAO'] });
+        component.filtro.profissionalId = 3;
+        const rotulos = { semanal: 'Semanal', diaria: 'Diária', recepcao: 'Recepção' };
+        todos('.calendario-visoes button').find(b => b.textContent?.trim() === rotulos[visao])!.click();
+        fixture.detectChanges();
+        // O chip da Recepção é do componente dela; aqui basta o evento que ele emite.
+        if (chip === null) {
+          fixture.debugElement.query(By.directive(AgendaRecepcaoComponent))
+            .triggerEventHandler('selecionar', component.eventos[0]);
+          fixture.detectChanges();
+        } else {
+          clicar(chip);
+        }
+        const periodo = aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args;
+        const cargas = aulaServiceSpy.listarPorPeriodo.calls.count();
+        aulaServiceSpy.remarcar.and.returnValue(of({ ...pendente, horario: '10:00:00' }));
+
+        remarcarPara('2026-05-20', '10:00');
+
+        expect(aulaServiceSpy.remarcar).toHaveBeenCalledOnceWith(51, '2026-05-20', '10:00');
+        expect(todos('app-remarcar-aula-dialog').length).toBe(0);
+        expect(todos('.detalhe-painel').length).toBe(0);
+        expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(cargas + 1);
+        expect(aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args).toEqual(periodo);
+        expect(component.visao).toBe(visao);
+        expect(component.filtro.profissionalId).toBe(3);
+        expect(texto('.alert-success')).toBe('Aula de Paula remarcada para 20 de maio de 2026 às 10:00.');
+      });
+    }
+
+    it('should keep the period when the class goes to another week, telling the kept time', async () => {
+      await setup({ sessoes: [], aulas: [pendente], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      aulaServiceSpy.remarcar.and.returnValue(of({ ...pendente, data: '2026-06-03' }));
+
+      remarcarPara('2026-06-03', '');
+
+      expect(aulaServiceSpy.remarcar).toHaveBeenCalledOnceWith(51, '2026-06-03', null);
+      expect(texto('.calendario-titulo')).toBe('17 a 23 de maio de 2026');
+      expect(aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args).toEqual(['2026-05-17', '2026-05-23']);
+      expect(texto('.alert-success')).toBe('Aula de Paula remarcada para 3 de junho de 2026 às 08:00.');
+    });
+
+    it('should reschedule a pending replacement, which comes back as "Reposição"', async () => {
+      const ausente = aula({ ...pendente, statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' });
+      await setup({ sessoes: [], aulas: [ausente], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      const reposta = { ...pendente, data: '2026-05-22', reposicao: true };
+      aulaServiceSpy.remarcar.and.returnValue(of(reposta));
+      aulaServiceSpy.listarPorPeriodo.and.returnValue(of([reposta]));
+
+      remarcarPara('2026-05-22');
+
+      expect(texto('.calendario-grade .evento-reposicao')).toBe('Reposição');
+    });
+
+    it('should keep the dialog and the panel open on a 409, with the filled fields', async () => {
+      await setup({ sessoes: [], aulas: [pendente], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      aulaServiceSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { detail: 'a capacidade por horário é 3' }
+      })));
+
+      remarcarPara('2026-05-21', '18:00');
+
+      expect(texto('.dialog .remarcar-erro')).toBe('a capacidade por horário é 3');
+      expect(todos('.detalhe-painel').length).toBe(1);
+      expect((todos('#remarcarData')[0] as HTMLInputElement).value).toBe('2026-05-21');
+      expect((todos('#remarcarHorario')[0] as HTMLInputElement).value).toBe('18:00');
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(1);
+    });
+
+    it('should tell the dialog that the class is confirmed, and close it on cancel', async () => {
+      await setup({ sessoes: [], aulas: [{ ...pendente, statusConfirmacao: 'CONFIRMADA' }], papeis: ['PROFISSIONAL'] });
+      clicar('.calendario-grade .evento');
+      botaoRemarcar()!.click();
+      fixture.detectChanges();
+      expect(texto('.remarcar-confirmada')).toContain('volta a pendente');
+
+      clicar('app-remarcar-aula-dialog .dialog-actions .btn-outline');
+      expect(todos('app-remarcar-aula-dialog').length).toBe(0);
+      expect(todos('.detalhe-painel').length).toBe(1);
     });
   });
 
