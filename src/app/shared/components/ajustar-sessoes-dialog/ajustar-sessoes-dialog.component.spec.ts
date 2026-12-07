@@ -139,7 +139,7 @@ describe('AjustarSessoesDialogComponent', () => {
 
   it('should keep the dialog open with the API reason on 409 and 422', () => {
     for (const [status, detail] of [
-      [409, 'Pagamento já confirmado: as aulas do pacote já foram geradas'],
+      [409, 'A aula de 2026-12-09 não pode ser alterada: já foi confirmada'],
       [422, 'Só a cobrança mais recente do plano pode ter o pacote ajustado']
     ] as const) {
       pagamentoSpy.ajustarPacote.and.returnValue(

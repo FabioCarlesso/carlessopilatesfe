@@ -2,11 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
+import { RECUPERACAO_SENHA_HABILITADA } from '../../../core/config/recuperacao-senha';
 import { AuthService } from '../../../core/services/auth.service';
 import { StylePreferencesService, StyleTheme } from '../../../core/services/style-preferences.service';
 import { ResetPasswordComponent } from './reset-password.component';
 
-async function setup(token: string | null = 'valid-token') {
+async function setup(token: string | null = 'valid-token', habilitada = true) {
   const authSpy = jasmine.createSpyObj<AuthService>('AuthService', ['resetPassword']);
   authSpy.resetPassword.and.returnValue(of(undefined as unknown as void));
 
@@ -31,6 +32,7 @@ async function setup(token: string | null = 'valid-token') {
     imports: [ResetPasswordComponent],
     providers: [
       provideRouter([]),
+      { provide: RECUPERACAO_SENHA_HABILITADA, useValue: habilitada },
       { provide: AuthService, useValue: authSpy },
       { provide: StylePreferencesService, useValue: stylePreferencesSpy },
       { provide: ActivatedRoute, useValue: activatedRoute }
@@ -128,6 +130,16 @@ describe('ResetPasswordComponent', () => {
     expect(component.erro).toContain('inválido ou expirou');
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Solicitar novo e-mail');
+  });
+
+  it('should not offer a new e-mail while the e-mail flow is off (issue #343)', async () => {
+    const { component, fixture } = await setup(null, false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/esqueci-senha"]')).toBeNull();
+    expect(el.textContent).not.toContain('novo e-mail');
+    expect(el.textContent).toContain('Fale com a administração da clínica.');
+    component.salvar();
+    expect(component.erro).toBe('O link de redefinição é inválido. Fale com a administração da clínica.');
   });
 
   it('should treat 410 responses as an invalid token', async () => {

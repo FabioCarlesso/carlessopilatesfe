@@ -39,7 +39,7 @@ export class LandingFuncionalidadesComponent {
     {
       titulo: 'Planos, cobrança e inadimplência',
       descricao:
-        'Aulas geradas a partir do pagamento, cobrança proporcional, reserva de horário, financeiro do paciente e inadimplência com contatos de cobrança.'
+        'Aulas geradas ao lançar a cobrança, cobrança proporcional, reserva de horário, financeiro do paciente e inadimplência com contatos de cobrança.'
     },
     {
       titulo: 'Lista de espera',

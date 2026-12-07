@@ -27,7 +27,7 @@ export interface PacienteResponseDTO {
   tomadorCpfCnpj: string | null;
   /**
    * Fisioterapeuta padrão (issue #300, carlessopilatesapi#245): usado pela API
-   * nas aulas geradas pelos pagamentos. Opcionais para tolerar a API anterior;
+   * nas aulas geradas pelas cobranças. Opcionais para tolerar a API anterior;
    * ausente ou nulo = sem padrão.
    */
   profissionalPadraoId?: number | null;

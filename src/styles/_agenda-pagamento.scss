@@ -1,0 +1,39 @@
+/* ---------------------------------------------------------------------------
+   Pagamento em aberto na agenda (issue #347)
+   Global pelo mesmo motivo de `_agenda-confirmacao.scss`: a marca se repete nas
+   visões da agenda, e o SCSS dela está no limite do orçamento por componente.
+   --------------------------------------------------------------------------- */
+
+/* Texto, e não só cor (WCAG 1.4.1). O fundo próprio mantém o contraste sobre a
+   cor do chip, que na Recepção é a do profissional. */
+.evento-pagamento {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  background-color: var(--c-warning-bg);
+  color: var(--c-warning);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.evento-pagamento--vencido {
+  background-color: var(--c-danger-bg);
+  color: var(--c-danger);
+}
+
+/* Chip da Recepção: o selo vai para a segunda linha, para não cortar o nome. */
+.rc-chip.rc-chip--pagamento {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.rc-chip--pagamento .rc-chip-nome {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.rc-chip-pagamento {
+  display: flex;
+  flex-basis: 100%;
+}

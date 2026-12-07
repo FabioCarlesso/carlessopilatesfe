@@ -87,6 +87,19 @@ describe('ConfirmacoesComponent', () => {
     Array.from(linha(id).querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === rotulo) ?? null;
   const dias = () => todos('.cf-dia').map(b => normalizarEspacos(b.textContent));
 
+  it('should mark the classes with an open payment (issue #347)', () => {
+    setup({
+      aulas: [
+        aula({ id: 1, statusPagamento: 'PENDENTE' }),
+        aula({ id: 2, statusPagamento: 'VENCIDO' }),
+        aula({ id: 3, statusPagamento: 'PAGO' }),
+        aula({ id: 4 })
+      ]
+    });
+    const selos = [1, 2, 3, 4].map(id => linha(id).querySelector('.badge-pagamento')?.textContent?.trim() ?? null);
+    expect(selos).toEqual(['Pagamento pendente', 'Pagamento vencido', null, null]);
+  });
+
   it('should use OnPush change detection strategy', () => {
     expect(isOnPush(ConfirmacoesComponent)).toBeTrue();
   });

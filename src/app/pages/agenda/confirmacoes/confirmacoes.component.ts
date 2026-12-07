@@ -51,6 +51,11 @@ import {
 } from '../../../shared/utils/confirmacao';
 import { normalizarHora } from '../../../shared/utils/hora';
 import { formatarTelefone } from '../../../shared/utils/mascara';
+import {
+  PAGAMENTO_EM_ABERTO_CLASSE,
+  PAGAMENTO_EM_ABERTO_LABEL,
+  pagamentoEmAberto
+} from '../../../shared/utils/pagamento-aula';
 
 /** Tamanho da página de profissionais: o quadro do estúdio cabe numa só, como na agenda. */
 const TAMANHO_PAGINA_PROFISSIONAIS = 100;
@@ -82,6 +87,11 @@ interface DiaConfirmacao {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ConfirmacoesComponent implements OnInit, OnDestroy {
+  /** Selo de pagamento em aberto (issue #347). */
+  readonly pagamentoEmAberto = pagamentoEmAberto;
+  readonly pagamentoLabel = PAGAMENTO_EM_ABERTO_LABEL;
+  readonly pagamentoClasse = PAGAMENTO_EM_ABERTO_CLASSE;
+
   private readonly aulaService = inject(AulaService);
   private readonly bloqueioService = inject(BloqueioAgendaService);
   private readonly profissionalService = inject(ProfissionalService);

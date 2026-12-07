@@ -84,7 +84,7 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | `/admin/bloqueios/:id/editar` | Edição de bloqueio de agenda (`ADMIN`) |
 | `/perfil/alterar-senha` | Troca de senha do usuário autenticado |
 | `/login` | Tela de autenticação (pública) |
-| `/esqueci-senha` | Solicitação de recuperação de senha por e-mail (pública) |
+| `/esqueci-senha` | Solicitação de recuperação de senha por e-mail (pública); com o envio desligado, só a orientação de falar com a administração (issue #343) |
 | `/resetar-senha` | Redefinição de senha a partir do token recebido por e-mail (pública) |
 | `/403` | Tela de acesso negado |
 

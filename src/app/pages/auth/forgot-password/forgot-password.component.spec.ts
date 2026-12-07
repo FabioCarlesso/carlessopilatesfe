@@ -2,11 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
+import { RECUPERACAO_SENHA_HABILITADA } from '../../../core/config/recuperacao-senha';
 import { AuthService } from '../../../core/services/auth.service';
 import { StylePreferencesService, StyleTheme } from '../../../core/services/style-preferences.service';
 import { ForgotPasswordComponent } from './forgot-password.component';
 
-async function setup() {
+async function setup(habilitada = true) {
   const authSpy = jasmine.createSpyObj<AuthService>('AuthService', ['forgotPassword']);
   authSpy.forgotPassword.and.returnValue(of(undefined as unknown as void));
 
@@ -25,6 +26,7 @@ async function setup() {
     imports: [ForgotPasswordComponent],
     providers: [
       provideRouter([]),
+      { provide: RECUPERACAO_SENHA_HABILITADA, useValue: habilitada },
       { provide: AuthService, useValue: authSpy },
       { provide: StylePreferencesService, useValue: stylePreferencesSpy }
     ]
@@ -43,6 +45,20 @@ describe('ForgotPasswordComponent', () => {
     const { component } = await setup();
     expect(component).toBeTruthy();
     expect(component.form.contains('email')).toBeTrue();
+  });
+
+  it('should show the form while the e-mail flow is on', async () => {
+    const { fixture } = await setup();
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+  });
+
+  it('should show the guidance instead of the form while the e-mail flow is off (issue #343)', async () => {
+    const { fixture } = await setup(false);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.textContent).toContain('Fale com a administração da clínica.');
+    expect(el.textContent).not.toContain('enviaremos');
+    expect(el.querySelector('a[href="/login"]')).not.toBeNull();
   });
 
   it('should keep the email field required and validated', async () => {

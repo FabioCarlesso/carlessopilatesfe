@@ -24,7 +24,7 @@ export interface PlanoRequestDTO {
   frequenciaSemanal: FrequenciaSemanal;
   dataInicio: string;
   diasSemana: DiaSemana[];
-  /** Opcional: copiado para cada aula gerada pelo pagamento. */
+  /** Opcional: copiado para cada aula gerada pela cobrança. */
   horario?: string | null;
 }
 
@@ -224,6 +224,11 @@ export interface AulaResponseDTO {
   modalidade?: ModalidadeAula | null;
   /** Observação curta da agenda ("09/12 apenas"); `null` sem observação. */
   observacao?: string | null;
+  /**
+   * Situação do pagamento da aula (issue #347, carlessopilatesapi#286); `null`
+   * para quem não acessa cobranças. Ausente na API anterior.
+   */
+  statusPagamento?: StatusPagamento | null;
 }
 
 /** Modalidade da aula (carlessopilatesapi#276): só informa a agenda, não muda preço nem vaga. */

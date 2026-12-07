@@ -126,6 +126,20 @@ describe('AgendaRecepcaoComponent', () => {
     expect(isOnPush(AgendaRecepcaoComponent)).toBeTrue();
   });
 
+  it('marks the class with an open payment (issue #347)', async () => {
+    await setup({
+      eventos: [
+        evento({ dia: HOJE, pagamento: 'VENCIDO' }),
+        evento({ dia: HOJE, pagamento: 'PENDENTE' }),
+        evento({ dia: HOJE, pagamento: null })
+      ]
+    });
+    const selos = todos('.rc-grade .evento-pagamento');
+    expect(selos.map(s => s.textContent?.trim())).toEqual(['Pgto. vencido', 'Pgto. pendente']);
+    expect(selos.map(s => s.classList.contains('evento-pagamento--vencido'))).toEqual([true, false]);
+    expect(todos('.rc-grade .rc-chip--pagamento').length).toBe(2);
+  });
+
   it('shows Monday to Saturday with one sub-line per professional in each time', async () => {
     await setup();
 

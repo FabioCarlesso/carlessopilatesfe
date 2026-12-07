@@ -36,6 +36,12 @@ import {
   ehDoEstudio,
   ocorrenciaComoBloqueio
 } from '../../../shared/utils/bloqueio-agenda';
+import {
+  PAGAMENTO_EM_ABERTO_CLASSE,
+  PAGAMENTO_EM_ABERTO_LABEL,
+  PagamentoEmAberto,
+  pagamentoEmAberto
+} from '../../../shared/utils/pagamento-aula';
 
 /**
  * Largura a partir da qual a tabela vira cards (mesmo valor do media query do
@@ -119,6 +125,9 @@ export class AulaListComponent implements OnInit, OnDestroy {
     this.modoCard = evento.matches;
     this.cdr.markForCheck();
   };
+
+  readonly pagamentoLabel = PAGAMENTO_EM_ABERTO_LABEL;
+  readonly pagamentoClasse = PAGAMENTO_EM_ABERTO_CLASSE;
 
   constructor(
     private service: AulaService,
@@ -281,6 +290,11 @@ export class AulaListComponent implements OnInit, OnDestroy {
    */
   podeConverter(aula: AulaResponseDTO): boolean {
     return aula.reservada === true && this.authService.hasAnyRole(PAPEIS.cobranca);
+  }
+
+  /** Selo de pagamento em aberto (issue #347), só para quem acessa cobranças. */
+  pagamentoEmAberto(aula: AulaResponseDTO): PagamentoEmAberto | null {
+    return this.authService.hasAnyRole(PAPEIS.cobranca) ? pagamentoEmAberto(aula) : null;
   }
 
   /** Estimativa do complemento, a partir da cobrança da aula; a API calcula o valor exato. */

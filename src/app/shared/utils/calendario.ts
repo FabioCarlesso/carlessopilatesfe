@@ -7,6 +7,7 @@ import {
 } from '../../core/models/plano';
 import { normalizarHora } from './hora';
 import { SITUACAO_ATENDIMENTO_LABEL, SituacaoAtendimento, situacaoAtendimento } from './atendimento';
+import { PAGAMENTO_EM_ABERTO_LABEL, PagamentoEmAberto, pagamentoEmAberto } from './pagamento-aula';
 import {
   SessaoResponseDTO,
   SessaoStatus,
@@ -180,6 +181,11 @@ export interface CalendarioEvento {
   modalidade?: ModalidadeAula | null;
   /** Observação curta da aula; truncada no chip, inteira no `title` e no painel. */
   observacao?: string | null;
+  /**
+   * Pagamento em aberto da aula (issue #347). Só a agenda do estúdio o preenche,
+   * e só para quem acessa cobranças; ausente ou `null` = sem selo.
+   */
+  pagamento?: PagamentoEmAberto | null;
 }
 
 export interface CalendarioDia {
@@ -325,6 +331,7 @@ function descrever(evento: Omit<CalendarioEvento, 'descricao'>): string {
   const etiqueta = etiquetaModalidade(evento.modalidade);
   if (etiqueta) partes.push(etiqueta.toLowerCase());
   if (evento.observacao) partes.push(`obs.: ${evento.observacao}`);
+  if (evento.pagamento) partes.push(PAGAMENTO_EM_ABERTO_LABEL[evento.pagamento].toLowerCase());
   return `${formatarDiaExtenso(evento.dia)}, ${partes.join(', ')}`;
 }
 
@@ -375,10 +382,11 @@ export function etiquetaModalidade(modalidade: ModalidadeAula | null | undefined
 
 /**
  * O chip ganha a segunda linha de detalhes (issue #335): modalidade fora do
- * padrão ou observação. Na mesma linha do nome, os dois tiravam a largura dele.
+ * padrão, observação ou pagamento em aberto (issue #347). Na mesma linha do
+ * nome, eles tiravam a largura dele.
  */
-export function temDetalhesAula(evento: Pick<CalendarioEvento, 'modalidade' | 'observacao'>): boolean {
-  return etiquetaModalidade(evento.modalidade) !== null || !!evento.observacao;
+export function temDetalhesAula(evento: Pick<CalendarioEvento, 'modalidade' | 'observacao' | 'pagamento'>): boolean {
+  return etiquetaModalidade(evento.modalidade) !== null || !!evento.observacao || !!evento.pagamento;
 }
 
 /** Situação por extenso da aula "Não vem" (issue #334), com o desfecho. */
@@ -399,7 +407,7 @@ export function posicaoNoPacote(aula: Pick<AulaResponseDTO, 'numeroNoPacote' | '
   return `${numero}/${total}`;
 }
 
-function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEvento {
+function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean, comPagamento = false): CalendarioEvento {
   const feriado = aula.feriado === true;
   const reservada = aula.reservada === true;
   const naoVem = aula.statusConfirmacao === 'NAO_VEM';
@@ -440,7 +448,8 @@ function eventoDaAula(aula: AulaResponseDTO, comPaciente: boolean): CalendarioEv
     reposicao: aula.reposicao === true,
     posicaoPacote: posicaoNoPacote(aula),
     modalidade: aula.modalidade ?? 'PRESENCIAL',
-    observacao: aula.observacao?.trim() || null
+    observacao: aula.observacao?.trim() || null,
+    pagamento: comPagamento ? pagamentoEmAberto(aula) : null
   };
   return { ...base, descricao: descrever(base) };
 }
@@ -479,15 +488,17 @@ export function mapearEventos(sessoes: SessaoResponseDTO[], aulas: AulaResponseD
  * (issue #125) e a de um profissional (issue #126). As listas vêm dos endpoints
  * por período (`/sessoes` e `/aulas`), então o nome do paciente entra no título
  * do chip e na frase acessível — é ele que identifica a linha quando o
- * cabeçalho da tela não o nomeia.
+ * cabeçalho da tela não o nomeia. `comPagamento` liga o selo de pagamento em
+ * aberto (issue #347).
  */
 export function mapearEventosComPaciente(
   sessoes: SessaoResponseDTO[],
-  aulas: AulaResponseDTO[]
+  aulas: AulaResponseDTO[],
+  comPagamento = false
 ): CalendarioEvento[] {
   return ordenarEventos([
     ...semAtendimentoDeAula(sessoes, aulas).map(sessao => eventoDaSessao(sessao, true)),
-    ...aulas.map(aula => eventoDaAula(aula, true))
+    ...aulas.map(aula => eventoDaAula(aula, true, comPagamento))
   ]);
 }
 

@@ -341,6 +341,34 @@ describe('AgendaComponent', () => {
       expect(todos('.calendario-lista .agenda-evento').length).toBe(1);
     });
 
+    describe('open payment (issue #347)', () => {
+      const aulas = [
+        aula({ id: 31, data: '2026-05-20', statusPagamento: 'PENDENTE' }),
+        aula({ id: 32, data: '2026-05-20', statusPagamento: 'VENCIDO' }),
+        aula({ id: 33, data: '2026-05-20', statusPagamento: 'PAGO' }),
+        aula({ id: 34, data: '2026-05-20' })
+      ];
+      const selos = (seletor: string) => todos(seletor).map(e => e.textContent?.trim());
+
+      it('should mark the classes in the weekly and daily views and in the panel', async () => {
+        await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+        expect(selos('.calendario-grade .evento-pagamento')).toEqual(['Pgto. pendente', 'Pgto. vencido']);
+
+        component.alterarVisao('diaria');
+        fixture.detectChanges();
+        expect(selos('.calendario-lista .badge-pagamento')).toEqual(['Pagamento pendente', 'Pagamento vencido']);
+
+        clicar('.calendario-lista .agenda-evento');
+        expect(texto('[data-testid="detalhe-pagamento"] .badge')).toBe('Pagamento pendente');
+      });
+
+      it('should not mark anything for a PROFISSIONAL without another role', async () => {
+        await setup({ sessoes: [], aulas, papeis: ['PROFISSIONAL'] });
+        expect(todos('.evento-pagamento, .badge-pagamento').length).toBe(0);
+        expect(todos('.calendario-grade .evento').length).toBe(4);
+      });
+    });
+
     it('should move by day in the daily view', async () => {
       await setup();
       component.alterarVisao('diaria');

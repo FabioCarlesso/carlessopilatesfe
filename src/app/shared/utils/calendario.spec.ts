@@ -283,6 +283,29 @@ describe('calendario', () => {
     });
   });
 
+  describe('pagamento em aberto (issue #347)', () => {
+    const base = { id: 1, data: '2026-12-09', horario: '08:00:00' };
+
+    it('should carry and describe the open payment only when asked to', () => {
+      const vencida = aula({ ...base, statusPagamento: 'VENCIDO' });
+      const [com] = mapearEventosComPaciente([], [vencida], true);
+      const [sem] = mapearEventosComPaciente([], [vencida]);
+      expect(com.pagamento).toBe('VENCIDO');
+      expect(com.descricao).toContain('pagamento vencido');
+      expect(temDetalhesAula(com)).toBeTrue();
+      expect(sem.pagamento).toBeNull();
+      expect(sem.descricao).not.toContain('pagamento');
+    });
+
+    it('should have no mark on a paid class nor without the field', () => {
+      for (const statusPagamento of ['PAGO', null, undefined] as const) {
+        const [evento] = mapearEventosComPaciente([], [aula({ ...base, statusPagamento })], true);
+        expect(evento.pagamento).toBeNull();
+        expect(evento.descricao).not.toContain('pagamento');
+      }
+    });
+  });
+
   describe('modalidade e observação da aula (issue #335)', () => {
     it('should carry the modality and the note, and describe both', () => {
       const [evento] = mapearEventosComPaciente([], [aula({

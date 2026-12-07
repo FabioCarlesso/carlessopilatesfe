@@ -65,6 +65,9 @@
                     @if (aula.reposicao) {
                       <span class="badge badge--info">Reposição</span>
                     }
+                    @if (pagamentoEmAberto(aula); as status) {
+                      <span [class]="pagamentoClasse[status]">{{ pagamentoLabel[status] }}</span>
+                    }
                   </span>
                   <span class="cf-situacao">
                     {{ statusLabel[st] }}
