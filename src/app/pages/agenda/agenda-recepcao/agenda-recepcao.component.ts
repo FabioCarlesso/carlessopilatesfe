@@ -43,6 +43,7 @@ import {
   diaInicialDaRecepcao,
   horariosDoDia,
   montarGradeRecepcao,
+  nomesCurtosDosProfissionais,
   rotuloOcupacao,
   rotuloTurma,
   SubLinhaRecepcao
@@ -58,6 +59,25 @@ import {
  * dias já recortados pelos filtros da agenda e devolve o evento clicado: o
  * painel de ações continua sendo o da agenda.
  */
+/** Preferência da coluna Profissional aberta (issue #350), por navegador. */
+export const CHAVE_MOSTRAR_PROFISSIONAIS = 'carlesso.recepcao-profissionais';
+
+function lerMostrarProfissionais(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_MOSTRAR_PROFISSIONAIS) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function gravarMostrarProfissionais(mostrar: boolean): void {
+  try {
+    localStorage.setItem(CHAVE_MOSTRAR_PROFISSIONAIS, String(mostrar));
+  } catch {
+    // Sem armazenamento (modo privado restrito): a tela só não lembra a escolha.
+  }
+}
+
 /** `HH:mm` uma hora depois, sem passar da meia-noite. */
 function maisUmaHora(hora: string): string {
   const [h, m] = hora.split(':').map(Number);
@@ -98,11 +118,16 @@ export class AgendaRecepcaoComponent implements OnInit {
    * — melhor do que fixar no código um 3 que a API pode mudar.
    */
   readonly capacidade = signal<number | null>(null);
+  /** Coluna Profissional: escondida por padrão, para sobrar largura aos pacientes (issue #350). */
+  readonly mostrarProfissionais = signal(lerMostrarProfissionais());
   private readonly diaEscolhido = signal<string | null>(null);
 
   readonly grade = computed(() =>
     montarGradeRecepcao(this.dias(), this.bloqueios(), this.profissionais(), this.capacidade())
   );
+
+  /** Nome de cada fisio na coluna aberta: o primeiro, com sobrenome se repetir. */
+  readonly nomesCurtos = computed(() => nomesCurtosDosProfissionais(this.grade().legenda));
 
   /**
    * Dia do celular. A escolha do usuário vale enquanto estiver na semana
@@ -164,6 +189,12 @@ export class AgendaRecepcaoComponent implements OnInit {
       this.estilos.set(cor, estilo);
     }
     return estilo;
+  }
+
+  alternarProfissionais(): void {
+    const mostrar = !this.mostrarProfissionais();
+    this.mostrarProfissionais.set(mostrar);
+    gravarMostrarProfissionais(mostrar);
   }
 
   escolherDia(dia: string): void {
