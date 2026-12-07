@@ -26,6 +26,7 @@ import {
   podeAlterarBloqueio,
   rotuloCurtoBloqueio
 } from '../../../shared/utils/bloqueio-agenda';
+import { PAGAMENTO_EM_ABERTO_CURTO, PagamentoEmAberto } from '../../../shared/utils/pagamento-aula';
 import { normalizarHora } from '../../../shared/utils/hora';
 import { BloqueioDialogInicial } from '../../../shared/components/bloqueio-dialog/bloqueio-dialog.component';
 import {
@@ -87,6 +88,7 @@ export class AgendaRecepcaoComponent implements OnInit {
 
   /** Etiqueta da modalidade que foge do presencial (issue #335). */
   readonly etiquetaModalidade = etiquetaModalidade;
+  readonly pagamentoCurto = PAGAMENTO_EM_ABERTO_CURTO;
 
   /**
    * Capacidade por horário (`app.agenda.capacidade-por-horario` da API). Não há
@@ -166,6 +168,11 @@ export class AgendaRecepcaoComponent implements OnInit {
 
   escolherDia(dia: string): void {
     this.diaEscolhido.set(dia);
+  }
+
+  /** O contexto do `ng-template` é `any`: o retorno tipado mantém o índice do rótulo verificado. */
+  pagamentoDoEvento(evento: CalendarioEvento): PagamentoEmAberto | null {
+    return evento.pagamento ?? null;
   }
 
   abrir(evento: CalendarioEvento): void {

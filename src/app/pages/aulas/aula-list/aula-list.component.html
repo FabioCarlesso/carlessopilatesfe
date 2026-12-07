@@ -46,7 +46,7 @@
   lugar de um CTA de criação (issue #146). -->
   <app-empty-state
     mensagem="Nenhuma aula gerada."
-    texto="As aulas são criadas automaticamente após a confirmação de um pagamento." />
+    texto="As aulas são criadas automaticamente quando a cobrança é lançada." />
 }
 
 @if (aulas.length > 0) {
@@ -121,6 +121,10 @@
               }
               @if (aula.reposicao) {
                 <span class="badge badge--info badge-reposicao">Reposição</span>
+              }
+              <!-- Pagamento em aberto (issue #347): só para quem acessa cobranças. -->
+              @if (pagamentoEmAberto(aula); as status) {
+                <span [class]="pagamentoClasse[status]">{{ pagamentoLabel[status] }}</span>
               }
               <!-- Atendimento da aula (issue #303): sem atendimento, realizada
               sem evolução ou evoluída. -->

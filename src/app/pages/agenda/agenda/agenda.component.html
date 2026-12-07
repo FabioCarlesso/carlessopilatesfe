@@ -199,6 +199,12 @@ componente: é por isso que o `@media print` a encontra. -->
             }
           </span>
         </div>
+        @if (evento.pagamento; as pagamento) {
+          <div class="detail-item" data-testid="detalhe-pagamento">
+            <span class="label">Pagamento</span>
+            <span><span [class]="pagamentoClasse[pagamento]">{{ pagamentoLabel[pagamento] }}</span></span>
+          </div>
+        }
         <div class="detail-item">
           <span class="label">Profissional</span>
           <span>{{ evento.profissional || 'Não atribuído' }}</span>
@@ -405,6 +411,9 @@ componente: é por isso que o `@media print` a encontra. -->
                   tiravam toda a largura do nome. A frase inteira está no aria-label e no title. -->
                   @if (temDetalhes(evento)) {
                     <span class="evento-detalhes" aria-hidden="true">
+                      @if (evento.pagamento; as pagamento) {
+                        <span class="evento-pagamento" [class.evento-pagamento--vencido]="pagamento === 'VENCIDO'">{{ pagamentoCurto[pagamento] }}</span>
+                      }
                       @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
                         <span class="evento-modalidade">{{ etiqueta }}</span>
                       }
@@ -476,6 +485,9 @@ componente: é por isso que o `@media print` a encontra. -->
               }
               @if (evento.reposicao) {
                 <span class="badge badge--info badge-reposicao">Reposição</span>
+              }
+              @if (evento.pagamento; as pagamento) {
+                <span [class]="pagamentoClasse[pagamento]">{{ pagamentoLabel[pagamento] }}</span>
               }
               @if (etiquetaModalidade(evento.modalidade); as etiqueta) {
                 <span class="badge badge--info badge-modalidade">{{ etiqueta }}</span>

@@ -10,6 +10,7 @@ import {
   Validators
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RECUPERACAO_SENHA_HABILITADA } from '../../../core/config/recuperacao-senha';
 import { AuthService } from '../../../core/services/auth.service';
 import { StylePreferencesService } from '../../../core/services/style-preferences.service';
 import { focarPrimeiroCampo, focarPrimeiroInvalido } from '../../../shared/utils/form-focus';
@@ -40,6 +41,13 @@ export class ResetPasswordComponent implements AfterViewInit {
   private readonly router = inject(Router);
   private readonly stylePreferences = inject(StylePreferencesService);
   private readonly host = inject(ElementRef<HTMLElement>);
+
+  readonly recuperacaoPorEmail = inject(RECUPERACAO_SENHA_HABILITADA);
+  // Sem o envio de e-mail (issue #343), pedir um novo link é pedir à administração.
+  private readonly comoResolver = this.recuperacaoPorEmail
+    ? 'Solicite um novo e-mail.'
+    : 'Fale com a administração da clínica.';
+  readonly mensagemTokenInvalido = `O link de redefinição é inválido ou expirou. ${this.comoResolver}`;
 
   private readonly token: string;
 
@@ -94,7 +102,7 @@ export class ResetPasswordComponent implements AfterViewInit {
     if (this.salvando) return;
 
     if (this.tokenInvalido) {
-      this.erro = 'O link de redefinição é inválido. Solicite um novo e-mail.';
+      this.erro = `O link de redefinição é inválido. ${this.comoResolver}`;
       return;
     }
 
@@ -136,7 +144,7 @@ export class ResetPasswordComponent implements AfterViewInit {
 
     if (this.isTokenInvalido(err)) {
       this.tokenInvalido = true;
-      this.erro = 'O link de redefinição é inválido ou expirou. Solicite um novo e-mail.';
+      this.erro = this.mensagemTokenInvalido;
       return;
     }
 

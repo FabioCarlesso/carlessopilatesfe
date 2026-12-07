@@ -70,6 +70,11 @@ import {
   navegarPeriodo,
   temDetalhesAula
 } from '../../../shared/utils/calendario';
+import {
+  PAGAMENTO_EM_ABERTO_CLASSE,
+  PAGAMENTO_EM_ABERTO_CURTO,
+  PAGAMENTO_EM_ABERTO_LABEL
+} from '../../../shared/utils/pagamento-aula';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { AgendaRecepcaoComponent } from '../agenda-recepcao/agenda-recepcao.component';
 import {
@@ -315,6 +320,9 @@ export class AgendaComponent implements OnInit, OnDestroy {
   readonly modalidadeLabel = MODALIDADE_AULA_LABEL;
   readonly etiquetaModalidade = etiquetaModalidade;
   readonly temDetalhes = temDetalhesAula;
+  readonly pagamentoLabel = PAGAMENTO_EM_ABERTO_LABEL;
+  readonly pagamentoCurto = PAGAMENTO_EM_ABERTO_CURTO;
+  readonly pagamentoClasse = PAGAMENTO_EM_ABERTO_CLASSE;
 
   /** Aula com o diálogo "Não vem" aberto (issue #334). */
   naoVemAlvo: AulaDoNaoVem | null = null;
@@ -482,7 +490,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
           aulas: AulaResponseDTO[];
           bloqueios: BloqueioAgendaResponseDTO[];
         }) => {
-          this.eventos = mapearEventosComPaciente(sessoes, aulas);
+          this.eventos = mapearEventosComPaciente(sessoes, aulas, this.authService.hasAnyRole(PAPEIS.cobranca));
           this.bloqueios = bloqueios;
           this.atualizarGrade();
           this.loading = false;

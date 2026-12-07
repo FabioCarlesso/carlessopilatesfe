@@ -18,6 +18,7 @@ do profissional, então a situação da aula vai por marca e texto. -->
   @for (evento of celula.eventos; track evento.chave) {
     <button type="button" class="rc-chip"
       [class.rc-chip-aula]="evento.origem === 'AULA'"
+      [class.rc-chip--pagamento]="!!evento.pagamento"
       [class.rc-chip-cancelada]="evento.status === 'CANCELADA'"
       [class.evento-nao-vem]="evento.confirmacao === 'NAO_VEM'"
       [class.rc-chip-selecionado]="chaveSelecionada() === evento.chave"
@@ -47,6 +48,12 @@ do profissional, então a situação da aula vai por marca e texto. -->
       }
       @if (evento.reservada) {
         <span class="rc-etiqueta" aria-hidden="true">Reservada</span>
+      }
+      <!-- Pagamento em aberto (issue #347), na segunda linha do chip. -->
+      @if (pagamentoDoEvento(evento); as pagamento) {
+        <span class="rc-chip-pagamento" aria-hidden="true">
+          <span class="evento-pagamento" [class.evento-pagamento--vencido]="pagamento === 'VENCIDO'">{{ pagamentoCurto[pagamento] }}</span>
+        </span>
       }
     </button>
   }

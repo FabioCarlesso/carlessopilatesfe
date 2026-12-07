@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { LoginComponent } from './login.component';
+import { RECUPERACAO_SENHA_HABILITADA } from '../../../core/config/recuperacao-senha';
 import { AuthService } from '../../../core/services/auth.service';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { StylePreferencesService, StyleTheme } from '../../../core/services/style-preferences.service';
@@ -11,6 +12,7 @@ describe('LoginComponent', () => {
   let authServiceSpy: jasmine.SpyObj<AuthService>;
   let stylePreferencesSpy: jasmine.SpyObj<StylePreferencesService>;
   let router: Router;
+  let recuperacaoHabilitada: boolean;
 
   function setTheme(theme: StyleTheme): void {
     (stylePreferencesSpy as { current: { theme: StyleTheme; density: string } }).current = {
@@ -20,6 +22,7 @@ describe('LoginComponent', () => {
   }
 
   beforeEach(async () => {
+    recuperacaoHabilitada = false;
     authServiceSpy = jasmine.createSpyObj('AuthService', ['login', 'isAuthenticated', 'paginaInicial']);
     authServiceSpy.paginaInicial.and.returnValue('/inicio');
     stylePreferencesSpy = jasmine.createSpyObj<StylePreferencesService>('StylePreferencesService', [
@@ -33,6 +36,7 @@ describe('LoginComponent', () => {
     await TestBed.configureTestingModule({
       imports: [LoginComponent, RouterTestingModule, HttpClientTestingModule],
       providers: [
+        { provide: RECUPERACAO_SENHA_HABILITADA, useFactory: () => recuperacaoHabilitada },
         { provide: AuthService, useValue: authServiceSpy },
         { provide: StylePreferencesService, useValue: stylePreferencesSpy }
       ]
@@ -197,13 +201,25 @@ describe('LoginComponent', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('should render a link to the forgot-password page', () => {
+  it('should point to the administration instead of the e-mail flow while it is off (issue #343)', () => {
+    recuperacaoHabilitada = false;
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href*="esqueci-senha"]')).toBeNull();
+    expect(el.querySelector('.login-orientacao')?.textContent?.trim())
+      .toBe('Esqueceu a senha? Fale com a administração da clínica.');
+  });
+
+  it('should render a link to the forgot-password page when the e-mail flow is on', () => {
+    recuperacaoHabilitada = true;
     const fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
     const link = fixture.nativeElement.querySelector('a.login-link') as HTMLAnchorElement;
     expect(link).toBeTruthy();
     expect(link.textContent).toContain('Esqueci minha senha');
     expect(link.getAttribute('href')).toContain('/esqueci-senha');
+    expect(fixture.nativeElement.querySelector('.login-orientacao')).toBeNull();
   });
 
   it('should not show a reset confirmation banner without the query flag', () => {

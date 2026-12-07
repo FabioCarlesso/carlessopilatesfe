@@ -93,7 +93,7 @@ describe('AulaListComponent', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('.empty-state__mensagem')?.textContent?.trim()).toBe('Nenhuma aula gerada.');
       expect(el.querySelector('.empty-state__texto')?.textContent?.trim())
-        .toBe('As aulas são criadas automaticamente após a confirmação de um pagamento.');
+        .toBe('As aulas são criadas automaticamente quando a cobrança é lançada.');
       expect(el.querySelector('.empty-state__acoes')?.children.length).toBe(0);
     });
 
@@ -820,6 +820,22 @@ describe('AulaListComponent', () => {
       function linksAtender(): HTMLAnchorElement[] {
         return Array.from(fixture.nativeElement.querySelectorAll('tbody a.atender-btn'));
       }
+
+      it('should show the open payment only to who accesses the charges (issue #347)', () => {
+        const status = ['PENDENTE', 'VENCIDO', 'PAGO', undefined] as const;
+        aulas.forEach((aula, i) => (aula.statusPagamento = status[i]));
+        const selos = () => Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('tbody tr'))
+          .map(tr => tr.querySelector('.badge-pagamento')?.textContent?.trim() ?? null);
+
+        const papeis: UserRole[] = ['RECEPCAO'];
+        carregarComo(papeis);
+        expect(selos()).toEqual(['Pagamento pendente', 'Pagamento vencido', null, null]);
+
+        papeis[0] = 'PROFISSIONAL';
+        component.carregar();
+        fixture.detectChanges();
+        expect(selos()).toEqual([null, null, null, null]);
+      });
 
       it('should show the atendimento state of each class, except the holiday one', () => {
         carregarComo([]);

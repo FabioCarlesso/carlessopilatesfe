@@ -322,7 +322,7 @@ O retorno esperado segue o contrato `DashboardResumoDTO`, com grupos `pacientes`
 Os gráficos do dashboard (issue #120) seguem a decisão do gráfico de dor e dos indicadores históricos: desenho próprio, sem biblioteca. As três visualizações são proporções de um único total — uma rosca e duas barras —, o que cabe num `<circle>` com `stroke-dasharray` e numa `div` flex; uma biblioteca de gráficos traria uma dependência nova e dezenas de kB ao bundle, que tem budget estrito, para desenhar o que o CSS já desenha. Ao contrário de `montarGraficoBarras`, que é específico de séries mensais com eixos, aqui o desenho virou um componente compartilhado (`app-grafico-proporcao`), porque os três gráficos têm a mesma forma e só mudam as partes. Os números ficam numa legenda em texto, e não dentro do SVG: o desenho é decorativo para o leitor de tela e o texto não encolhe com ele no celular. A rosca ficou só para os pagamentos, a única proporção com três partes; com duas, a barra lê melhor e ocupa menos altura. Pendentes e vencidos usam âmbar e vermelho porque o status é, de fato, um alerta; ativos × inativos usam marca e neutro, e não verde e vermelho, para inativo não parecer erro.
 
 ### Bloqueios de agenda
-Feriados, manutenções e eventos ganharam cadastro próprio em `/admin/bloqueios` (issue #135). A decisão que organiza tudo o mais é que o bloqueio é **informativo**: a API não impede a geração automática de aulas do pagamento nem o agendamento de sessões no período, e o frontend não inventa a regra que o backend não tem. A tela avisa — na agenda e no formulário de sessão — e a decisão continua com a recepção. A listagem diz isso em texto, porque "bloqueio" sugere impedimento e a leitura errada seria cara: alguém confiaria que cadastrar o feriado limpou a agenda.
+Feriados, manutenções e eventos ganharam cadastro próprio em `/admin/bloqueios` (issue #135). A decisão que organiza tudo o mais é que o bloqueio é **informativo**: a API não impede a geração automática de aulas da cobrança nem o agendamento de sessões no período, e o frontend não inventa a regra que o backend não tem. A tela avisa — na agenda e no formulário de sessão — e a decisão continua com a recepção. A listagem diz isso em texto, porque "bloqueio" sugere impedimento e a leitura errada seria cara: alguém confiaria que cadastrar o feriado limpou a agenda.
 
 O escopo da issue previa que a geração de aulas pulasse os dias bloqueados. Isso é regra de negócio do backend e ficou lá; do lado do frontend não há nada a fazer além de exibir o que a API decidir, e nenhuma tela daqui gera aula.
 
@@ -473,6 +473,14 @@ A planilha da recepção virou uma terceira visão da agenda, e não uma tela no
 ### Modalidade e observação da aula (issue #335)
 
 A etiqueta só aparece fora do presencial, porque marcar todas as aulas apagaria o destaque que a planilha dava às exceções. A edição fica no painel da aula, e não num diálogo, porque são dois campos curtos e o painel já é onde a recepção mexe na aula. A modalidade não é herdada pela renovação do pacote: é a API quem cria as aulas novas, e ela começa todas como presenciais.
+
+### Pagamento em aberto na agenda (issue #347)
+
+A API omite o `statusPagamento` para quem não acessa cobranças, e a tela confere o papel de novo: a regra de quem vê é da clínica, e um selo não pode depender só de o campo chegar nulo. O mapeamento dos eventos só liga o selo a pedido (`comPagamento`), para o calendário do paciente e a agenda do profissional, que não mostram o selo, não o anunciarem no `aria-label`. A folha impressa fica sem ele porque é exposta no estúdio.
+
+### Recuperação de senha desligada por constante (issue #343)
+
+O frontend não tem `environment*.ts`, e a API não informa se o e-mail está configurado. Uma constante em `core/config/`, lida por `InjectionToken` para os testes cobrirem os dois valores, reativa o fluxo mudando uma linha. Não há redirecionamento de `/esqueci-senha`: quem chega por favorito precisa ler o que fazer.
 
 ### Quadro de recados (issue #336)
 

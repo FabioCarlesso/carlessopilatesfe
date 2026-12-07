@@ -1,6 +1,7 @@
-import { AfterViewInit, Component, ElementRef, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ORIENTACAO_SENHA, RECUPERACAO_SENHA_HABILITADA } from '../../../core/config/recuperacao-senha';
 import { AuthService } from '../../../core/services/auth.service';
 import { StylePreferencesService } from '../../../core/services/style-preferences.service';
 import { focarPrimeiroCampo, focarPrimeiroInvalido } from '../../../shared/utils/form-focus';
@@ -14,6 +15,9 @@ import { focarPrimeiroCampo, focarPrimeiroInvalido } from '../../../shared/utils
   styleUrl: './login.component.scss'
 })
 export class LoginComponent implements AfterViewInit {
+  readonly recuperacaoPorEmail = inject(RECUPERACAO_SENHA_HABILITADA);
+  readonly orientacaoSenha = ORIENTACAO_SENHA;
+
   form: FormGroup;
   erro = '';
   aviso = '';

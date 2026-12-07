@@ -164,7 +164,7 @@ function maisRecentePrimeiro(a: PagamentoResponseDTO, b: PagamentoResponseDTO): 
  *
  * Ignora a cobrança complementar de aula convertida (carlessopilatesapi#263).
  * Considera pagamentos de qualquer status e de qualquer plano: o pacote existe
- * mesmo com o pagamento em aberto, e as aulas só nascem quando ele é pago.
+ * mesmo com o pagamento em aberto, e as aulas nascem com a cobrança (carlessopilatesapi#284).
  */
 export function pacoteAtual(
   pagamentos: readonly PagamentoResponseDTO[],
