@@ -17,7 +17,6 @@ import { UserRole } from '../../../core/models/auth';
 import { AulaResponseDTO, PagamentoResponseDTO } from '../../../core/models/plano';
 import { ProfissionalPage, ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { provideLocalePtBr } from '../../../../testing/locale';
-import { Location } from '@angular/common';
 
 const mockAula: AulaResponseDTO = {
   id: 1, pacienteId: 10, pacienteNome: 'Ana Silva', pagamentoId: 1, data: '2026-05-05', horario: null, realizada: false
@@ -267,26 +266,30 @@ describe('AulaListComponent', () => {
       expect(component.acaoEmAndamento).toBeFalse();
     });
 
-    it('should open the remarcar dialog with the current date already filled in', () => {
-      component.solicitarRemarcar(mockAula);
-      expect(component.remarcarAulaId).toBe(1);
-      expect(component.remarcarData).toBe('2026-05-05');
-      expect(component.aulaEmRemarcacao).toEqual(mockAula);
-      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-    });
-
-    // `tick()` porque o `ngModel` escreve o valor no campo só na microtask
-    // seguinte ao primeiro ciclo de detecção.
-    it('should render the remarcar dialog with a date field', fakeAsync(() => {
-      component.solicitarRemarcar(mockAula);
+    // As regras do diálogo estão em `remarcar-aula-dialog.component.spec.ts`.
+    it('should open the remarcar dialog of the class, with its date filled in', fakeAsync(() => {
+      botaoRemarcar().click();
       fixture.detectChanges();
       tick();
 
       const input: HTMLInputElement = fixture.nativeElement.querySelector('#remarcarData');
-      expect(input).toBeTruthy();
       expect(input.type).toBe('date');
       expect(input.value).toBe('2026-05-05');
+      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
     }));
+
+    function botaoRemarcar(): HTMLButtonElement {
+      return Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('td.acoes-cell button'))
+        .find(botao => botao.textContent?.trim() === 'Remarcar')!;
+    }
+
+    function confirmarNoDialogo(data: string): void {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('#remarcarData');
+      input.value = data;
+      input.dispatchEvent(new Event('input'));
+      (fixture.nativeElement.querySelector('.dialog-actions .btn-primary') as HTMLButtonElement).click();
+      fixture.detectChanges();
+    }
 
     it('should offer Remarcar only for aulas not yet realizadas', () => {
       const acoes = (): string[] => Array.from(
@@ -300,112 +303,49 @@ describe('AulaListComponent', () => {
       expect(acoes()).toEqual([]);
     });
 
-    it('should flag the date field and not call remarcar when the date is empty', () => {
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '';
-      component.confirmarRemarcar();
-      expect(component.remarcarDataInvalida).toBeTrue();
-      expect(component.remarcarAulaId).toBe(1);
-      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-    });
-
-    it('should link the date error message to the field via aria-describedby', () => {
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '';
-      component.confirmarRemarcar();
-      fixture.detectChanges();
-
-      const input: HTMLInputElement = fixture.nativeElement.querySelector('#remarcarData');
-      const feedback: HTMLElement = fixture.nativeElement.querySelector('#remarcarDataErro');
-      expect(feedback).toBeTruthy();
-      expect(input.getAttribute('aria-invalid')).toBe('true');
-      expect(input.getAttribute('aria-describedby')).toBe('remarcarDataErro');
-    });
-
-    it('should clear the invalid flag when the date changes', () => {
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '';
-      component.confirmarRemarcar();
-      expect(component.remarcarDataInvalida).toBeTrue();
-
-      component.remarcarData = '2026-05-12';
-      component.aoAlterarDataRemarcacao();
-      expect(component.remarcarDataInvalida).toBeFalse();
-    });
-
     // A listagem vem ordenada por data e a aula remarcada muda de lugar, então a
     // tela recarrega em vez de trocar o item no array.
     it('should call remarcar and reload the list after confirming', fakeAsync(() => {
       serviceSpy.remarcar.and.returnValue(of({ ...mockAula, data: '2026-05-12' }));
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '2026-05-12';
-      component.confirmarRemarcar();
+      botaoRemarcar().click();
+      fixture.detectChanges();
+      tick();
+      confirmarNoDialogo('2026-05-12');
 
-      expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', null);
+      expect(serviceSpy.remarcar).toHaveBeenCalledOnceWith(1, '2026-05-12', null);
       expect(serviceSpy.listarPorPaciente).toHaveBeenCalledTimes(2);
-      expect(component.remarcarAulaId).toBeNull();
-      expect(component.acaoEmAndamento).toBeFalse();
+      expect(fixture.nativeElement.querySelector('app-remarcar-aula-dialog')).toBeNull();
       expect(component.sucesso).toBe('Aula remarcada.');
       tick(4000);
     }));
 
-    it('should close the remarcar dialog when cancelled', () => {
-      component.solicitarRemarcar(mockAula);
-      component.cancelarRemarcar();
-      expect(component.remarcarAulaId).toBeNull();
-      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-    });
+    // Sem marcar a view, o diálogo ficaria congelado em "processando" até a
+    // resposta do recarregamento chegar.
+    it('should close the dialog before the reload resolves', fakeAsync(() => {
+      const resposta = new Subject<AulaResponseDTO>();
+      serviceSpy.remarcar.and.returnValue(resposta);
+      serviceSpy.listarPorPaciente.and.returnValue(new Subject<AulaResponseDTO[]>());
+      botaoRemarcar().click();
+      fixture.detectChanges();
+      tick();
+      confirmarNoDialogo('2026-05-12');
+      expect(fixture.nativeElement.querySelector('app-remarcar-aula-dialog')).not.toBeNull();
 
-    // O 409 diz por que a data não serve (aula já realizada, paciente com aula no
-    // dia) e existe para que se escolha outra ali mesmo — por isso o diálogo fica
-    // aberto com a mensagem dentro. O corpo é o `{ erro: ... }` real da API,
-    // verificado contra o backend local.
-    it('should keep the dialog open with the API message when remarcar is refused', () => {
-      serviceSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
-        status: 409,
-        error: { erro: 'Paciente já possui aula na data 2026-05-12' }
-      })));
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '2026-05-12';
-      component.confirmarRemarcar();
+      resposta.next({ ...mockAula, data: '2026-05-12' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-remarcar-aula-dialog')).toBeNull();
+      tick(4000);
+    }));
 
-      expect(component.remarcarErro).toBe('Paciente já possui aula na data 2026-05-12');
-      expect(component.remarcarAulaId).toBe(1);
-      expect(component.acaoEmAndamento).toBeFalse();
-      // A faixa do topo continua livre: o erro pertence ao diálogo.
-      expect(component.erro).toBeNull();
-    });
-
-    it('should render the refusal inside the dialog as a live region', () => {
-      serviceSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
-        status: 409,
-        error: { erro: 'Aula já realizada não pode ser remarcada' }
-      })));
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '2026-05-12';
-      component.confirmarRemarcar();
+    it('should close the remarcar dialog without reloading when cancelled', () => {
+      botaoRemarcar().click();
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('.dialog-actions .btn-outline') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      const dialogo: HTMLElement = fixture.nativeElement.querySelector('app-confirmar-dialog');
-      const alerta: HTMLElement = dialogo.querySelector('.remarcar-erro')!;
-      expect(alerta).toBeTruthy();
-      expect(alerta.getAttribute('role')).toBe('alert');
-      expect(alerta.textContent?.trim()).toBe('Aula já realizada não pode ser remarcada');
-    });
-
-    it('should clear the refusal when the date changes', () => {
-      serviceSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
-        status: 409,
-        error: { erro: 'Paciente já possui aula na data 2026-05-12' }
-      })));
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '2026-05-12';
-      component.confirmarRemarcar();
-      expect(component.remarcarErro).not.toBeNull();
-
-      component.remarcarData = '2026-05-14';
-      component.aoAlterarDataRemarcacao();
-      expect(component.remarcarErro).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-remarcar-aula-dialog')).toBeNull();
+      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
+      expect(serviceSpy.listarPorPaciente).toHaveBeenCalledTimes(1);
     });
 
     // O `color-scheme: light` estava no `:host` e alcançava todo controle nativo
@@ -451,67 +391,6 @@ describe('AulaListComponent', () => {
       });
 
       document.body.removeChild(fixture.nativeElement);
-    });
-
-    it('should fall back to a generic message when remarcar fails without a body', () => {
-      serviceSpy.remarcar.and.returnValue(throwError(() => new Error('fail')));
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '2026-05-12';
-      component.confirmarRemarcar();
-      expect(component.remarcarErro).toBe('Erro ao remarcar aula.');
-    });
-
-    // O campo nativo aceita ano de até seis dígitos; sem esta guarda o valor
-    // seguiria para a API e voltaria como 400 "Dados inválidos".
-    it('should reject a malformed date without calling the API', () => {
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '20261-05-12';
-      component.confirmarRemarcar();
-
-      expect(component.remarcarDataInvalida).toBeTrue();
-      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-      expect(component.remarcarAulaId).toBe(1);
-    });
-
-    it('should move focus to the date field when it is rejected', () => {
-      component.solicitarRemarcar(mockAula);
-      fixture.detectChanges();
-
-      const input: HTMLInputElement = fixture.nativeElement.querySelector('#remarcarData');
-      const focusSpy = spyOn(input, 'focus');
-      component.remarcarData = '';
-      component.confirmarRemarcar();
-
-      expect(focusSpy).toHaveBeenCalled();
-    });
-
-    // O diálogo abre com a data atual e o foco no botão de confirmar: um Enter
-    // distraído mandaria um PATCH que a API trata como no-op, mais o recarregamento.
-    it('should close without calling the API when the date is unchanged', () => {
-      component.solicitarRemarcar(mockAula);
-      component.confirmarRemarcar();
-
-      expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-      expect(serviceSpy.listarPorPaciente).toHaveBeenCalledTimes(1);
-      expect(component.remarcarAulaId).toBeNull();
-    });
-
-    // Sem `markForCheck` o diálogo ficaria congelado no estado "processando" até
-    // a resposta do recarregamento chegar.
-    it('should mark for check as soon as remarcar succeeds, before the reload resolves', () => {
-      const recarga = new Subject<AulaResponseDTO[]>();
-      serviceSpy.remarcar.and.returnValue(of({ ...mockAula, data: '2026-05-12' }));
-      serviceSpy.listarPorPaciente.and.returnValue(recarga.asObservable());
-
-      const cdr = (component as unknown as { cdr: ChangeDetectorRef }).cdr;
-      component.solicitarRemarcar(mockAula);
-      component.remarcarData = '2026-05-12';
-      const markForCheckSpy = spyOn(cdr, 'markForCheck');
-      component.confirmarRemarcar();
-
-      expect(component.remarcarAulaId).toBeNull();
-      expect(markForCheckSpy).toHaveBeenCalled();
-      recarga.complete();
     });
 
     // A shorthand `background` do `.form-control-sm` local zerava o
@@ -640,55 +519,6 @@ describe('AulaListComponent', () => {
         expect(celulaHorario()).toBe('Sem horário');
       });
 
-      it('should open the remarcar dialog with the current time filled in', () => {
-        component.solicitarRemarcar(aulaComHorario);
-        expect(component.remarcarHorario).toBe('08:00');
-      });
-
-      it('should send the new time when only the time changes', () => {
-        serviceSpy.remarcar.and.returnValue(of({ ...aulaComHorario, horario: '18:00:00' }));
-        component.aulas = [aulaComHorario];
-        component.solicitarRemarcar(aulaComHorario);
-        component.remarcarHorario = '18:00';
-        component.confirmarRemarcar();
-
-        expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-05', '18:00');
-      });
-
-      // Vazio mantém o horário atual na API; trocar só a data não o apaga.
-      it('should not send a time when the field is cleared', () => {
-        serviceSpy.remarcar.and.returnValue(of({ ...aulaComHorario, data: '2026-05-12' }));
-        component.aulas = [aulaComHorario];
-        component.solicitarRemarcar(aulaComHorario);
-        component.remarcarData = '2026-05-12';
-        component.remarcarHorario = '';
-        component.confirmarRemarcar();
-
-        expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', null);
-      });
-
-      it('should close without calling the API when date and time are unchanged', () => {
-        component.aulas = [aulaComHorario];
-        component.solicitarRemarcar(aulaComHorario);
-        component.confirmarRemarcar();
-
-        expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-        expect(component.remarcarAulaId).toBeNull();
-      });
-
-      it('should keep the dialog open with the capacity refusal', () => {
-        serviceSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
-          status: 409,
-          error: { detail: 'Profissional Paula Mendes já atende 3 aula(s) em 2026-05-05 às 18:00; a capacidade por horário é 3' }
-        })));
-        component.aulas = [aulaComHorario];
-        component.solicitarRemarcar(aulaComHorario);
-        component.remarcarHorario = '18:00';
-        component.confirmarRemarcar();
-
-        expect(component.remarcarErro).toContain('capacidade por horário é 3');
-        expect(component.remarcarAulaId).toBe(1);
-      });
     });
 
     describe('feriado (issue #299)', () => {
@@ -996,41 +826,6 @@ describe('AulaListComponent', () => {
       });
       const atribuida: AulaResponseDTO = { ...mockAula, profissionalId: 5, profissionalNome: 'Paula Mendes' };
 
-      it('should warn on the first remarcar click and proceed on the second', fakeAsync(() => {
-        bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([ocorrencia()]));
-        serviceSpy.remarcar.and.returnValue(of({ ...atribuida, data: '2026-05-12' }));
-        component.aulas = [atribuida];
-        component.solicitarRemarcar(atribuida);
-        component.remarcarData = '2026-05-12';
-
-        component.confirmarRemarcar();
-        expect(bloqueioServiceSpy.listarOcorrencias).toHaveBeenCalledWith('2026-05-12', '2026-05-12', 5);
-        expect(serviceSpy.remarcar).not.toHaveBeenCalled();
-        expect(component.remarcarConflito)
-          .toBe('Paula Mendes bloqueou este horário: Curso — 12/05/2026, dia inteiro.');
-
-        component.confirmarRemarcar();
-        expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', null);
-        tick(4000);
-      }));
-
-      it('should ignore the studio blocks and a time range off the class time', fakeAsync(() => {
-        bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([
-          ocorrencia({ profissionalId: null, profissionalNome: null }),
-          ocorrencia({ diaInteiro: false, horaInicio: '18:00:00', horaFim: '19:00:00' })
-        ]));
-        serviceSpy.remarcar.and.returnValue(of({ ...atribuida, data: '2026-05-12' }));
-        component.aulas = [{ ...atribuida, horario: '08:00:00' }];
-        component.solicitarRemarcar(component.aulas[0]);
-        component.remarcarData = '2026-05-12';
-
-        component.confirmarRemarcar();
-
-        expect(component.remarcarConflito).toBeNull();
-        expect(serviceSpy.remarcar).toHaveBeenCalledWith(1, '2026-05-12', '08:00');
-        tick(4000);
-      }));
-
       it('should ask before assigning a professional who blocked the class day', fakeAsync(() => {
         bloqueioServiceSpy.listarOcorrencias.and.returnValue(of([ocorrencia({ data: '2026-05-05' })]));
         serviceSpy.atribuirProfissional.and.returnValue(of(atribuida));
@@ -1263,8 +1058,8 @@ describe('AulaListComponent', () => {
     let fixture: ComponentFixture<AulaListComponent>;
     let serviceSpy: jasmine.SpyObj<AulaService>;
 
-    async function setup(aulas: AulaResponseDTO[], remarcar: string | null): Promise<void> {
-      serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente', 'remarcar']);
+    async function setup(aulas: AulaResponseDTO[]): Promise<void> {
+      serviceSpy = jasmine.createSpyObj('AulaService', ['listarPorPaciente']);
       serviceSpy.listarPorPaciente.and.returnValue(of(aulas));
       const profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
       profissionalServiceSpy.listar.and.returnValue(of(mockProfissionalPage));
@@ -1282,8 +1077,7 @@ describe('AulaListComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
-                paramMap: convertToParamMap({ pacienteId: '10' }),
-                queryParamMap: convertToParamMap(remarcar === null ? {} : { remarcar })
+                paramMap: convertToParamMap({ pacienteId: '10' })
               }
             }
           }
@@ -1298,45 +1092,12 @@ describe('AulaListComponent', () => {
       ...mockAula, id: 7, statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO'
     };
 
-    it('should open the reschedule dialog of the class given in ?remarcar=', async () => {
-      await setup([mockAula, pendenteDeReposicao], '7');
-      expect(fixture.componentInstance.remarcarAulaId).toBe(7);
-      expect(el().querySelector('.dialog-title')?.textContent?.trim()).toBe('Remarcar aula');
-    });
-
-    it('should ignore ?remarcar= for an unknown, invalid or already done class', async () => {
-      await setup([mockAula, { ...mockAula, id: 8, realizada: true }], '8');
-      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
-      TestBed.resetTestingModule();
-      await setup([mockAula], '99');
-      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
-      TestBed.resetTestingModule();
-      await setup([mockAula], 'abc');
-      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
-    });
-
-    it('should drop ?remarcar= from the address once handled', async () => {
-      const location = jasmine.createSpyObj('Location', ['path', 'replaceState']);
-      location.path.and.returnValue('/aulas/paciente/10?remarcar=7');
-      TestBed.overrideProvider(Location, { useValue: location });
-      await setup([pendenteDeReposicao], '7');
-      expect(location.replaceState).toHaveBeenCalledOnceWith('/aulas/paciente/10');
-      expect(fixture.componentInstance.remarcarAulaId).toBe(7);
-    });
-
-    it('should open the dialog only once, not again after the reload', async () => {
-      await setup([pendenteDeReposicao], '7');
-      fixture.componentInstance.cancelarRemarcar();
-      fixture.componentInstance.carregar();
-      expect(fixture.componentInstance.remarcarAulaId).toBeNull();
-    });
-
     it('should show the absence, the confirmation and the replacement seal, and hide "Marcar como Realizada" on an absence', async () => {
       await setup([
         pendenteDeReposicao,
         { ...mockAula, id: 9, data: '2026-05-06', statusConfirmacao: 'CONFIRMADA' },
         { ...mockAula, id: 10, data: '2026-05-07', reposicao: true }
-      ], null);
+      ]);
       const linhas = Array.from(el().querySelectorAll('tbody tr'));
       expect(linhas[0].querySelector('.badge-nao-vem')?.textContent?.trim()).toBe('Não vem · reposição pendente');
       expect(linhas[0].textContent).not.toContain('Marcar como Realizada');

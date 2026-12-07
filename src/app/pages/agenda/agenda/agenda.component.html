@@ -303,10 +303,12 @@ componente: é por isso que o `@media print` a encontra. -->
         </div>
       }
 
-      <!-- Confirmação e ausência (issue #334): só ADMIN e RECEPCAO marcam. -->
-      @if (podeMarcarConfirmacao) {
-        <div class="detalhe-acoes-confirmacao" role="group" aria-label="Confirmação da aula">
-          @if (confirmacaoDoSelecionado === 'PENDENTE') {
+      <!-- Confirmação e ausência (issue #334): só ADMIN e RECEPCAO marcam.
+      Remarcar (issue #349) é de todos os papéis da agenda, e por isso o grupo
+      aparece também para quem não marca a confirmação. -->
+      @if (podeMarcarConfirmacao || podeRemarcar) {
+        <div class="detalhe-acoes-confirmacao" role="group" aria-label="Confirmação e remarcação da aula">
+          @if (podeMarcarConfirmacao && confirmacaoDoSelecionado === 'PENDENTE') {
             <button type="button" class="btn btn-primary btn-sm" [disabled]="acaoEmAndamento"
               (click)="marcarConfirmacao('CONFIRMADA')">Confirmar</button>
           }
@@ -314,7 +316,11 @@ componente: é por isso que o `@media print` a encontra. -->
             <button type="button" class="btn btn-outline btn-sm" [disabled]="acaoEmAndamento"
               (click)="abrirNaoVem()">Não vem</button>
           }
-          @if (confirmacaoDoSelecionado !== 'PENDENTE') {
+          @if (podeRemarcar) {
+            <button type="button" class="btn btn-outline btn-sm" [disabled]="acaoEmAndamento"
+              (click)="abrirRemarcar()">Remarcar</button>
+          }
+          @if (podeMarcarConfirmacao && confirmacaoDoSelecionado !== 'PENDENTE') {
             <button type="button" class="btn btn-outline btn-sm" [disabled]="acaoEmAndamento"
               (click)="marcarConfirmacao('PENDENTE')">Desfazer</button>
           }
@@ -712,6 +718,10 @@ componente: é por isso que o `@media print` a encontra. -->
 @if (naoVemAlvo; as alvo) {
   <app-nao-vem-dialog [aula]="alvo" (concluido)="aoConcluirNaoVem($event)" (recusado)="aoRecusarNaoVem()"
     (cancelar)="fecharNaoVem()" />
+}
+
+@if (remarcarAlvo; as alvo) {
+  <app-remarcar-aula-dialog [aula]="alvo" (concluido)="aoConcluirRemarcacao($event)" (cancelar)="fecharRemarcar()" />
 }
 
 @if (bloqueioDialog; as dialogo) {

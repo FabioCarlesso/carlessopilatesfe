@@ -33,11 +33,16 @@ import { ProfissionalService } from '../../../core/services/profissional.service
 import { SessaoService } from '../../../core/services/sessao.service';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { AulaDoNaoVem, NaoVemDialogComponent } from '../../../shared/components/nao-vem-dialog/nao-vem-dialog.component';
+import {
+  AulaDaRemarcacao,
+  RemarcarAulaDialogComponent
+} from '../../../shared/components/remarcar-aula-dialog/remarcar-aula-dialog.component';
 import { AulaDetalhesFormComponent } from '../../../shared/components/aula-detalhes-form/aula-detalhes-form.component';
 import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { descreverMarcacao } from '../../../shared/utils/confirmacao';
 import { diaDosRecados } from '../../../shared/utils/recados';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
+import { normalizarHora } from '../../../shared/utils/hora';
 import {
   agruparBloqueiosPorDia,
   bloqueiosDaAgenda,
@@ -166,6 +171,7 @@ const TAMANHO_PAGINA_PROFISSIONAIS = 100;
     AgendaRecepcaoComponent,
     BloqueioDialogComponent,
     NaoVemDialogComponent,
+    RemarcarAulaDialogComponent,
     AulaDetalhesFormComponent,
     QuadroRecadosComponent
   ],
@@ -326,6 +332,9 @@ export class AgendaComponent implements OnInit, OnDestroy {
 
   /** Aula com o diálogo "Não vem" aberto (issue #334). */
   naoVemAlvo: AulaDoNaoVem | null = null;
+
+  /** Aula com o diálogo "Remarcar" aberto (issue #349). */
+  remarcarAlvo: AulaDaRemarcacao | null = null;
 
   /**
    * Elemento que abriu o painel, para devolver o foco ao fechar — mesmo
@@ -826,6 +835,57 @@ export class AgendaComponent implements OnInit, OnDestroy {
   }
 
   // ---------------------------------------------------------------------------
+  // Remarcação da aula (issue #349)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Todos os papéis da agenda remarcam, inclusive o fisio, que não marca a
+   * confirmação. A API recusa a aula realizada (a de feriado é uma) e a
+   * reservada; a sessão segue em "Editar/reagendar".
+   */
+  get podeRemarcar(): boolean {
+    const evento = this.eventoSelecionado;
+    return (
+      evento?.origem === 'AULA' &&
+      evento.status === 'AGENDADA' &&
+      !evento.reservada &&
+      this.authService.hasAnyRole(PAPEIS.agenda)
+    );
+  }
+
+  abrirRemarcar(): void {
+    const evento = this.eventoSelecionado;
+    if (evento === null || this.acaoEmAndamento) return;
+    this.erroAcao = null;
+    this.remarcarAlvo = {
+      id: evento.id,
+      data: evento.dia,
+      horario: evento.horario,
+      profissionalId: evento.profissionalId,
+      profissionalNome: evento.profissional,
+      statusConfirmacao: evento.confirmacao
+    };
+  }
+
+  fecharRemarcar(): void {
+    this.remarcarAlvo = null;
+  }
+
+  /**
+   * A agenda fica no período em que está, mesmo que a aula tenha ido para outra
+   * semana; por isso a mensagem diz para onde ela foi. Data e horário são os da
+   * resposta: o horário em branco no diálogo mantém o da aula.
+   */
+  aoConcluirRemarcacao(aula: AulaResponseDTO): void {
+    this.remarcarAlvo = null;
+    this.eventoSelecionado = null;
+    this.disparadorDoPainel = null;
+    const quando = descreverQuando(aula.data.slice(0, 10), normalizarHora(aula.horario));
+    this.exibirSucesso(`Aula de ${aula.pacienteNome} remarcada para ${quando}.`);
+    this.carregar();
+  }
+
+  // ---------------------------------------------------------------------------
   // Quadro de recados (issue #336)
   // ---------------------------------------------------------------------------
 
@@ -993,8 +1053,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
   get dataDoDetalhe(): string {
     const evento = this.eventoSelecionado;
     if (evento === null) return '';
-    const dia = formatarDiaExtenso(evento.dia);
-    return evento.horario ? `${dia} às ${evento.horario}` : `${dia}, sem horário definido`;
+    return descreverQuando(evento.dia, evento.horario);
   }
 
   aoSelecionarProfissional(): void {
@@ -1142,4 +1201,10 @@ export class AgendaComponent implements OnInit, OnDestroy {
   trackByEvento(_indice: number, evento: CalendarioEvento): string {
     return evento.chave;
   }
+}
+
+/** "20 de maio de 2026 às 14:00". */
+function descreverQuando(dia: string, horario: string | null): string {
+  const extenso = formatarDiaExtenso(dia);
+  return horario ? `${extenso} às ${horario}` : `${extenso}, sem horário definido`;
 }
