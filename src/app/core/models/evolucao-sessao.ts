@@ -6,6 +6,7 @@ export interface EvolucaoSessaoRequestDTO {
   cargasMolas?: string | null;
   dorAntes?: number | null;
   dorDepois?: number | null;
+  relatosQueixasPaciente?: string | null;
   respostaPaciente?: string | null;
   intercorrencias?: string | null;
   orientacoes?: string | null;
@@ -19,6 +20,7 @@ export interface EvolucaoSessaoUpdateDTO {
   cargasMolas?: string | null;
   dorAntes?: number | null;
   dorDepois?: number | null;
+  relatosQueixasPaciente?: string | null;
   respostaPaciente?: string | null;
   intercorrencias?: string | null;
   orientacoes?: string | null;
@@ -47,6 +49,7 @@ export interface EvolucaoSessaoResponseDTO {
   cargasMolas: string | null;
   dorAntes: number | null;
   dorDepois: number | null;
+  relatosQueixasPaciente: string | null;
   respostaPaciente: string | null;
   intercorrencias: string | null;
   orientacoes: string | null;

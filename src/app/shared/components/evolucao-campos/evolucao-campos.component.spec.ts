@@ -27,7 +27,8 @@ describe('EvolucaoCamposComponent', () => {
     const ids = Array.from(el().querySelectorAll('label')).map(label => label.getAttribute('for'));
     expect(ids).toEqual([
       'dataHoraRegistro', 'observacoesFisioterapeuta', 'exerciciosRealizados', 'equipamentosUtilizados',
-      'cargasMolas', 'dorAntes', 'dorDepois', 'respostaPaciente', 'intercorrencias', 'orientacoes'
+      'cargasMolas', 'dorAntes', 'dorDepois', 'relatosQueixasPaciente', 'respostaPaciente',
+      'intercorrencias', 'orientacoes'
     ]);
     ids.forEach(id => expect(el().querySelector(`#${id}`)).withContext(id!).not.toBeNull());
   });

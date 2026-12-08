@@ -22,6 +22,7 @@ const mockEvolucao: EvolucaoSessaoResponseDTO = {
   cargasMolas: 'Mola 3',
   dorAntes: 5,
   dorDepois: 2,
+  relatosQueixasPaciente: 'Dor lombar.',
   respostaPaciente: 'Boa evolução.',
   intercorrencias: null,
   orientacoes: 'Manter exercícios em casa.',

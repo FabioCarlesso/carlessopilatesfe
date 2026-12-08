@@ -60,6 +60,7 @@ function evolucao(dados: Partial<EvolucaoSessaoResponseDTO> & { id: number; sess
     cargasMolas: null,
     dorAntes: null,
     dorDepois: null,
+    relatosQueixasPaciente: null,
     respostaPaciente: null,
     intercorrencias: null,
     orientacoes: null,
@@ -355,6 +356,25 @@ describe('PacienteEvolucaoListComponent', () => {
 
     expect(component.itens[0].temDetalhes).toBeFalse();
     expect(fixture.nativeElement.querySelector('.evolucao-toggle')).toBeNull();
+  });
+
+  it('should offer the details when only the patient reports are filled', async () => {
+    await setup([sessaoAntiga], [evolucao({ id: 100, sessaoId: 1, relatosQueixasPaciente: 'Dor lombar ao acordar.' })]);
+
+    expect(component.itens[0].temDetalhes).toBeTrue();
+    const detalhes: HTMLElement = fixture.nativeElement.querySelector('.evolucao-detalhes');
+    expect(detalhes.textContent).toContain('Relatos e queixas do paciente');
+    expect(detalhes.textContent).toContain('Dor lombar ao acordar.');
+  });
+
+  it('should show the patient reports right before the patient response', async () => {
+    await setup([sessaoAntiga], [evolucao({
+      id: 100, sessaoId: 1, relatosQueixasPaciente: 'Dor lombar.', respostaPaciente: 'Tolerou bem.'
+    })]);
+
+    const rotulos = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.evolucao-detalhes .label'));
+    expect(rotulos.map(rotulo => rotulo.textContent?.trim()))
+      .toEqual(['Relatos e queixas do paciente', 'Resposta do paciente']);
   });
 
   it('should expand and collapse every card at once', async () => {

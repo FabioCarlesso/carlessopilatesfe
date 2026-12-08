@@ -564,6 +564,7 @@ export class PacienteEvolucaoListComponent implements OnInit {
       evolucao.exerciciosRealizados,
       evolucao.equipamentosUtilizados,
       evolucao.cargasMolas,
+      evolucao.relatosQueixasPaciente,
       evolucao.respostaPaciente,
       evolucao.intercorrencias,
       evolucao.orientacoes
