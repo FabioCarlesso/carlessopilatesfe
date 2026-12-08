@@ -1,4 +1,4 @@
-/* Aulas realizadas sem evolução (issue #293). Cards e ações seguem os
+/* Aulas sem evolução (issues #293 e #356). Cards e ações seguem os
    relatórios de recebimentos e de pacientes; tabela e aviso de scroll vêm das
    classes globais da #164. */
 
@@ -65,18 +65,35 @@
   &--total {
     border-color: var(--border-strong);
   }
-
-  &--sem-profissional .label {
-    font-style: italic;
-  }
 }
 
 .sem-aulas {
   padding: var(--sp-4);
 }
 
-.table {
-  min-width: 640px;
+.secao-titulo {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-h3);
+}
+
+.resumo-profissionais {
+  margin-bottom: var(--sp-5);
+}
+
+.tabela-resumo {
+  min-width: 560px;
+}
+
+.tabela-aulas {
+  min-width: 960px;
+}
+
+/* A margem vertical vale quando os dois botões quebram em duas linhas. */
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: var(--sp-1) 0;
 }
 
 .nowrap {

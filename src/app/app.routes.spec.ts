@@ -13,6 +13,7 @@ import { RecebimentosRelatorioComponent } from './pages/relatorios/recebimentos-
 import { FrequenciaRelatorioComponent } from './pages/relatorios/frequencia-relatorio/frequencia-relatorio.component';
 import { AulasSemEvolucaoRelatorioComponent } from './pages/relatorios/aulas-sem-evolucao-relatorio/aulas-sem-evolucao-relatorio.component';
 import { AulaAtendimentoComponent } from './pages/aulas/aula-atendimento/aula-atendimento.component';
+import { PlanosSemCobrancaRelatorioComponent } from './pages/relatorios/planos-sem-cobranca-relatorio/planos-sem-cobranca-relatorio.component';
 import { OcupacaoRelatorioComponent } from './pages/relatorios/ocupacao-relatorio/ocupacao-relatorio.component';
 import { PacienteFinanceiroComponent } from './pages/pacientes/paciente-financeiro/paciente-financeiro.component';
 import { PlanoListComponent } from './pages/planos/plano-list/plano-list.component';
@@ -86,6 +87,7 @@ describe('app routes', () => {
       'relatorios',
       'relatorios/pacientes',
       'relatorios/frequencia',
+      'relatorios/planos-sem-cobranca',
       'relatorios/pagamento-profissional',
       'relatorios/nfse',
       'relatorios/financeiro',
@@ -316,6 +318,27 @@ describe('app routes', () => {
       localStorage.clear();
     }
     expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(FrequenciaRelatorioComponent);
+  });
+
+  it('should open the plans without charge report to the billing roles only and lazy load it', async () => {
+    TestBed.configureTestingModule({ imports: [RouterTestingModule, HttpClientTestingModule] });
+    const route = routes.find(r => r.path === 'relatorios/planos-sem-cobranca')!;
+    const guard = route.canActivate![0] as CanActivateFn;
+    const ativar = (roles: UserRole[]) => {
+      localStorage.setItem('accessToken', 'token');
+      localStorage.setItem('currentUser', JSON.stringify({ id: 1, name: 'U', email: 'u@x.com', roles }));
+      return TestBed.runInInjectionContext(() => guard({} as never, {} as never));
+    };
+
+    try {
+      expect(ativar(['ADMIN'])).toBeTrue();
+      expect(ativar(['RECEPCAO'])).toBeTrue();
+      expect(ativar(['FINANCEIRO'])).toBeTrue();
+      expect(ativar(['PROFISSIONAL'])).toBeInstanceOf(UrlTree);
+    } finally {
+      localStorage.clear();
+    }
+    expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(PlanosSemCobrancaRelatorioComponent);
   });
 
   it('should open the classes without evolution report to ADMIN only and lazy load it', async () => {

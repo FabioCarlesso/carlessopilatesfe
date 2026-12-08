@@ -283,6 +283,23 @@ describe('RelatorioService', () => {
       semFiltro.flush({});
     });
 
+    it('should send situacao to the query and to the export, and skip it when null', () => {
+      service.relatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { situacao: 'NAO_MARCADA' }).subscribe();
+      const req = httpMock.expectOne(r => r.url === '/api/api/relatorios/aulas-sem-evolucao');
+      expect(req.request.params.get('situacao')).toBe('NAO_MARCADA');
+      req.flush({});
+
+      service.exportarRelatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { situacao: 'NAO_MARCADA' }).subscribe();
+      const exportacao = httpMock.expectOne(r => r.url === '/api/api/relatorios/aulas-sem-evolucao/xlsx');
+      expect(exportacao.request.params.get('situacao')).toBe('NAO_MARCADA');
+      exportacao.flush(new Blob());
+
+      service.relatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { situacao: null }).subscribe();
+      const semFiltro = httpMock.expectOne(r => r.url === '/api/api/relatorios/aulas-sem-evolucao');
+      expect(semFiltro.request.params.has('situacao')).toBeFalse();
+      semFiltro.flush({});
+    });
+
     it('should export the report as an xlsx blob through its own route, with the filters', () => {
       const blob = new Blob(['xlsx']);
       service.exportarRelatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { profissionalId: 5 })
@@ -296,6 +313,24 @@ describe('RelatorioService', () => {
       expect(req.request.responseType).toBe('blob');
       expect(req.request.context.get(TRATA_403_LOCALMENTE)).toBeTrue();
       req.flush(blob);
+    });
+  });
+
+  describe('planos sem cobrança', () => {
+    it('should GET the report and its xlsx with the days, zero included', () => {
+      service.relatorioPlanosSemCobranca(0).subscribe();
+      const req = httpMock.expectOne(r => r.url === '/api/api/relatorios/planos-sem-cobranca');
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.get('dias')).toBe('0');
+      expect(req.request.context.get(TRATA_403_LOCALMENTE)).toBeTrue();
+      req.flush({});
+
+      service.exportarRelatorioPlanosSemCobranca(30).subscribe();
+      const exportacao = httpMock.expectOne(r => r.url === '/api/api/relatorios/planos-sem-cobranca/xlsx');
+      expect(exportacao.request.params.get('dias')).toBe('30');
+      expect(exportacao.request.responseType).toBe('blob');
+      expect(exportacao.request.context.get(TRATA_403_LOCALMENTE)).toBeTrue();
+      exportacao.flush(new Blob());
     });
   });
 

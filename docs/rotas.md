@@ -29,7 +29,7 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 |-------------------------|---------------------------------------------|
 | `/`                     | Landing pública de produto (**sem autenticação**); com sessão ativa, redireciona para a página inicial: `/agenda` para `PROFISSIONAL` sem `ADMIN`, `/inicio` para os demais (issue #312) |
 | `/inicio`               | Dashboard inicial com indicadores do sistema e o quadro de recados de hoje para a equipe (issue #336) |
-| `/agenda`               | Página inicial de quem só atende, já filtrada no profissional vinculado ao usuário (issue #312). Agenda geral do estúdio: aulas e atendimentos de todos os pacientes no período, com visões semanal e diária, situação do atendimento da aula e a ação Atender / Evoluir para _clínica_ (_agenda_) |
+| `/agenda`               | Página inicial de quem só atende, já filtrada no profissional vinculado ao usuário (issue #312). Agenda geral do estúdio: aulas e atendimentos de todos os pacientes no período, com visões semanal e diária, situação do atendimento da aula e a ação Atender / Evoluir para _clínica_; `?data=yyyy-MM-dd` abre no período daquele dia (_agenda_) |
 | `/agenda/confirmacoes`  | Confirmações das aulas de hoje e do próximo dia útil, com WhatsApp, Confirmar, Não vem e Desfazer, e as reposições pendentes (issue #334) (_confirmação_) |
 | `/lista-espera`         | Fila de interessados por dia da semana e faixa de horário, em ordem de chegada, com conversão em sessão e remoção (_agenda_) |
 | `/lista-espera/nova`    | Inscrição de um paciente na lista de espera (_agenda_) |
@@ -67,13 +67,14 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | `/relatorios`           | Seção de relatórios (`ADMIN`, `RECEPCAO` e `FINANCEIRO`; cada card aparece só para quem acessa o relatório) |
 | `/relatorios/pacientes` | Relatório de pacientes por situação, plano ativo e pendências de cadastro, com exportação PDF/XLSX (`ADMIN` e `RECEPCAO`) |
 | `/relatorios/frequencia` | Frequência e faltas por paciente no período, com taxa de presença e exportação XLSX (`ADMIN` e `RECEPCAO`) |
+| `/relatorios/planos-sem-cobranca` | Planos ativos sem cobrança vigente ou perto do fim, com atalho para lançar a cobrança e exportação XLSX (_cobrança_) |
 | `/relatorios/pagamento-profissional` | Relatório de pagamento de profissional (_fiscal_) |
 | `/relatorios/nfse` | Relatório de emissão de NFSEs (_fiscal_) |
 | `/relatorios/financeiro` | Relatório financeiro consolidado do estúdio: receita, repasses, inadimplência e resultado líquido (_fiscal_) |
 | `/relatorios/recebimentos` | Recebimentos do período por data de pagamento, com totais por forma de pagamento (_fiscal_) |
 | `/relatorios/ocupacao` | Ocupação da grade semanal: alunos e vagas por dia, horário e profissional, com a lista de espera (`ADMIN` e `RECEPCAO`) |
 | `/relatorios/indicadores` | Indicadores históricos: receita, ocupação e evasão mês a mês, e ranking de aulas por profissional (`ADMIN`) |
-| `/relatorios/aulas-sem-evolucao` | Aulas realizadas sem evolução registrada no período, por profissional, com atalho para o atendimento da aula e exportação XLSX (`ADMIN`) |
+| `/relatorios/aulas-sem-evolucao` | Aulas que já aconteceram e ainda precisam de evolução, inclusive as não marcadas, com o percentual em dia por profissional, atalhos para o atendimento e a agenda e exportação XLSX (`ADMIN`) |
 | `/financeiro/inadimplencia` | Gestão de inadimplência: lista global paginada de pagamentos com dias em atraso, filtros e contatos de cobrança (`ADMIN`) |
 | `/admin` | Hub da seção administrativa (`ADMIN`) |
 | `/admin/usuarios` | Listagem administrativa de usuários (`ADMIN`) |

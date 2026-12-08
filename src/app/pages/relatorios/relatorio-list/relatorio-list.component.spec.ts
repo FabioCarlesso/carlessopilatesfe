@@ -125,6 +125,17 @@ describe('RelatorioListComponent', () => {
     expect(renderizar().querySelector('a[href="/relatorios/frequencia"]')).toBeNull();
   });
 
+  it('should render the plans without charge report for the billing roles and hide it from PROFISSIONAL', () => {
+    const seletor = 'a[href="/relatorios/planos-sem-cobranca"]';
+    for (const papel of ['ADMIN', 'RECEPCAO', 'FINANCEIRO'] as UserRole[]) {
+      comPapeis([papel]);
+      expect(renderizar().querySelector(seletor)).withContext(papel).toBeTruthy();
+    }
+
+    comPapeis(['PROFISSIONAL']);
+    expect(renderizar().querySelector(seletor)).toBeNull();
+  });
+
   it('should render the classes without evolution report only for ADMIN, as the API allows', () => {
     const link = renderizar().querySelector('a[href="/relatorios/aulas-sem-evolucao"]');
     expect(link).toBeTruthy();

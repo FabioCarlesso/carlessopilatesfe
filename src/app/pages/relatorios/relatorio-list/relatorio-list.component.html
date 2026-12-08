@@ -14,7 +14,7 @@
     <a routerLink="/relatorios/aulas-sem-evolucao" class="relatorio-card">
       <span class="relatorio-card__title">Aulas sem Evolução</span>
       <span class="relatorio-card__description">
-        Liste as aulas realizadas sem evolução registrada, por profissional, para completar o prontuário.
+        Veja as aulas que já aconteceram e ainda precisam de evolução, inclusive as não marcadas, e o percentual em dia.
       </span>
     </a>
   }
@@ -40,6 +40,15 @@
       <span class="relatorio-card__title">Frequência e Faltas</span>
       <span class="relatorio-card__description">
         Veja aulas previstas, realizadas e faltas por paciente, começando por quem tem a menor presença.
+      </span>
+    </a>
+  }
+
+  @if (authService.hasAnyRole(papeis.cobranca)) {
+    <a routerLink="/relatorios/planos-sem-cobranca" class="relatorio-card">
+      <span class="relatorio-card__title">Planos sem Cobrança</span>
+      <span class="relatorio-card__description">
+        Encontre os planos ativos sem cobrança vigente ou perto do fim e lance a próxima.
       </span>
     </a>
   }

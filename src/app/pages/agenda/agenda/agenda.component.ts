@@ -13,8 +13,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, Observable, of } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, distinctUntilChanged, forkJoin, map, Observable, of } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import {
@@ -57,6 +57,7 @@ import {
   BloqueioDialogComponent,
   BloqueioDialogInicial
 } from '../../../shared/components/bloqueio-dialog/bloqueio-dialog.component';
+import { ehDataIsoValida } from '../../../shared/utils/renovacao-plano';
 import { avisoDeInteressados, faixaDoAgendamento } from '../../../shared/utils/lista-espera';
 import {
   CALENDARIO_STATUS_LABEL,
@@ -263,6 +264,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
   geradoEm = formatarGeradoEm();
 
   private readonly documento = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
   private estiloPagina: HTMLStyleElement | null = null;
 
   readonly diasSemana = DIAS_SEMANA_ABREVIADO.map((abreviado, indice) => ({
@@ -393,7 +395,26 @@ export class AgendaComponent implements OnInit, OnDestroy {
 
     this.aplicarFiltroDoProfissionalLogado();
     this.carregarProfissionais();
-    this.carregar();
+    this.abrirNaDataDaUrl();
+  }
+
+  /**
+   * `/agenda?data=yyyy-MM-dd` abre no período daquele dia (issue #356); data
+   * ausente ou inválida abre no atual. Escuta em vez de ler uma vez porque o
+   * Angular reaproveita a tela quando só a query muda: sem isso, o item
+   * "Agenda" do menu não sairia da semana aberta pelo link.
+   */
+  private abrirNaDataDaUrl(): void {
+    this.route.queryParamMap
+      .pipe(
+        map(params => params.get('data')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(data => {
+        this.referencia = ehDataIsoValida(data) ? data : this.hoje;
+        this.carregar();
+      });
   }
 
   /**

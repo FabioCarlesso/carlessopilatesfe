@@ -13,7 +13,9 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import {
   RelatorioAulasSemEvolucaoDTO,
-  RelatorioAulasSemEvolucaoFiltros
+  RelatorioAulasSemEvolucaoFiltros,
+  SITUACAO_AULA_SEM_EVOLUCAO_LABEL,
+  SituacaoAulaSemEvolucao
 } from '../../../core/models/relatorio-aulas-sem-evolucao';
 import { ProfissionalResponseDTO } from '../../../core/models/profissional';
 import { ProfissionalService } from '../../../core/services/profissional.service';
@@ -37,10 +39,10 @@ interface ConsultaAulasSemEvolucao {
 }
 
 /**
- * Aulas realizadas sem evolução registrada (issue #293): o controle do
- * prontuário por profissional. O critério (aula realizada sem sessão com
- * evolução do mesmo paciente na mesma data) e o resumo vêm prontos da API
- * (carlessopilatesapi#234); a tela não recalcula nada.
+ * Aulas que já aconteceram e ainda precisam de evolução (issues #293 e #356):
+ * o controle do prontuário por profissional. O critério, a situação de cada
+ * aula e os totais vêm prontos da API (carlessopilatesapi#293); a tela não
+ * recalcula nada.
  */
 @Component({
   selector: 'app-aulas-sem-evolucao-relatorio',
@@ -57,6 +59,8 @@ export class AulasSemEvolucaoRelatorioComponent implements OnInit, AfterViewInit
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly semProfissional = ROTULO_SEM_PROFISSIONAL;
+  readonly situacaoLabel = SITUACAO_AULA_SEM_EVOLUCAO_LABEL;
+  readonly situacoes = Object.entries(SITUACAO_AULA_SEM_EVOLUCAO_LABEL) as [SituacaoAulaSemEvolucao, string][];
 
   form!: FormGroup;
   profissionais: ProfissionalResponseDTO[] = [];
@@ -75,7 +79,8 @@ export class AulasSemEvolucaoRelatorioComponent implements OnInit, AfterViewInit
     this.form = this.fb.group({
       inicio: [inicio, Validators.required],
       fim: [fim, Validators.required],
-      profissionalId: [null as number | null]
+      profissionalId: [null as number | null],
+      situacao: [null as SituacaoAulaSemEvolucao | null]
     });
     this.carregarProfissionais();
     this.consultar();
@@ -89,8 +94,16 @@ export class AulasSemEvolucaoRelatorioComponent implements OnInit, AfterViewInit
     return !!this.consultaAplicada && !this.loading && !this.exportando;
   }
 
-  get semAulas(): boolean {
-    return !!this.relatorio && this.relatorio.aulas.length === 0;
+  /**
+   * Por que a tabela está vazia: nenhuma aula aconteceu no período (nada a
+   * afirmar sobre o prontuário), tudo em dia, ou o filtro de situação escondeu
+   * as pendências que existem. Nulo quando há linhas.
+   */
+  get vazio(): 'SEM_AULAS' | 'EM_DIA' | 'FILTRO' | null {
+    if (!this.relatorio || this.relatorio.aulas.length > 0) return null;
+    const { totalAulas, totalConsideradas } = this.relatorio.resumo;
+    if (totalAulas > 0) return 'FILTRO';
+    return totalConsideradas > 0 ? 'EM_DIA' : 'SEM_AULAS';
   }
 
   /** Sem a lista o relatório continua funcionando; só o filtro de profissional fica vazio. */
@@ -168,11 +181,22 @@ export class AulasSemEvolucaoRelatorioComponent implements OnInit, AfterViewInit
     return valor ? valor.slice(0, 5) : '—';
   }
 
+  /** "hoje", "1 dia", "6 dias". */
+  atraso(dias: number): string {
+    if (dias <= 0) return 'hoje';
+    return dias === 1 ? '1 dia' : `${dias} dias`;
+  }
+
+  percentual(valor: number | null): string {
+    return valor === null ? '—' : `${valor}%`;
+  }
+
   private consultaDoFormulario(): ConsultaAulasSemEvolucao | null {
-    const { inicio, fim, profissionalId } = this.form.value as {
+    const { inicio, fim, profissionalId, situacao } = this.form.value as {
       inicio: string;
       fim: string;
       profissionalId: number | string | null;
+      situacao: SituacaoAulaSemEvolucao | null;
     };
     this.erroPeriodo = validarPeriodoRanking(inicio, fim);
     if (this.erroPeriodo) {
@@ -182,7 +206,10 @@ export class AulasSemEvolucaoRelatorioComponent implements OnInit, AfterViewInit
     return {
       inicio,
       fim,
-      filtros: { profissionalId: profissionalId === null || profissionalId === '' ? null : Number(profissionalId) }
+      filtros: {
+        profissionalId: profissionalId === null || profissionalId === '' ? null : Number(profissionalId),
+        situacao
+      }
     };
   }
 

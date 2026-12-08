@@ -325,6 +325,15 @@ export const routes: Routes = [
         .then(m => m.FrequenciaRelatorioComponent)
   },
   {
+    // Planos sem cobrança vigente (issue #355): de quem lança cobrança, como a
+    // API (carlessopilatesapi#292).
+    path: 'relatorios/planos-sem-cobranca',
+    canActivate: [roleGuard(PAPEIS.cobranca)],
+    loadComponent: () =>
+      import('./pages/relatorios/planos-sem-cobranca-relatorio/planos-sem-cobranca-relatorio.component')
+        .then(m => m.PlanosSemCobrancaRelatorioComponent)
+  },
+  {
     path: 'relatorios/pagamento-profissional',
     canActivate: [roleGuard(PAPEIS.fiscal)],
     loadComponent: () =>
@@ -376,7 +385,7 @@ export const routes: Routes = [
         .then(m => m.IndicadoresComponent)
   },
   {
-    // Aulas realizadas sem evolução (issue #293): controle do prontuário. A
+    // Aulas sem evolução (issues #293 e #356): controle do prontuário. A
     // API (carlessopilatesapi#234) só o libera para `ADMIN`.
     path: 'relatorios/aulas-sem-evolucao',
     canActivate: [roleGuard(PAPEIS.admin)],
