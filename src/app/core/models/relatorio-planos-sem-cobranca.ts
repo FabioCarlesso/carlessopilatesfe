@@ -8,7 +8,7 @@ export type SituacaoCobrancaPlano = 'SEM_COBRANCA' | 'ENCERRADO' | 'A_ENCERRAR';
 
 export const SITUACAO_COBRANCA_PLANO_LABEL: Record<SituacaoCobrancaPlano, string> = {
   SEM_COBRANCA: 'Sem cobrança',
-  ENCERRADO: 'Período encerrado',
+  ENCERRADO: 'Encerrado',
   A_ENCERRAR: 'A encerrar'
 };
 

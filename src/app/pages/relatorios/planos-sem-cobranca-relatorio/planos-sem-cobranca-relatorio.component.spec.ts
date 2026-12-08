@@ -108,7 +108,7 @@ describe('PlanosSemCobrancaRelatorioComponent', () => {
 
     expect(linhas).toEqual([
       ['Zélia Nova', '—', 'Mensal · 2x por semanaR$ 590,00', 'Sem cobrança', '—', '—', '—'],
-      ['Bruno Lima', '(45) 99999-0000', 'Mensal · 2x por semana · Seg, Qua · 08:00R$ 590,00', 'Período encerrado',
+      ['Bruno Lima', '(45) 99999-0000', 'Mensal · 2x por semana · Seg, Qua · 08:00R$ 590,00', 'Encerrado',
         '05/12/2026', '-3', '8 de 8'],
       ['Ana Souza', '(45) 98888-0000', 'Mensal · 2x por semana · Seg, Qua · 08:00R$ 590,00', 'A encerrar',
         '25/12/2026', '0', '0 de 8']

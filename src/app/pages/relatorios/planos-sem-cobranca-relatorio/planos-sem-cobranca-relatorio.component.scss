@@ -57,7 +57,14 @@
 }
 
 .tabela-planos {
-  min-width: 1040px;
+  min-width: 960px;
+}
+
+/* Com o cabeçalho numa linha só, a tabela passava dos 1088px úteis do
+   `.container` e cortava o botão "Lançar cobrança" no desktop. */
+.cabecalho-quebra {
+  width: 1%;
+  white-space: normal;
 }
 
 .nowrap {
@@ -85,10 +92,4 @@
     min-width: 120px;
     max-width: 150px;
   }
-}
-
-/* As oito colunas passam da largura útil do `.container`: a tabela rola em
-   qualquer largura, e o aviso global só aparece até 768px. */
-.table-scroll-hint {
-  display: block;
 }
