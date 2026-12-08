@@ -325,6 +325,15 @@ export const routes: Routes = [
         .then(m => m.FrequenciaRelatorioComponent)
   },
   {
+    // Planos sem cobrança vigente (issue #355): de quem lança cobrança, como a
+    // API (carlessopilatesapi#292).
+    path: 'relatorios/planos-sem-cobranca',
+    canActivate: [roleGuard(PAPEIS.cobranca)],
+    loadComponent: () =>
+      import('./pages/relatorios/planos-sem-cobranca-relatorio/planos-sem-cobranca-relatorio.component')
+        .then(m => m.PlanosSemCobrancaRelatorioComponent)
+  },
+  {
     path: 'relatorios/pagamento-profissional',
     canActivate: [roleGuard(PAPEIS.fiscal)],
     loadComponent: () =>

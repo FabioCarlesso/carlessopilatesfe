@@ -44,6 +44,15 @@
     </a>
   }
 
+  @if (authService.hasAnyRole(papeis.cobranca)) {
+    <a routerLink="/relatorios/planos-sem-cobranca" class="relatorio-card">
+      <span class="relatorio-card__title">Planos sem Cobrança</span>
+      <span class="relatorio-card__description">
+        Encontre os planos ativos sem cobrança vigente ou perto do fim e lance a próxima.
+      </span>
+    </a>
+  }
+
   @if (authService.hasAnyRole(papeis.fiscal)) {
     <a routerLink="/relatorios/financeiro" class="relatorio-card">
       <span class="relatorio-card__title">Financeiro do Estúdio</span>

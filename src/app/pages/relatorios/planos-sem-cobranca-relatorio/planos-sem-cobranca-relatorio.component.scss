@@ -1,0 +1,94 @@
+/* Planos sem cobrança vigente (issue #355). Segue o relatório de pacientes;
+   tabela e aviso de scroll vêm das classes globais da #164. */
+
+.page-subtitle {
+  margin: 0 0 var(--sp-4);
+  color: var(--text-secondary);
+  font-size: var(--fs-body-sm);
+}
+
+.relatorio-form {
+  margin-bottom: var(--sp-5);
+}
+
+.dias-erro {
+  display: block;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-4);
+  background-color: var(--bg-elev);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+
+  .label {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  strong {
+    color: var(--text-primary);
+    font-size: var(--fs-h3);
+  }
+
+  .detalhe {
+    font-size: var(--fs-caption);
+    color: var(--text-muted);
+  }
+}
+
+.texto-secundario {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-caption);
+}
+
+.tabela-planos {
+  min-width: 1040px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Coluna congelada: limitada para sobrar área de rolagem no celular. */
+.coluna-nome {
+  min-width: 140px;
+  max-width: 200px;
+  overflow-wrap: anywhere;
+}
+
+.coluna-plano {
+  min-width: 160px;
+  max-width: 200px;
+}
+
+@media (max-width: 768px) {
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .coluna-nome {
+    min-width: 120px;
+    max-width: 150px;
+  }
+}
+
+/* As oito colunas passam da largura útil do `.container`: a tabela rola em
+   qualquer largura, e o aviso global só aparece até 768px. */
+.table-scroll-hint {
+  display: block;
+}

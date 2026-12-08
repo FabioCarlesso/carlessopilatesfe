@@ -25,6 +25,7 @@ import {
   RelatorioAulasSemEvolucaoDTO,
   RelatorioAulasSemEvolucaoFiltros
 } from '../models/relatorio-aulas-sem-evolucao';
+import { RelatorioPlanosSemCobrancaDTO } from '../models/relatorio-planos-sem-cobranca';
 
 @Injectable({
   providedIn: 'root'
@@ -36,6 +37,7 @@ export class RelatorioService {
   private readonly recebimentosUrl = '/api/api/relatorios/recebimentos';
   private readonly frequenciaUrl = '/api/api/relatorios/frequencia';
   private readonly aulasSemEvolucaoUrl = '/api/api/relatorios/aulas-sem-evolucao';
+  private readonly planosSemCobrancaUrl = '/api/api/relatorios/planos-sem-cobranca';
   private readonly ocupacaoUrl = '/api/api/relatorios/ocupacao';
 
   constructor(private http: HttpClient) {}
@@ -272,6 +274,27 @@ export class RelatorioService {
   }
 
   // --- fim: aulas sem evolução ---
+
+  // --- Planos sem cobrança vigente (carlessopilatesapi#292) ---
+
+  /** `dias` é a antecedência, de 0 a 60. O `403` é tratado pela tela. */
+  relatorioPlanosSemCobranca(dias: number): Observable<RelatorioPlanosSemCobrancaDTO> {
+    return this.http.get<RelatorioPlanosSemCobrancaDTO>(this.planosSemCobrancaUrl, {
+      params: new HttpParams().set('dias', dias),
+      context: new HttpContext().set(TRATA_403_LOCALMENTE, true)
+    });
+  }
+
+  exportarRelatorioPlanosSemCobranca(dias: number): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.planosSemCobrancaUrl}/xlsx`, {
+      params: new HttpParams().set('dias', dias),
+      context: new HttpContext().set(TRATA_403_LOCALMENTE, true),
+      observe: 'response',
+      responseType: 'blob'
+    });
+  }
+
+  // --- fim: planos sem cobrança ---
 
   // --- Ocupação da grade (carlessopilatesapi#235) ---
 

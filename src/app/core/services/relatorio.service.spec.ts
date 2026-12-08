@@ -316,6 +316,24 @@ describe('RelatorioService', () => {
     });
   });
 
+  describe('planos sem cobrança', () => {
+    it('should GET the report and its xlsx with the days, zero included', () => {
+      service.relatorioPlanosSemCobranca(0).subscribe();
+      const req = httpMock.expectOne(r => r.url === '/api/api/relatorios/planos-sem-cobranca');
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.get('dias')).toBe('0');
+      expect(req.request.context.get(TRATA_403_LOCALMENTE)).toBeTrue();
+      req.flush({});
+
+      service.exportarRelatorioPlanosSemCobranca(30).subscribe();
+      const exportacao = httpMock.expectOne(r => r.url === '/api/api/relatorios/planos-sem-cobranca/xlsx');
+      expect(exportacao.request.params.get('dias')).toBe('30');
+      expect(exportacao.request.responseType).toBe('blob');
+      expect(exportacao.request.context.get(TRATA_403_LOCALMENTE)).toBeTrue();
+      exportacao.flush(new Blob());
+    });
+  });
+
   describe('ocupação da grade', () => {
     it('should GET /api/api/relatorios/ocupacao without params when no filter is given', () => {
       service.relatorioOcupacao().subscribe();
