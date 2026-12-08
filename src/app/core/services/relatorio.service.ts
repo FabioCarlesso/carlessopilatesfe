@@ -234,7 +234,7 @@ export class RelatorioService {
 
   // --- fim: frequência ---
 
-  // --- Aulas realizadas sem evolução (carlessopilatesapi#234), só ADMIN ---
+  // --- Aulas sem evolução (carlessopilatesapi#234 e #293), só ADMIN ---
 
   relatorioAulasSemEvolucao(
     inicio: string,
@@ -264,6 +264,9 @@ export class RelatorioService {
     let params = new HttpParams().set('inicio', inicio).set('fim', fim);
     if (filtros.profissionalId !== null && filtros.profissionalId !== undefined) {
       params = params.set('profissionalId', String(filtros.profissionalId));
+    }
+    if (filtros.situacao) {
+      params = params.set('situacao', filtros.situacao);
     }
     return params;
   }

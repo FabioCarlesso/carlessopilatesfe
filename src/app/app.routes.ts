@@ -376,7 +376,7 @@ export const routes: Routes = [
         .then(m => m.IndicadoresComponent)
   },
   {
-    // Aulas realizadas sem evolução (issue #293): controle do prontuário. A
+    // Aulas sem evolução (issues #293 e #356): controle do prontuário. A
     // API (carlessopilatesapi#234) só o libera para `ADMIN`.
     path: 'relatorios/aulas-sem-evolucao',
     canActivate: [roleGuard(PAPEIS.admin)],

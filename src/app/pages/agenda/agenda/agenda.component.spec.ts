@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import { AulaResponseDTO } from '../../../core/models/plano';
@@ -154,6 +155,8 @@ describe('AgendaComponent', () => {
     profissionalVinculadoId?: number | null;
     /** Visão gravada no `localStorage` antes de abrir a tela. */
     visaoGravada?: string;
+    /** Query params da rota; sem eles, vale a rota do `RouterTestingModule`. */
+    query$?: BehaviorSubject<ParamMap>;
   } = {}) {
     const papeis = opcoes.papeis ?? [];
     localStorage.removeItem(CHAVE_VISAO_AGENDA);
@@ -207,7 +210,8 @@ describe('AgendaComponent', () => {
             getProfissionalVinculadoId: () => opcoes.profissionalVinculadoId ?? null,
             getCurrentUser: () => ({ id: 1, name: 'Teste', email: 'teste@x.com', roles: papeis })
           }
-        }
+        },
+        ...(opcoes.query$ ? [{ provide: ActivatedRoute, useValue: { queryParamMap: opcoes.query$ } }] : [])
       ]
     }).compileComponents();
 
@@ -266,6 +270,42 @@ describe('AgendaComponent', () => {
     expect(texto('.calendario-titulo')).toBe('17 a 23 de maio de 2026');
     expect(component.loading).toBeFalse();
     expect(component.erro).toBeNull();
+  });
+
+  describe('data na URL (issue #356)', () => {
+    const query = (data?: string) => new BehaviorSubject(convertToParamMap(data === undefined ? {} : { data }));
+
+    it('should open on the week of the date of the URL, loading once', async () => {
+      await setup({ query$: query('2026-04-08') });
+
+      expect(component.referencia).toBe('2026-04-08');
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledOnceWith('2026-04-05', '2026-04-11');
+    });
+
+    it('should open on that day when the saved view is the daily one', async () => {
+      await setup({ query$: query('2026-04-08'), visaoGravada: 'diaria' });
+
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledOnceWith('2026-04-08', '2026-04-08');
+    });
+
+    for (const invalida of ['2026-02-30', '08/04/2026', 'abc', '']) {
+      it(`should open on the current week for the invalid date "${invalida}"`, async () => {
+        await setup({ query$: query(invalida) });
+
+        expect(component.referencia).toBe('2026-05-20');
+        expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledOnceWith('2026-05-17', '2026-05-23');
+      });
+    }
+
+    it('should go back to the current week when the date leaves the URL, as in the menu link', async () => {
+      const query$ = query('2026-04-08');
+      await setup({ query$ });
+
+      query$.next(convertToParamMap({}));
+
+      expect(component.referencia).toBe('2026-05-20');
+      expect(aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args).toEqual(['2026-05-17', '2026-05-23']);
+    });
   });
 
   it('should render the weekday header and one cell per day of the week', async () => {

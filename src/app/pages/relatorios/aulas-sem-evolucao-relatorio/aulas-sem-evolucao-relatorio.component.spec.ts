@@ -9,18 +9,41 @@ import {
 import { RelatorioService } from '../../../core/services/relatorio.service';
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { ProfissionalPage } from '../../../core/models/profissional';
-import { RelatorioAulasSemEvolucaoDTO } from '../../../core/models/relatorio-aulas-sem-evolucao';
+import { RelatorioAulasSemEvolucaoDTO, SituacaoAulaSemEvolucao } from '../../../core/models/relatorio-aulas-sem-evolucao';
 import { periodoDoMesAtual } from '../../../shared/utils/indicadores';
 import { normalizarEspacos, provideLocalePtBr } from '../../../../testing/locale';
 
 const relatorio: RelatorioAulasSemEvolucaoDTO = {
   periodo: { inicio: '2026-10-01', fim: '2026-11-30' },
-  filtros: { profissionalId: null, profissionalNome: null },
+  filtros: { profissionalId: null, profissionalNome: null, situacao: null },
   resumo: {
     totalAulas: 3,
+    totalConsideradas: 8,
+    comEvolucao: 5,
+    naoMarcadas: 2,
+    realizadasSemEvolucao: 1,
+    percentualEmDia: 62,
     porProfissional: [
-      { profissionalId: 5, profissionalNome: 'Camila', quantidade: 2 },
-      { profissionalId: null, profissionalNome: 'Sem profissional', quantidade: 1 }
+      {
+        profissionalId: 5,
+        profissionalNome: 'Camila',
+        quantidade: 2,
+        totalConsideradas: 7,
+        comEvolucao: 5,
+        naoMarcadas: 1,
+        realizadasSemEvolucao: 1,
+        percentualEmDia: 71
+      },
+      {
+        profissionalId: null,
+        profissionalNome: 'Sem profissional',
+        quantidade: 1,
+        totalConsideradas: 1,
+        comEvolucao: 0,
+        naoMarcadas: 1,
+        realizadasSemEvolucao: 0,
+        percentualEmDia: 0
+      }
     ]
   },
   aulas: [
@@ -31,7 +54,9 @@ const relatorio: RelatorioAulasSemEvolucaoDTO = {
       pacienteId: 7,
       pacienteNome: 'Ana Souza',
       profissionalId: 5,
-      profissionalNome: 'Camila'
+      profissionalNome: 'Camila',
+      situacao: 'REALIZADA_SEM_EVOLUCAO',
+      diasAtraso: 6
     },
     {
       aulaId: 12,
@@ -40,7 +65,9 @@ const relatorio: RelatorioAulasSemEvolucaoDTO = {
       pacienteId: 8,
       pacienteNome: 'Bruno Lima',
       profissionalId: null,
-      profissionalNome: null
+      profissionalNome: null,
+      situacao: 'NAO_MARCADA',
+      diasAtraso: 1
     },
     {
       aulaId: 13,
@@ -49,7 +76,9 @@ const relatorio: RelatorioAulasSemEvolucaoDTO = {
       pacienteId: 7,
       pacienteNome: 'Ana Souza',
       profissionalId: 5,
-      profissionalNome: 'Camila'
+      profissionalNome: 'Camila',
+      situacao: 'NAO_MARCADA',
+      diasAtraso: 0
     }
   ],
   geradoEm: '2026-11-25T10:00:00'
@@ -78,8 +107,13 @@ describe('AulasSemEvolucaoRelatorioComponent', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = (seletor: string) => normalizarEspacos(el().querySelector(seletor)?.textContent).trim();
-  const consultar = (valores: { inicio: string; fim: string; profissionalId?: number | null }) => {
-    component.form.setValue({ profissionalId: null, ...valores });
+  const consultar = (valores: {
+    inicio: string;
+    fim: string;
+    profissionalId?: number | null;
+    situacao?: SituacaoAulaSemEvolucao | null;
+  }) => {
+    component.form.setValue({ profissionalId: null, situacao: null, ...valores });
     component.consultar();
     fixture.detectChanges();
   };
@@ -114,8 +148,11 @@ describe('AulasSemEvolucaoRelatorioComponent', () => {
   it('should suggest the current month and query it without filters on open', () => {
     const { inicio, fim } = periodoDoMesAtual();
 
-    expect(component.form.value).toEqual({ inicio, fim, profissionalId: null });
-    expect(serviceSpy.relatorioAulasSemEvolucao).toHaveBeenCalledOnceWith(inicio, fim, { profissionalId: null });
+    expect(component.form.value).toEqual({ inicio, fim, profissionalId: null, situacao: null });
+    expect(serviceSpy.relatorioAulasSemEvolucao).toHaveBeenCalledOnceWith(inicio, fim, {
+      profissionalId: null,
+      situacao: null
+    });
   });
 
   it('should list the professionals in the filter and keep working when they fail to load', () => {
@@ -129,35 +166,41 @@ describe('AulasSemEvolucaoRelatorioComponent', () => {
     expect(el().querySelector('table')).toBeTruthy();
   });
 
-  it('should render the summary per professional, whose sum matches the table', () => {
-    expect(texto('[data-card="total"] strong')).toBe('3');
-    const grupos = Array.from(el().querySelectorAll('[data-card="profissional"]')).map(c => [
-      normalizarEspacos(c.querySelector('.label')?.textContent).trim(),
-      normalizarEspacos(c.querySelector('strong')?.textContent).trim()
-    ]);
-    expect(grupos).toEqual([['Camila', '2'], ['Sem profissional', '1']]);
-    expect(el().querySelector('[data-card="profissional"]:last-child')?.classList)
-      .toContain('summary-item--sem-profissional');
-
-    const soma = relatorio.resumo.porProfissional.reduce((total, g) => total + g.quantidade, 0);
-    expect(el().querySelectorAll('tbody tr').length).toBe(soma);
-    expect(texto('.linha-total')).toBe('Total (3)');
+  it('should show the totals of the API in the cards', () => {
+    expect(texto('[data-card="pendentes"] strong')).toBe('3');
+    expect(texto('[data-card="nao-marcadas"] strong')).toBe('2');
+    expect(texto('[data-card="realizadas"] strong')).toBe('1');
+    expect(texto('[data-card="em-dia"] strong')).toBe('5 de 8 (62%)');
   });
 
-  it('should show each class with date, time, patient and professional, with placeholders for missing data', () => {
-    const linhas = Array.from(el().querySelectorAll('tbody tr')).map(tr =>
-      Array.from(tr.querySelectorAll('td')).slice(0, 4).map(td => normalizarEspacos(td.textContent).trim())
+  it('should render the summary per professional in a table', () => {
+    const linhas = Array.from(el().querySelectorAll('.tabela-resumo tbody tr')).map(tr =>
+      Array.from(tr.querySelectorAll('td')).map(td => normalizarEspacos(td.textContent).trim())
     );
 
     expect(linhas).toEqual([
-      ['05/10/2026', '08:00', 'Ana Souza', 'Camila'],
-      ['06/10/2026', '—', 'Bruno Lima', 'Sem profissional'],
-      ['07/10/2026', '18:30', 'Ana Souza', 'Camila']
+      ['Camila', '7', '5', '1', '1', '71%'],
+      ['Sem profissional', '1', '0', '1', '0', '0%']
     ]);
+    expect(el().querySelector('.tabela-resumo tr:last-child td')?.classList).toContain('sem-profissional');
+    expect(component.percentual(null)).toBe('—');
+  });
+
+  it('should show each class with date, time, patient and professional, with placeholders for missing data', () => {
+    const linhas = Array.from(el().querySelectorAll('.tabela-aulas tbody tr')).map(tr =>
+      Array.from(tr.querySelectorAll('td')).slice(0, 6).map(td => normalizarEspacos(td.textContent).trim())
+    );
+
+    expect(linhas).toEqual([
+      ['05/10/2026', '08:00', 'Ana Souza', 'Camila', 'Realizada sem evolução', '6 dias'],
+      ['06/10/2026', '—', 'Bruno Lima', 'Sem profissional', 'Não marcada', '1 dia'],
+      ['07/10/2026', '18:30', 'Ana Souza', 'Camila', 'Não marcada', 'hoje']
+    ]);
+    expect(texto('.linha-total')).toBe('Total (3)');
   });
 
   it('should link "Registrar evolução" to the atendimento of the class of the row', () => {
-    const acoes = Array.from(el().querySelectorAll<HTMLAnchorElement>('tbody a.btn'));
+    const acoes = Array.from(el().querySelectorAll<HTMLAnchorElement>('tbody a.btn-outline'));
 
     expect(acoes.map(a => normalizarEspacos(a.textContent).trim())).toEqual([
       'Registrar evolução',
@@ -172,23 +215,75 @@ describe('AulasSemEvolucaoRelatorioComponent', () => {
     expect(acoes[0].getAttribute('aria-label')).toBe('Registrar evolução da aula de Ana Souza em 05/10/2026');
   });
 
+  it('should link "Ver na agenda" to the week of the class only for the unmarked ones', () => {
+    const links = Array.from(el().querySelectorAll<HTMLAnchorElement>('tbody a[href^="/agenda"]'));
+
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/agenda?data=2026-10-06', '/agenda?data=2026-10-07']);
+    expect(links[0].getAttribute('aria-label')).toBe('Ver na agenda a aula de Bruno Lima em 06/10/2026');
+  });
+
+  it('should send the status filter and keep the cards of the period', () => {
+    const opcoes = Array.from(el().querySelectorAll('#situacao option')).map(o => o.textContent?.trim());
+    expect(opcoes).toEqual(['Todas', 'Não marcada', 'Realizada sem evolução']);
+
+    serviceSpy.relatorioAulasSemEvolucao.and.returnValue(of({ ...relatorio, aulas: relatorio.aulas.slice(0, 1) }));
+    consultar({ inicio: '2026-10-01', fim: '2026-11-30', situacao: 'REALIZADA_SEM_EVOLUCAO' });
+
+    expect(serviceSpy.relatorioAulasSemEvolucao).toHaveBeenCalledWith('2026-10-01', '2026-11-30', {
+      profissionalId: null,
+      situacao: 'REALIZADA_SEM_EVOLUCAO'
+    });
+    expect(texto('[data-card="pendentes"] strong')).toBe('3');
+    expect(texto('.linha-total')).toBe('Total (1)');
+  });
+
   it('should send the professional filter', () => {
     consultar({ inicio: '2026-10-01', fim: '2026-11-30', profissionalId: 5 });
 
     expect(serviceSpy.relatorioAulasSemEvolucao).toHaveBeenCalledWith('2026-10-01', '2026-11-30', {
-      profissionalId: 5
+      profissionalId: 5,
+      situacao: null
     });
   });
 
-  it('should show an empty state, not an error, for a period without classes', () => {
-    serviceSpy.relatorioAulasSemEvolucao.and.returnValue(
-      of({ ...relatorio, resumo: { totalAulas: 0, porProfissional: [] }, aulas: [] })
-    );
-    consultar({ inicio: '2026-10-01', fim: '2026-11-30' });
+  describe('tabela vazia', () => {
+    const semLinhas = (resumo: Partial<RelatorioAulasSemEvolucaoDTO['resumo']>) => {
+      serviceSpy.relatorioAulasSemEvolucao.and.returnValue(
+        of({ ...relatorio, resumo: { ...relatorio.resumo, ...resumo }, aulas: [] })
+      );
+      consultar({ inicio: '2026-10-01', fim: '2026-11-30' });
+      expect(el().querySelector('.tabela-aulas')).toBeNull();
+      expect(el().querySelector('.alert-danger')).toBeNull();
+    };
 
-    expect(texto('.empty-state')).toBe('Nenhuma aula realizada sem evolução no período com os filtros informados.');
-    expect(el().querySelector('table')).toBeNull();
-    expect(el().querySelector('.alert-danger')).toBeNull();
+    it('should say everything is up to date when there were classes and none is pending', () => {
+      semLinhas({ totalAulas: 0, naoMarcadas: 0, realizadasSemEvolucao: 0, comEvolucao: 8, percentualEmDia: 100 });
+
+      expect(texto('.empty-state')).toBe('Todas as evoluções do período estão em dia.');
+      expect(texto('[data-card="em-dia"] strong')).toBe('8 de 8 (100%)');
+    });
+
+    it('should not claim it is up to date, nor show a percentage, without classes in the period', () => {
+      semLinhas({
+        totalAulas: 0,
+        totalConsideradas: 0,
+        comEvolucao: 0,
+        naoMarcadas: 0,
+        realizadasSemEvolucao: 0,
+        percentualEmDia: null,
+        porProfissional: []
+      });
+
+      expect(texto('.empty-state')).toBe('Nenhuma aula aconteceu no período com os filtros informados.');
+      expect(texto('[data-card="em-dia"] strong')).toBe('—');
+      expect(el().querySelector('.tabela-resumo')).toBeNull();
+    });
+
+    it('should not claim it is up to date when the status filter hid the pending classes', () => {
+      semLinhas({});
+
+      expect(texto('.empty-state')).toBe('Nenhuma aula com a situação escolhida, mas há pendências em outra situação.');
+    });
   });
 
   it('should block an inverted period and a period longer than the API limit', () => {
@@ -243,13 +338,14 @@ describe('AulasSemEvolucaoRelatorioComponent', () => {
       spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
         cliques.push(this.download);
       });
-      consultar({ inicio: '2026-10-01', fim: '2026-11-30', profissionalId: 5 });
+      consultar({ inicio: '2026-10-01', fim: '2026-11-30', profissionalId: 5, situacao: 'NAO_MARCADA' });
 
       component.exportar();
       fixture.detectChanges();
 
       expect(serviceSpy.exportarRelatorioAulasSemEvolucao).toHaveBeenCalledWith('2026-10-01', '2026-11-30', {
-        profissionalId: 5
+        profissionalId: 5,
+        situacao: 'NAO_MARCADA'
       });
       expect(botaoExportar().disabled).toBeTrue();
       expect(normalizarEspacos(botaoExportar().textContent).trim()).toBe('Gerando Excel...');
@@ -268,13 +364,14 @@ describe('AulasSemEvolucaoRelatorioComponent', () => {
       spyOn(window.URL, 'createObjectURL').and.returnValue('blob:relatorio');
       spyOn(window.URL, 'revokeObjectURL');
       spyOn(HTMLAnchorElement.prototype, 'click');
-      consultar({ inicio: '2026-10-01', fim: '2026-11-30', profissionalId: 5 });
-      component.form.patchValue({ profissionalId: null, inicio: '2026-09-01' });
+      consultar({ inicio: '2026-10-01', fim: '2026-11-30', profissionalId: 5, situacao: 'NAO_MARCADA' });
+      component.form.patchValue({ profissionalId: null, situacao: null, inicio: '2026-09-01' });
 
       component.exportar();
 
       expect(serviceSpy.exportarRelatorioAulasSemEvolucao).toHaveBeenCalledOnceWith('2026-10-01', '2026-11-30', {
-        profissionalId: 5
+        profissionalId: 5,
+        situacao: 'NAO_MARCADA'
       });
     });
 

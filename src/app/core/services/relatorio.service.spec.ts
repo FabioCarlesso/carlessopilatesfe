@@ -283,6 +283,23 @@ describe('RelatorioService', () => {
       semFiltro.flush({});
     });
 
+    it('should send situacao to the query and to the export, and skip it when null', () => {
+      service.relatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { situacao: 'NAO_MARCADA' }).subscribe();
+      const req = httpMock.expectOne(r => r.url === '/api/api/relatorios/aulas-sem-evolucao');
+      expect(req.request.params.get('situacao')).toBe('NAO_MARCADA');
+      req.flush({});
+
+      service.exportarRelatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { situacao: 'NAO_MARCADA' }).subscribe();
+      const exportacao = httpMock.expectOne(r => r.url === '/api/api/relatorios/aulas-sem-evolucao/xlsx');
+      expect(exportacao.request.params.get('situacao')).toBe('NAO_MARCADA');
+      exportacao.flush(new Blob());
+
+      service.relatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { situacao: null }).subscribe();
+      const semFiltro = httpMock.expectOne(r => r.url === '/api/api/relatorios/aulas-sem-evolucao');
+      expect(semFiltro.request.params.has('situacao')).toBeFalse();
+      semFiltro.flush({});
+    });
+
     it('should export the report as an xlsx blob through its own route, with the filters', () => {
       const blob = new Blob(['xlsx']);
       service.exportarRelatorioAulasSemEvolucao('2026-10-01', '2026-11-30', { profissionalId: 5 })

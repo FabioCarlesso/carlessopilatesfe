@@ -4,9 +4,9 @@
 </div>
 
 <p class="page-subtitle">
-  Aulas <strong>realizadas</strong> no período cujo paciente não tem, na mesma data, sessão com evolução registrada.
-  Use para completar o prontuário: <strong>Registrar evolução</strong> abre o atendimento da aula, já com paciente,
-  data, horário e profissional preenchidos.
+  Aulas que <strong>já aconteceram</strong> no período e ainda não têm evolução: as realizadas e as que ninguém marcou.
+  <strong>Registrar evolução</strong> abre o atendimento da aula, já preenchido, e a marca como realizada. Se o paciente
+  não veio, use <strong>Ver na agenda</strong> para marcar a ausência.
 </p>
 
 @if (erro) {
@@ -39,6 +39,16 @@
         <div class="field-hint">{{ erroProfissionais }}</div>
       }
     </div>
+
+    <div class="form-group">
+      <label for="situacao">Situação</label>
+      <select id="situacao" formControlName="situacao" class="form-control">
+        <option [ngValue]="null">Todas</option>
+        @for (situacao of situacoes; track situacao[0]) {
+          <option [ngValue]="situacao[0]">{{ situacao[1] }}</option>
+        }
+      </select>
+    </div>
   </div>
 
   @if (erroPeriodo) {
@@ -62,7 +72,7 @@
 @if (relatorio) {
   <section class="relatorio-resultado" aria-label="Resultado do relatório de aulas sem evolução">
     <p class="periodo-consultado">
-      Aulas realizadas de {{ relatorio.periodo.inicio | date:'dd/MM/yyyy' }}
+      Aulas de {{ relatorio.periodo.inicio | date:'dd/MM/yyyy' }}
       a {{ relatorio.periodo.fim | date:'dd/MM/yyyy' }}
       @if (relatorio.filtros.profissionalNome) {
         · {{ relatorio.filtros.profissionalNome }}
@@ -70,66 +80,141 @@
     </p>
 
     <div class="summary-grid">
-      <div class="summary-item summary-item--total" data-card="total">
-        <span class="label">Aulas sem evolução</span>
+      <div class="summary-item summary-item--total" data-card="pendentes">
+        <span class="label">Pendentes</span>
         <strong>{{ relatorio.resumo.totalAulas }}</strong>
+        <span class="detalhe">sem evolução</span>
       </div>
-      @for (grupo of relatorio.resumo.porProfissional; track grupo.profissionalId) {
-        <div class="summary-item" data-card="profissional"
-          [class.summary-item--sem-profissional]="grupo.profissionalId === null">
-          <span class="label">{{ grupo.profissionalNome }}</span>
-          <strong>{{ grupo.quantidade }}</strong>
-          <span class="detalhe">aula(s)</span>
-        </div>
-      }
+      <div class="summary-item" data-card="nao-marcadas">
+        <span class="label">Não marcadas</span>
+        <strong>{{ relatorio.resumo.naoMarcadas }}</strong>
+        <span class="detalhe">passaram sem registro</span>
+      </div>
+      <div class="summary-item" data-card="realizadas">
+        <span class="label">Realizadas sem evolução</span>
+        <strong>{{ relatorio.resumo.realizadasSemEvolucao }}</strong>
+      </div>
+      <div class="summary-item" data-card="em-dia">
+        <span class="label">Em dia</span>
+        @if (relatorio.resumo.percentualEmDia !== null) {
+          <strong>
+            {{ relatorio.resumo.comEvolucao }} de {{ relatorio.resumo.totalConsideradas }}
+            ({{ relatorio.resumo.percentualEmDia }}%)
+          </strong>
+        } @else {
+          <strong>—</strong>
+        }
+        <span class="detalhe">aulas com evolução</span>
+      </div>
     </div>
 
-    @if (semAulas) {
-      <div class="empty-state sem-aulas">
-        Nenhuma aula realizada sem evolução no período com os filtros informados.
-      </div>
-    } @else {
+    @if (relatorio.resumo.porProfissional.length > 0) {
+      <h2 class="secao-titulo">Por profissional</h2>
       <p class="table-scroll-hint">
         Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
       </p>
-      <div class="table-responsive" tabindex="0" role="region" aria-label="Aulas realizadas sem evolução">
-        <table class="table table-sticky-first-col">
+      <div class="table-responsive resumo-profissionais" tabindex="0" role="region" aria-label="Resumo por profissional">
+        <table class="table table-sticky-first-col tabela-resumo">
           <thead>
             <tr>
-              <th>Data</th>
-              <th>Horário</th>
-              <th>Paciente</th>
               <th>Profissional</th>
-              <th>Ações</th>
+              <th>Aulas</th>
+              <th>Com evolução</th>
+              <th>Não marcadas</th>
+              <th>Sem evolução</th>
+              <th>% em dia</th>
             </tr>
           </thead>
           <tbody>
-            @for (aula of relatorio.aulas; track aula.aulaId) {
+            @for (grupo of relatorio.resumo.porProfissional; track grupo.profissionalId) {
               <tr>
-                <td class="nowrap">{{ aula.data | date:'dd/MM/yyyy' }}</td>
-                <td>{{ horario(aula.horario) }}</td>
-                <td>
-                  <a [routerLink]="['/pacientes', aula.pacienteId]">{{ aula.pacienteNome }}</a>
-                </td>
-                <td [class.sem-profissional]="aula.profissionalId === null">
-                  {{ aula.profissionalNome ?? semProfissional }}
-                </td>
-                <td class="nowrap">
-                  <a class="btn btn-sm btn-outline" [routerLink]="['/aulas', aula.aulaId, 'atendimento']"
-                    [attr.aria-label]="'Registrar evolução da aula de ' + aula.pacienteNome + ' em ' + (aula.data | date:'dd/MM/yyyy')">
-                    Registrar evolução
-                  </a>
-                </td>
+                <td [class.sem-profissional]="grupo.profissionalId === null">{{ grupo.profissionalNome }}</td>
+                <td>{{ grupo.totalConsideradas }}</td>
+                <td>{{ grupo.comEvolucao }}</td>
+                <td>{{ grupo.naoMarcadas }}</td>
+                <td>{{ grupo.realizadasSemEvolucao }}</td>
+                <td>{{ percentual(grupo.percentualEmDia) }}</td>
               </tr>
             }
           </tbody>
-          <tfoot>
-            <tr class="linha-total">
-              <th scope="row" colspan="5">Total ({{ relatorio.resumo.totalAulas }})</th>
-            </tr>
-          </tfoot>
         </table>
       </div>
+    }
+
+    @switch (vazio) {
+      @case ('SEM_AULAS') {
+        <div class="empty-state sem-aulas">Nenhuma aula aconteceu no período com os filtros informados.</div>
+      }
+      @case ('EM_DIA') {
+        <div class="empty-state sem-aulas">Todas as evoluções do período estão em dia.</div>
+      }
+      @case ('FILTRO') {
+        <div class="empty-state sem-aulas">
+          Nenhuma aula com a situação escolhida, mas há pendências em outra situação.
+        </div>
+      }
+      @default {
+        <h2 class="secao-titulo">Aulas pendentes</h2>
+        <p class="table-scroll-hint">
+          Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+        </p>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Aulas sem evolução">
+          <table class="table table-sticky-first-col tabela-aulas">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Horário</th>
+                <th>Paciente</th>
+                <th>Profissional</th>
+                <th>Situação</th>
+                <th>Atraso</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (aula of relatorio.aulas; track aula.aulaId) {
+                <tr>
+                  <td class="nowrap">{{ aula.data | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ horario(aula.horario) }}</td>
+                  <td>
+                    <a [routerLink]="['/pacientes', aula.pacienteId]">{{ aula.pacienteNome }}</a>
+                  </td>
+                  <td [class.sem-profissional]="aula.profissionalId === null">
+                    {{ aula.profissionalNome ?? semProfissional }}
+                  </td>
+                  <td>
+                    <span class="badge"
+                      [class.badge--danger]="aula.situacao === 'NAO_MARCADA'"
+                      [class.badge--warning]="aula.situacao === 'REALIZADA_SEM_EVOLUCAO'">
+                      {{ situacaoLabel[aula.situacao] }}
+                    </span>
+                  </td>
+                  <td class="nowrap">{{ atraso(aula.diasAtraso) }}</td>
+                  <td>
+                    <div class="acoes">
+                      <a class="btn btn-sm btn-outline" [routerLink]="['/aulas', aula.aulaId, 'atendimento']"
+                        [attr.aria-label]="'Registrar evolução da aula de ' + aula.pacienteNome + ' em ' + (aula.data | date:'dd/MM/yyyy')">
+                        Registrar evolução
+                      </a>
+                      @if (aula.situacao === 'NAO_MARCADA') {
+                        <a class="btn btn-sm btn-secondary" routerLink="/agenda" [queryParams]="{ data: aula.data }"
+                          [attr.aria-label]="'Ver na agenda a aula de ' + aula.pacienteNome + ' em ' + (aula.data | date:'dd/MM/yyyy')">
+                          Ver na agenda
+                        </a>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr class="linha-total">
+                <th scope="row" colspan="7">Total ({{ relatorio.aulas.length }})</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
     }
   </section>
 }
