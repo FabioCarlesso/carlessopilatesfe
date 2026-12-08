@@ -16,6 +16,7 @@ export interface CamposEvolucao {
   cargasMolas: string | null;
   dorAntes: number | null;
   dorDepois: number | null;
+  relatosQueixasPaciente: string | null;
   respostaPaciente: string | null;
   intercorrencias: string | null;
   orientacoes: string | null;
@@ -31,6 +32,7 @@ export function criarFormularioEvolucao(fb: FormBuilder): FormGroup {
     cargasMolas: [''],
     dorAntes: [null, [Validators.min(0), Validators.max(10)]],
     dorDepois: [null, [Validators.min(0), Validators.max(10)]],
+    relatosQueixasPaciente: [''],
     respostaPaciente: [''],
     intercorrencias: [''],
     orientacoes: ['']
@@ -51,6 +53,7 @@ export function camposDoFormularioEvolucao(form: FormGroup): CamposEvolucao {
     cargasMolas: opt(valor.cargasMolas),
     dorAntes: dor(valor.dorAntes),
     dorDepois: dor(valor.dorDepois),
+    relatosQueixasPaciente: opt(valor.relatosQueixasPaciente),
     respostaPaciente: opt(valor.respostaPaciente),
     intercorrencias: opt(valor.intercorrencias),
     orientacoes: opt(valor.orientacoes),
@@ -66,6 +69,7 @@ export function preencherFormularioEvolucao(form: FormGroup, evolucao: EvolucaoS
     cargasMolas: evolucao.cargasMolas ?? '',
     dorAntes: evolucao.dorAntes,
     dorDepois: evolucao.dorDepois,
+    relatosQueixasPaciente: evolucao.relatosQueixasPaciente ?? '',
     respostaPaciente: evolucao.respostaPaciente ?? '',
     intercorrencias: evolucao.intercorrencias ?? '',
     orientacoes: evolucao.orientacoes ?? '',

@@ -58,6 +58,7 @@ const mockEvolucao: EvolucaoSessaoResponseDTO = {
   cargasMolas: 'Mola 3',
   dorAntes: 5,
   dorDepois: 2,
+  relatosQueixasPaciente: 'Dor lombar ao acordar.',
   respostaPaciente: 'Boa evolução clínica.',
   intercorrencias: null,
   orientacoes: 'Manter exercícios respiratórios.',
@@ -137,6 +138,7 @@ describe('PacienteEvolucaoSessaoComponent', () => {
       expect(component.form.get('cargasMolas')?.value).toBe('Mola 3');
       expect(component.form.get('dorAntes')?.value).toBe(5);
       expect(component.form.get('dorDepois')?.value).toBe(2);
+      expect(component.form.get('relatosQueixasPaciente')?.value).toBe('Dor lombar ao acordar.');
       expect(component.form.get('respostaPaciente')?.value).toBe('Boa evolução clínica.');
       expect(component.form.get('orientacoes')?.value).toBe('Manter exercícios respiratórios.');
       expect(component.form.get('observacoesFisioterapeuta')?.value)
@@ -224,6 +226,7 @@ describe('PacienteEvolucaoSessaoComponent', () => {
         cargasMolas: 'Mola 3',
         dorAntes: 5,
         dorDepois: 2,
+        relatosQueixasPaciente: 'Queixa de dor',
         respostaPaciente: 'Boa evolução',
         intercorrencias: 'Sem intercorrências',
         orientacoes: 'Manter exercícios',
@@ -241,6 +244,7 @@ describe('PacienteEvolucaoSessaoComponent', () => {
           cargasMolas: 'Mola 3',
           dorAntes: 5,
           dorDepois: 2,
+          relatosQueixasPaciente: 'Queixa de dor',
           respostaPaciente: 'Boa evolução',
           intercorrencias: 'Sem intercorrências',
           orientacoes: 'Manter exercícios',

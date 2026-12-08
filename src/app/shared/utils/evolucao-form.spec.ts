@@ -30,6 +30,7 @@ describe('evolucao-form', () => {
       dataHoraRegistro: '2026-11-18T08:50',
       exerciciosRealizados: '  Ponte ',
       cargasMolas: '   ',
+      relatosQueixasPaciente: ' Dor lombar ',
       dorAntes: '3',
       dorDepois: ''
     });
@@ -41,6 +42,7 @@ describe('evolucao-form', () => {
       cargasMolas: null,
       dorAntes: 3,
       dorDepois: null,
+      relatosQueixasPaciente: 'Dor lombar',
       respostaPaciente: null,
       intercorrencias: null,
       orientacoes: null,
@@ -57,6 +59,7 @@ describe('evolucao-form', () => {
       cargasMolas: null,
       dorAntes: 4,
       dorDepois: null,
+      relatosQueixasPaciente: 'Dor lombar',
       respostaPaciente: null,
       intercorrencias: null,
       orientacoes: 'Caminhar',
@@ -68,6 +71,8 @@ describe('evolucao-form', () => {
       exerciciosRealizados: 'Ponte',
       equipamentosUtilizados: '',
       dorAntes: 4,
+      relatosQueixasPaciente: 'Dor lombar',
+      respostaPaciente: '',
       orientacoes: 'Caminhar'
     }));
   });
