@@ -76,7 +76,7 @@ const pagamentos = [pagoAnoPassado, pagoSetembro, vencido, pacoteEmCurso, renova
 function nota(id: number, dataEmissao: string, competencia: string): NotaFiscalEmitidaResponseDTO {
   return {
     id, pacienteId: 10, nomePaciente: 'Ana Silva', competencia, numeroNota: String(100 + id), dataEmissao,
-    valor: 320, observacoes: null, dataCriacao: `${dataEmissao}T10:00:00`, dataAtualizacao: null
+    valor: 320, observacoes: null, linkArquivo: null, dataCriacao: `${dataEmissao}T10:00:00`, dataAtualizacao: null
   };
 }
 

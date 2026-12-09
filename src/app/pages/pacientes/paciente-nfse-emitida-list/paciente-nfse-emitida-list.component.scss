@@ -25,6 +25,8 @@
 
 .ultima-nota-valor {
   font-size: 0.95rem;
+  // O número da nota pode ser a chave de acesso de 50 dígitos, sem espaços.
+  overflow-wrap: anywhere;
 }
 
 .nfse-list {

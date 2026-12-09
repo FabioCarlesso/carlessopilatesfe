@@ -793,6 +793,10 @@ body.dialog-aberto {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
+  // Sem isso, um valor longo e sem espaços (a chave de acesso da NFS-e tem 50
+  // dígitos) estoura a coluna mínima de 200px e cobre a coluna vizinha.
+  min-width: 0;
+  overflow-wrap: anywhere;
 
   .label {
     font-size: var(--fs-micro);

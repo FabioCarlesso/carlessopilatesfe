@@ -16,6 +16,7 @@ const mockNota: NotaFiscalEmitidaResponseDTO = {
   dataEmissao: '2026-05-20',
   valor: 350,
   observacoes: 'Nota emitida no portal.',
+  linkArquivo: null,
   dataCriacao: '2026-05-20T09:00:00',
   dataAtualizacao: null
 };
