@@ -34,6 +34,7 @@ const mockNota: NotaFiscalEmitidaResponseDTO = {
   dataEmissao: '2026-05-20',
   valor: 350,
   observacoes: 'Nota emitida no portal.',
+  linkArquivo: null,
   dataCriacao: '2026-05-20T09:00:00',
   dataAtualizacao: null
 };
@@ -204,5 +205,51 @@ describe('PacienteNfseEmitidaListComponent', () => {
     const cta = el.querySelector('.empty-state__acoes a');
     expect(cta?.textContent?.trim()).toBe('Registrar NFSE');
     expect(cta?.getAttribute('href')).toBe('/pacientes/10/nfse-emitidas/nova');
+  });
+
+  describe('Abrir NFSE (issue #359)', () => {
+    const comLink: NotaFiscalEmitidaResponseDTO = { ...mockNota, linkArquivo: 'https://drive.example.com/nota-12345.pdf' };
+
+    function botoesAbrir(): HTMLAnchorElement[] {
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('.nfse-acoes a'))
+        .filter(a => a.textContent?.trim() === 'Abrir NFSE');
+    }
+
+    it('should open the file in a new tab when the nota has a link', async () => {
+      await setup([comLink]);
+
+      const [botao] = botoesAbrir();
+      expect(botao).toBeDefined();
+      expect(botao.getAttribute('href')).toBe('https://drive.example.com/nota-12345.pdf');
+      expect(botao.getAttribute('target')).toBe('_blank');
+      expect(botao.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+
+    it('should not show the button when the nota has no link', async () => {
+      await setup([mockNota]);
+      expect(botoesAbrir().length).toBe(0);
+    });
+
+    it('should show the button only on the notas that have a link', async () => {
+      await setup([comLink, mockNotaAntiga]);
+      expect(botoesAbrir().length).toBe(1);
+    });
+  });
+
+  it('should wrap a 50-digit nota number inside its own column', async () => {
+    const chave = '3'.repeat(50);
+    await setup([{ ...mockNota, numeroNota: chave }]);
+    const el = fixture.nativeElement as HTMLElement;
+    el.style.width = '400px';
+    document.body.appendChild(el);
+    try {
+      const item = Array.from(el.querySelectorAll<HTMLElement>('.detail-item'))
+        .find(i => i.querySelector('.label')?.textContent?.trim() === 'Número da nota')!;
+      expect(getComputedStyle(item).overflowWrap).toBe('anywhere');
+      expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth);
+      expect(getComputedStyle(el.querySelector('.ultima-nota-valor')!).overflowWrap).toBe('anywhere');
+    } finally {
+      document.body.removeChild(el);
+    }
   });
 });

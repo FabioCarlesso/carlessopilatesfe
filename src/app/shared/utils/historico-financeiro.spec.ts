@@ -31,7 +31,7 @@ function plano(parcial: Partial<PlanoResponseDTO>): PlanoResponseDTO {
 function nota(parcial: Partial<NotaFiscalEmitidaResponseDTO>): NotaFiscalEmitidaResponseDTO {
   return {
     id: 1, pacienteId: 10, nomePaciente: 'Ana', competencia: '09/2026', numeroNota: '1',
-    dataEmissao: '2026-10-05', valor: 300, observacoes: null, dataCriacao: '2026-10-05T10:00:00',
+    dataEmissao: '2026-10-05', valor: 300, observacoes: null, linkArquivo: null, dataCriacao: '2026-10-05T10:00:00',
     dataAtualizacao: null, ...parcial
   };
 }

@@ -14,6 +14,16 @@ import { extrairMensagemErro } from '../../../shared/utils/api-error';
 import { formatCompetencia } from '../../../shared/utils/competencia-mask';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 
+/** Mesmo limite da coluna `link_arquivo` na API. */
+export const LINK_ARQUIVO_MAX = 2048;
+/**
+ * Só `http://` ou `https://`: o link vai para o `href` de "Abrir NFSE", e
+ * esquemas como `javascript:` não podem chegar lá. A API valida o mesmo.
+ * Espaços nas pontas são tolerados porque o valor é aparado antes do envio, e
+ * só espaços equivale a vazio: remove o link.
+ */
+export const LINK_ARQUIVO_PATTERN = /^\s*(https?:\/\/\S+)?\s*$/i;
+
 @Component({
   selector: 'app-paciente-nfse-emitida-form',
   imports: [ReactiveFormsModule, RouterLink, BreadcrumbComponent, CarregandoComponent],
@@ -50,7 +60,8 @@ export class PacienteNfseEmitidaFormComponent implements OnInit {
       dataEmissao: ['', Validators.required],
       numeroNota: ['', Validators.maxLength(60)],
       valor: [null, Validators.min(0)],
-      observacoes: ['']
+      observacoes: [''],
+      linkArquivo: ['', [Validators.maxLength(LINK_ARQUIVO_MAX), Validators.pattern(LINK_ARQUIVO_PATTERN)]]
     });
 
     this.pacienteId = parseRouteNumberParam(this.route.snapshot.paramMap, 'pacienteId');
@@ -118,7 +129,8 @@ export class PacienteNfseEmitidaFormComponent implements OnInit {
       dataEmissao: nota.dataEmissao,
       numeroNota: nota.numeroNota ?? '',
       valor: nota.valor ?? null,
-      observacoes: nota.observacoes ?? ''
+      observacoes: nota.observacoes ?? '',
+      linkArquivo: nota.linkArquivo ?? ''
     });
   }
 
@@ -161,7 +173,8 @@ export class PacienteNfseEmitidaFormComponent implements OnInit {
       dataEmissao: valor.dataEmissao,
       numeroNota: opt(valor.numeroNota),
       valor: numero != null && Number.isFinite(numero) ? numero : null,
-      observacoes: opt(valor.observacoes)
+      observacoes: opt(valor.observacoes),
+      linkArquivo: opt(valor.linkArquivo)
     };
 
     this.nfseEmitidaService.salvar(dto)

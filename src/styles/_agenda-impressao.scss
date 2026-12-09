@@ -21,41 +21,88 @@
     display: none !important;
   }
 
+  /* Issue #358: cores por fisio, cabeçalho na cor da marca e linhas alternadas.
+     As variáveis `--imp-*` da cor da fisio chegam por `[style]` em cada evento e
+     item da legenda, sempre com os tons do tema claro; os valores daqui são o
+     neutro de quem não tem cor. `print-color-adjust: exact` imprime os fundos
+     sem a pessoa marcar "Gráficos de segundo plano". Tamanhos em `pt` porque a
+     folha é papel; o menor é 7pt. */
   .agenda-impressao {
+    --imp-fundo: #ffffff;
+    --imp-texto: #141f2d;
+    --imp-destaque: #8a96a0;
+    --imp-zebra: #f6f4f0;
+    --imp-margem: 8mm;
+
     display: block;
     color: var(--c-tempestade);
     background-color: var(--c-branco);
-    font-size: var(--fs-caption);
-    line-height: var(--lh-normal);
+    font-size: 7.5pt;
+    line-height: 1.25;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Margem dentro da folha: `thead`/`tfoot` espaçadores, repetidos em cada
+     página, e o padding lateral da célula. Ver o comentário do template. */
+  .impressao-folha {
+    width: 100%;
+    border-collapse: collapse;
+
+    > thead {
+      display: table-header-group;
+    }
+
+    > tfoot {
+      display: table-footer-group;
+    }
+
+    > thead > tr > td,
+    > tfoot > tr > td,
+    > tbody > tr > td {
+      padding: 0;
+      border: 0;
+    }
+  }
+
+  .impressao-margem {
+    height: var(--imp-margem);
+  }
+
+  .impressao-folha > tbody > tr > .impressao-conteudo {
+    padding: 0 var(--imp-margem);
   }
 
   .impressao-cabecalho {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
-    gap: var(--sp-4);
-    padding-bottom: var(--sp-2);
-    margin-bottom: var(--sp-3);
-    border-bottom: 1px solid var(--c-tempestade);
+    gap: 4mm;
+    padding-bottom: 1.5mm;
+    margin-bottom: 1.5mm;
+    border-bottom: 1.5pt solid var(--c-horizonte);
   }
 
   .impressao-estudio {
-    font-size: var(--fs-micro);
+    font-size: 7pt;
     letter-spacing: var(--ls-caps);
     text-transform: uppercase;
-    color: var(--c-grafite);
+    color: var(--c-horizonte);
+    font-weight: 600;
   }
 
   .impressao-titulo {
-    font-size: var(--fs-h3);
+    font-size: 12pt;
     font-weight: 600;
+    color: var(--c-horizonte);
   }
 
   .impressao-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--sp-1) var(--sp-4);
-    font-size: var(--fs-micro);
+    justify-content: flex-end;
+    gap: 0.5mm 4mm;
+    font-size: 7pt;
 
     dt {
       display: inline;
@@ -72,6 +119,32 @@
     }
   }
 
+  .impressao-legenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1mm 3mm;
+    margin: 0 0 1.5mm;
+    padding: 0;
+    list-style: none;
+    font-size: 7pt;
+  }
+
+  .impressao-legenda-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 1mm;
+    padding: 0.3mm 1.5mm 0.3mm 1mm;
+    border-left: 2.5pt solid var(--imp-destaque);
+    background-color: var(--imp-fundo);
+  }
+
+  /* Sigla da fisio: identifica a aula também em preto e branco. */
+  .impressao-sigla {
+    font-weight: 700;
+    color: var(--imp-destaque);
+    white-space: nowrap;
+  }
+
   .impressao-grade,
   .impressao-lista {
     width: 100%;
@@ -80,43 +153,101 @@
 
     th,
     td {
-      border: 1px solid var(--c-linha);
-      padding: var(--sp-1);
+      border: 0.5pt solid var(--c-linha);
+      padding: 0.6mm 0.8mm;
       text-align: left;
       vertical-align: top;
     }
 
+    /* Cabeçalho na cor da marca, repetido no topo de cada página. */
+    thead {
+      display: table-header-group;
+    }
+
     thead th {
-      background-color: var(--c-linha-suave);
+      background-color: var(--c-horizonte);
+      border-color: var(--c-horizonte);
+      color: var(--c-branco);
       font-weight: 600;
     }
 
-    /* Uma linha de horário não se parte entre duas folhas. */
-    tr {
-      break-inside: avoid;
+    tbody tr:nth-child(even) {
+      background-color: var(--imp-zebra);
     }
   }
 
   .impressao-coluna-hora {
-    width: 56px;
+    width: 13mm;
     white-space: nowrap;
     font-weight: 600;
   }
 
-  .impressao-evento + .impressao-evento {
-    margin-top: var(--sp-1);
-    padding-top: var(--sp-1);
-    border-top: 1px dotted var(--c-linha);
+  /* Um aluno não se parte entre duas páginas; a linha do horário pode, para a
+     semana cheia não deixar meia página em branco. */
+  .impressao-grade .impressao-evento {
+    break-inside: avoid;
+    padding: 0.3mm 0.6mm;
+    border-left: 2pt solid var(--imp-destaque);
+    background-color: var(--imp-fundo);
+
+    + .impressao-evento {
+      margin-top: 0.5mm;
+    }
+  }
+
+  .impressao-linha {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8mm;
   }
 
   .impressao-paciente {
-    display: block;
     font-weight: 600;
+    min-width: 0;
+  }
+
+  /* Pacote ("2/8") alinhado à direita da linha do aluno. O seletor é mais
+     específico que o `.agenda-impressao .impressao-posicao` das marcas de
+     confirmação, que põe uma margem fixa. */
+  .impressao-grade .impressao-linha .impressao-posicao {
+    margin-left: auto;
+    padding-left: 0.8mm;
+    white-space: nowrap;
+    color: var(--c-grafite);
   }
 
   .impressao-detalhe {
-    display: block;
     color: var(--c-grafite);
+  }
+
+  /* Na grade, os detalhes seguem em linha, separados por ponto, para cada aluno
+     gastar o mínimo de altura. */
+  .impressao-grade .impressao-detalhe {
+    display: inline;
+
+    + .impressao-detalhe::before {
+      content: ' · ';
+    }
+  }
+
+  .impressao-lista {
+    .impressao-detalhe {
+      display: block;
+    }
+
+    .impressao-posicao {
+      margin-left: 0.8mm;
+    }
+
+    /* `tbody tr` para vencer as linhas alternadas: na lista a cor é a da fisio. */
+    tbody tr.impressao-evento {
+      break-inside: avoid;
+      background-color: var(--imp-fundo);
+
+      > td:first-child {
+        border-left: 2.5pt solid var(--imp-destaque);
+      }
+    }
   }
 
   /* Cancelado continua na folha (o filtro de situação é de quem imprime), mas
@@ -137,11 +268,11 @@
   .impressao-bloqueio {
     display: block;
     font-weight: 400;
-    color: var(--c-grafite);
   }
 
   p.impressao-bloqueio {
-    margin-bottom: var(--sp-2);
+    margin-bottom: 1.5mm;
+    color: var(--c-grafite);
   }
 
   .impressao-vazio {

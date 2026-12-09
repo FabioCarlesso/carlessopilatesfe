@@ -61,6 +61,10 @@
             <span class="nfse-competencia">Competência {{ nota.competencia }}</span>
           </div>
           <div class="nfse-acoes">
+            @if (nota.linkArquivo) {
+              <a [href]="nota.linkArquivo" target="_blank" rel="noopener noreferrer"
+                class="btn btn-outline btn-sm" [attr.aria-label]="'Abrir NFSE de ' + nota.competencia + ' em nova aba'">Abrir NFSE</a>
+            }
             <a [routerLink]="['/pacientes', pacienteId, 'nfse-emitidas', nota.id, 'editar']"
             class="btn btn-secondary btn-sm">Editar</a>
           </div>

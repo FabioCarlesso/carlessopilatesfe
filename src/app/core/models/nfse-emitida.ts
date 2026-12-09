@@ -5,6 +5,7 @@ export interface NotaFiscalEmitidaRequestDTO {
   numeroNota?: string | null;
   valor?: number | null;
   observacoes?: string | null;
+  linkArquivo?: string | null;
 }
 
 export interface NotaFiscalEmitidaResponseDTO {
@@ -16,6 +17,7 @@ export interface NotaFiscalEmitidaResponseDTO {
   dataEmissao: string;
   valor: number | null;
   observacoes: string | null;
+  linkArquivo: string | null;
   dataCriacao: string;
   dataAtualizacao: string | null;
 }

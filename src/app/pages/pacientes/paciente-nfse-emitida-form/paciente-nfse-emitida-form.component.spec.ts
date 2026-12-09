@@ -34,6 +34,7 @@ const mockNota: NotaFiscalEmitidaResponseDTO = {
   dataEmissao: '2026-05-20',
   valor: 350,
   observacoes: null,
+  linkArquivo: 'https://drive.example.com/nota-12345.pdf',
   dataCriacao: '2026-05-20T09:00:00',
   dataAtualizacao: null
 };
@@ -107,6 +108,7 @@ describe('PacienteNfseEmitidaFormComponent', () => {
     expect(component.form.value.dataEmissao).toBe('2026-05-20');
     expect(component.form.value.numeroNota).toBe('12345');
     expect(component.form.value.valor).toBe(350);
+    expect(component.form.value.linkArquivo).toBe('https://drive.example.com/nota-12345.pdf');
     expect(component.parametroInvalido).toBeFalse();
   });
 
@@ -178,7 +180,8 @@ describe('PacienteNfseEmitidaFormComponent', () => {
       dataEmissao: '2026-05-20',
       numeroNota: '12345',
       valor: 350,
-      observacoes: null
+      observacoes: null,
+      linkArquivo: null
     });
     expect(router.navigate).toHaveBeenCalledWith(['/pacientes', 10, 'nfse-emitidas']);
   });
@@ -220,5 +223,72 @@ describe('PacienteNfseEmitidaFormComponent', () => {
 
     expect(component.erro).toBe('Já existe NFSE para a competência.');
     expect(component.salvando).toBeFalse();
+  });
+
+  describe('link do arquivo (issue #359)', () => {
+    function link() {
+      return component.form.get('linkArquivo')!;
+    }
+
+    it('should accept http and https links', async () => {
+      await setup();
+      for (const url of ['https://drive.example.com/x', 'http://exemplo.com/nota.pdf', '  HTTPS://EXEMPLO.COM/A  ']) {
+        link().setValue(url);
+        expect(link().valid).withContext(url).toBeTrue();
+      }
+    });
+
+    it('should reject other schemes, loose text and links over 2048 characters', async () => {
+      await setup();
+      for (const url of ['javascript:alert(1)', 'ftp://exemplo.com/a', 'drive.google.com/x', 'https://', 'https://a b']) {
+        link().setValue(url);
+        expect(link().hasError('pattern')).withContext(url).toBeTrue();
+      }
+      link().setValue('https://exemplo.com/' + 'a'.repeat(2029));
+      expect(link().hasError('maxlength')).toBeTrue();
+      link().setValue('https://exemplo.com/' + 'a'.repeat(2028));
+      expect(link().valid).toBeTrue();
+    });
+
+    it('should show the field message and block saving on an invalid link', async () => {
+      await setup();
+      component.form.patchValue({ competencia: '05/2026', dataEmissao: '2026-05-20', linkArquivo: 'javascript:alert(1)' });
+
+      component.salvar();
+      fixture.detectChanges();
+
+      expect(nfseEmitidaServiceSpy.salvar).not.toHaveBeenCalled();
+      const erro = (fixture.nativeElement as HTMLElement).querySelector('#linkArquivoError');
+      expect(erro?.textContent?.trim()).toBe('Informe um link que comece com http:// ou https://.');
+    });
+
+    it('should send the trimmed link', async () => {
+      await setup();
+      component.form.patchValue({ competencia: '05/2026', dataEmissao: '2026-05-20', linkArquivo: '  https://exemplo.com/a  ' });
+
+      component.salvar();
+
+      expect(nfseEmitidaServiceSpy.salvar.calls.mostRecent().args[0].linkArquivo).toBe('https://exemplo.com/a');
+    });
+
+    it('should keep the existing link when another field is edited', async () => {
+      await setup({ pacienteId: '10', id: '1' }, [mockNota]);
+      component.form.patchValue({ observacoes: 'Reenviada ao paciente.' });
+
+      component.salvar();
+
+      const dto = nfseEmitidaServiceSpy.salvar.calls.mostRecent().args[0];
+      expect(dto.linkArquivo).toBe('https://drive.example.com/nota-12345.pdf');
+      expect(dto.observacoes).toBe('Reenviada ao paciente.');
+    });
+
+    it('should send null to remove the link', async () => {
+      await setup({ pacienteId: '10', id: '1' }, [mockNota]);
+      link().setValue('   ');
+
+      component.salvar();
+
+      expect(nfseEmitidaServiceSpy.salvar.calls.mostRecent().args[0].linkArquivo).toBeNull();
+    });
   });
 });

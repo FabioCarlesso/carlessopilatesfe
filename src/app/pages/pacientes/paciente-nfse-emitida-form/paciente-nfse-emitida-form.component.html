@@ -81,6 +81,23 @@
       </div>
     </div>
     <div class="form-group">
+      <label for="linkArquivo">Link do arquivo</label>
+      <input id="linkArquivo" type="url" inputmode="url" formControlName="linkArquivo" class="form-control"
+        placeholder="https://" maxlength="2048" autocomplete="off"
+        aria-describedby="linkArquivoAjuda linkArquivoError"
+        [class.is-invalid]="campo('linkArquivo')?.invalid && campo('linkArquivo')?.touched" />
+      <p id="linkArquivoAjuda" class="field-hint">Endereço do arquivo da nota no Drive, Dropbox ou outro serviço.</p>
+      @if (campo('linkArquivo')?.touched && campo('linkArquivo')?.invalid) {
+        <div id="linkArquivoError" class="invalid-feedback">
+          @if (campo('linkArquivo')?.hasError('maxlength')) {
+            O link deve ter no máximo 2048 caracteres.
+          } @else {
+            Informe um link que comece com http:// ou https://.
+          }
+        </div>
+      }
+    </div>
+    <div class="form-group">
       <label for="observacoes">Observações</label>
       <textarea id="observacoes" formControlName="observacoes" class="form-control" rows="3"></textarea>
     </div>

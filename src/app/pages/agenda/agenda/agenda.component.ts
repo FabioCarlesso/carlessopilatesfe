@@ -75,6 +75,7 @@ import {
   mapearEventosComPaciente,
   montarGrade,
   navegarPeriodo,
+  paraData,
   temDetalhesAula
 } from '../../../shared/utils/calendario';
 import {
@@ -92,12 +93,23 @@ import {
   SITUACAO_ATENDIMENTO_MARCA
 } from '../../../shared/utils/atendimento';
 import {
+  colunasDaImpressao,
   formatarGeradoEm,
   LinhaImpressao,
   montarLinhasDaSemana,
+  nomeDoArquivoDaImpressao,
+  nomeParaFolha,
   ordenarEventosDoDia,
-  regraDePagina
+  regraDePagina,
+  siglasDosProfissionais
 } from '../../../shared/utils/agenda-impressao';
+import {
+  corDoProfissional,
+  CorProfissional,
+  mapaDeCores,
+  nomesCurtosDosProfissionais,
+  ROTULO_SEM_PROFISSIONAL
+} from '../../../shared/utils/agenda-recepcao';
 
 /**
  * Classe do `body` enquanto a agenda está aberta: é ela que, no `@media print`
@@ -108,6 +120,14 @@ import {
 export const CLASSE_BODY_IMPRIMIVEL = 'agenda-imprimivel';
 /** `id` do `<style>` com a regra `@page` da vista atual. */
 export const ID_ESTILO_PAGINA = 'agenda-impressao-pagina';
+
+/** Fisio na legenda da folha impressa (issue #358). */
+export interface LegendaImpressao {
+  profissionalId: number | null;
+  sigla: string;
+  nome: string;
+  estilo: Record<string, string>;
+}
 
 /**
  * Visões da agenda do estúdio. O calendário do paciente também oferece a
@@ -260,8 +280,20 @@ export class AgendaComponent implements OnInit, OnDestroy {
    */
   linhasImpressao: LinhaImpressao[] = [];
   diasImpressao: CalendarioDia[] = [];
-  /** Data e hora do cabeçalho da folha; renovada a cada clique em **Imprimir**. */
+  /** Data e hora do cabeçalho da folha; renovada a cada impressão, pelo botão ou pelo Ctrl+P. */
   geradoEm = formatarGeradoEm();
+  /**
+   * Fisios que aparecem na folha, com sigla e cor (issue #358). A cor é a mesma
+   * da Recepção, sempre nos tons do tema claro: a folha é branca mesmo com o
+   * tema escuro.
+   */
+  legendaImpressao: LegendaImpressao[] = [];
+  private siglasImpressao = new Map<number | null, string>();
+  private estilosImpressao = new Map<number | null, Record<string, string>>();
+  /** Título da aba antes da impressão, devolvido no `afterprint`. */
+  private tituloAntesDaImpressao: string | null = null;
+  private readonly aoIniciarImpressao = () => this.prepararTituloDaImpressao();
+  private readonly aoTerminarImpressao = () => this.restaurarTitulo();
 
   private readonly documento = inject(DOCUMENT);
   private readonly route = inject(ActivatedRoute);
@@ -392,6 +424,9 @@ export class AgendaComponent implements OnInit, OnDestroy {
     this.estiloPagina.id = ID_ESTILO_PAGINA;
     this.estiloPagina.textContent = regraDePagina(this.periodo);
     this.documento.head.appendChild(this.estiloPagina);
+    // `beforeprint`/`afterprint` cobrem o botão e o Ctrl+P (issue #358).
+    this.documento.defaultView?.addEventListener('beforeprint', this.aoIniciarImpressao);
+    this.documento.defaultView?.addEventListener('afterprint', this.aoTerminarImpressao);
 
     this.aplicarFiltroDoProfissionalLogado();
     this.carregarProfissionais();
@@ -438,6 +473,9 @@ export class AgendaComponent implements OnInit, OnDestroy {
     this.documento.body.classList.remove(CLASSE_BODY_IMPRIMIVEL);
     this.estiloPagina?.remove();
     this.estiloPagina = null;
+    this.documento.defaultView?.removeEventListener('beforeprint', this.aoIniciarImpressao);
+    this.documento.defaultView?.removeEventListener('afterprint', this.aoTerminarImpressao);
+    this.restaurarTitulo();
   }
 
   /**
@@ -451,6 +489,39 @@ export class AgendaComponent implements OnInit, OnDestroy {
     this.geradoEm = formatarGeradoEm();
     this.cdr.detectChanges();
     this.documento.defaultView?.print();
+  }
+
+  /**
+   * Nome que o Chrome sugere para o PDF (issue #358): ele usa o título do
+   * documento, então o título vira o período durante a impressão. Também renova
+   * a hora do cabeçalho, para o Ctrl+P sair igual ao botão.
+   */
+  get nomeDoArquivo(): string {
+    const doPeriodo = this.grade.dias.filter(dia => dia.doPeriodo);
+    const inicio = doPeriodo[0]?.dia ?? this.referencia;
+    const fim = doPeriodo[doPeriodo.length - 1]?.dia ?? this.referencia;
+    let profissional: string | null = null;
+    if (this.filtro.profissionalId !== 'todos') {
+      const id = this.filtro.profissionalId;
+      const curtos = nomesCurtosDosProfissionais(
+        this.profissionais.map(p => ({ profissionalId: p.id, profissional: p.nome }))
+      );
+      profissional = curtos.get(id) ?? this.profissionais.find(p => p.id === id)?.nome ?? null;
+    }
+    return nomeDoArquivoDaImpressao(inicio, fim, profissional);
+  }
+
+  private prepararTituloDaImpressao(): void {
+    if (this.tituloAntesDaImpressao === null) this.tituloAntesDaImpressao = this.documento.title;
+    this.documento.title = this.nomeDoArquivo;
+    this.geradoEm = formatarGeradoEm();
+    this.cdr.detectChanges();
+  }
+
+  private restaurarTitulo(): void {
+    if (this.tituloAntesDaImpressao === null) return;
+    this.documento.title = this.tituloAntesDaImpressao;
+    this.tituloAntesDaImpressao = null;
   }
 
   /** Nome do profissional filtrado, para o cabeçalho da folha. */
@@ -487,6 +558,8 @@ export class AgendaComponent implements OnInit, OnDestroy {
       .subscribe({
       next: page => {
         this.profissionais = page.content;
+        // As cores e as siglas da folha dependem da lista (issue #358).
+        this.montarFolha();
         this.cdr.markForCheck();
       },
       error: () => {
@@ -577,10 +650,70 @@ export class AgendaComponent implements OnInit, OnDestroy {
   private atualizarGrade(): void {
     this.grade = montarGrade(this.periodo, this.referencia, this.eventosFiltrados(), this.hoje);
     this.bloqueiosPorDia = agruparBloqueiosPorDia(this.bloqueiosVisiveis(), this.grade.dias.map(dia => dia.dia));
-    this.diasImpressao = this.grade.dias.filter(dia => dia.doPeriodo);
-    this.linhasImpressao = this.periodo === 'semanal' ? montarLinhasDaSemana(this.diasImpressao) : [];
+    this.montarFolha();
     if (this.estiloPagina) this.estiloPagina.textContent = regraDePagina(this.periodo);
     this.cdr.markForCheck();
+  }
+
+  /**
+   * Folha impressa: colunas (sem o domingo vazio), linhas, legenda, siglas e
+   * cores. Sai da mesma grade da tela, então não diverge dela.
+   */
+  private montarFolha(): void {
+    this.diasImpressao = this.periodo === 'semanal'
+      ? colunasDaImpressao(this.grade.dias, dia => this.bloqueiosDoDia(dia).length > 0)
+      : this.grade.dias.filter(dia => dia.doPeriodo);
+    this.linhasImpressao = this.periodo === 'semanal' ? montarLinhasDaSemana(this.diasImpressao) : [];
+
+    const nomes = new Map<number | null, string>();
+    for (const dia of this.diasImpressao) {
+      for (const evento of dia.eventos) {
+        if (nomes.has(evento.profissionalId)) continue;
+        const cadastro = this.profissionais.find(p => p.id === evento.profissionalId)?.nome;
+        nomes.set(
+          evento.profissionalId,
+          evento.profissionalId === null ? ROTULO_SEM_PROFISSIONAL : cadastro ?? evento.profissional ?? `Profissional ${evento.profissionalId}`
+        );
+      }
+    }
+    const presentes = [...nomes.keys()].sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b));
+    this.siglasImpressao = siglasDosProfissionais(presentes.map(id => ({ profissionalId: id, profissional: nomes.get(id) as string })));
+    const cores = mapaDeCores(this.profissionais);
+    this.estilosImpressao = new Map(presentes.map(id => [id, this.estiloDaCorImpressa(corDoProfissional(id, cores))]));
+    this.legendaImpressao = presentes.map(id => ({
+      profissionalId: id,
+      sigla: this.siglasImpressao.get(id) as string,
+      nome: nomeParaFolha(nomes.get(id)),
+      estilo: this.estilosImpressao.get(id) as Record<string, string>
+    }));
+  }
+
+  private estiloDaCorImpressa(cor: CorProfissional): Record<string, string> {
+    return {
+      '--imp-fundo': cor.claro.fundo,
+      '--imp-texto': cor.claro.texto,
+      '--imp-destaque': cor.claro.destaque
+    };
+  }
+
+  /** Sigla do fisio do evento na folha. */
+  siglaNaFolha(evento: CalendarioEvento): string {
+    return this.siglasImpressao.get(evento.profissionalId) ?? '';
+  }
+
+  /** Cor do fisio do evento na folha, nos tons do tema claro. */
+  estiloNaFolha(evento: CalendarioEvento): Record<string, string> | null {
+    return this.estilosImpressao.get(evento.profissionalId) ?? null;
+  }
+
+  /** "Seg 07": o rótulo sai da data, porque a coluna do domingo pode ir para o fim ou sumir. */
+  cabecalhoDoDiaImpresso(dia: CalendarioDia): string {
+    return `${DIAS_SEMANA_ABREVIADO[paraData(dia.dia).getDay()]} ${String(dia.numero).padStart(2, '0')}`;
+  }
+
+  /** "MARIA DA SILVA" vira "Maria da Silva" só na folha. */
+  nomeNaFolha(nome: string | null | undefined): string {
+    return nomeParaFolha(nome);
   }
 
   /** Recorte no cliente sobre o que o período trouxe. */
