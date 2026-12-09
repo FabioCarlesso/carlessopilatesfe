@@ -541,6 +541,14 @@ componente: é por isso que o `@media print` a encontra. -->
   exibida e o leitor de tela já tem a grade e a lista. -->
   <section class="agenda-impressao" [class.impressao-semana]="periodo === 'semanal'"
     [class.impressao-dia]="periodo === 'diaria'" aria-hidden="true">
+    <!-- Margem da folha (issue #358): o `@page` tem margem zero, e o `thead` e o
+    `tfoot` desta tabela, que o navegador repete em cada página, fazem o espaço
+    de cima e de baixo; o de lado é o padding da célula. Assim a margem vale em
+    todas as páginas e em qualquer opção de margem do diálogo do Chrome. -->
+    <table class="impressao-folha" role="presentation">
+      <thead><tr><td><div class="impressao-margem"></div></td></tr></thead>
+      <tfoot><tr><td><div class="impressao-margem"></div></td></tr></tfoot>
+      <tbody><tr><td class="impressao-conteudo">
     <header class="impressao-cabecalho">
       <div>
         <p class="impressao-estudio">Carlesso Pilates</p>
@@ -554,16 +562,25 @@ componente: é por isso que o `@media print` a encontra. -->
         <div><dt>Gerado em</dt><dd>{{ geradoEm }}</dd></div>
       </dl>
     </header>
+    @if (legendaImpressao.length > 0) {
+      <ul class="impressao-legenda">
+        @for (item of legendaImpressao; track item.profissionalId) {
+          <li class="impressao-legenda-item" [style]="item.estilo">
+            <span class="impressao-sigla">{{ item.sigla }}</span> {{ item.nome }}
+          </li>
+        }
+      </ul>
+    }
 
     @if (periodo === 'semanal') {
       @if (linhasImpressao.length > 0) {
-        <table class="impressao-grade">
+        <table class="impressao-grade" [style.--imp-dias]="diasImpressao.length">
           <thead>
             <tr>
               <th class="impressao-coluna-hora">Horário</th>
               @for (dia of diasImpressao; track dia.dia) {
                 <th>
-                  {{ diasSemana[$index].abreviado }} {{ dia.numero }}
+                  {{ cabecalhoDoDiaImpresso(dia) }}
                   @if (marcaBloqueio(dia)) {
                     <span class="impressao-bloqueio">{{ marcaBloqueio(dia) }}</span>
                   }
@@ -578,13 +595,17 @@ componente: é por isso que o `@media print` a encontra. -->
                 @for (celula of linha.celulas; track $index) {
                   <td>
                     @for (evento of celula; track evento.chave) {
-                      <div class="impressao-evento" [class.impressao-cancelado]="evento.status === 'CANCELADA'"
+                      <div class="impressao-evento" [style]="estiloNaFolha(evento)"
+                        [class.impressao-cancelado]="evento.status === 'CANCELADA'"
                         [class.impressao-nao-vem]="evento.confirmacao === 'NAO_VEM'">
-                        <span class="impressao-paciente">
-                          @if (evento.confirmacao === 'CONFIRMADA') {
-                            <span class="impressao-confirmada">✓</span>
-                          }
-                          {{ evento.paciente }}
+                        <span class="impressao-linha">
+                          <span class="impressao-sigla">{{ siglaNaFolha(evento) }}</span>
+                          <span class="impressao-paciente">
+                            @if (evento.confirmacao === 'CONFIRMADA') {
+                              <span class="impressao-confirmada">✓</span>
+                            }
+                            {{ nomeNaFolha(evento.paciente) }}
+                          </span>
                           @if (evento.posicaoPacote) {
                             <span class="impressao-posicao">{{ evento.posicaoPacote }}</span>
                           }
@@ -606,9 +627,6 @@ componente: é por isso que o `@media print` a encontra. -->
                         }
                         @if (evento.reservada) {
                           <span class="impressao-detalhe impressao-reservada">Reservada</span>
-                        }
-                        @if (filtro.profissionalId === 'todos' && evento.profissional) {
-                          <span class="impressao-detalhe">{{ evento.profissional }}</span>
                         }
                         @if (evento.status === 'CANCELADA') {
                           <span class="impressao-detalhe">{{ evento.statusLabel }}</span>
@@ -641,14 +659,15 @@ componente: é por isso que o `@media print` a encontra. -->
             </thead>
             <tbody>
               @for (evento of eventosDoDiaImpresso(dia); track evento.chave) {
-                <tr [class.impressao-cancelado]="evento.status === 'CANCELADA'"
+                <tr class="impressao-evento" [style]="estiloNaFolha(evento)"
+                  [class.impressao-cancelado]="evento.status === 'CANCELADA'"
                   [class.impressao-nao-vem]="evento.confirmacao === 'NAO_VEM'">
                   <td class="impressao-coluna-hora">{{ evento.horario || 'Sem horário' }}</td>
                   <td>
                     @if (evento.confirmacao === 'CONFIRMADA') {
                       <span class="impressao-confirmada">✓</span>
                     }
-                    <span class="impressao-paciente">{{ evento.paciente }}</span>
+                    <span class="impressao-paciente">{{ nomeNaFolha(evento.paciente) }}</span>
                     @if (evento.posicaoPacote) {
                       <span class="impressao-posicao">{{ evento.posicaoPacote }}</span>
                     }
@@ -680,7 +699,10 @@ componente: é por isso que o `@media print` a encontra. -->
                       <span class="impressao-atendimento">({{ situacaoLabel[evento.atendimento] }})</span>
                     }
                   </td>
-                  <td>{{ evento.profissional || 'Não atribuído' }}</td>
+                  <td>
+                    <span class="impressao-sigla">{{ siglaNaFolha(evento) }}</span>
+                    {{ evento.profissional ? nomeNaFolha(evento.profissional) : 'Não atribuído' }}
+                  </td>
                 </tr>
               }
             </tbody>
@@ -690,6 +712,8 @@ componente: é por isso que o `@media print` a encontra. -->
         }
       }
     }
+      </td></tr></tbody>
+    </table>
   </section>
 }
 

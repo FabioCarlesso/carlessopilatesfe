@@ -1334,17 +1334,21 @@ describe('AgendaComponent', () => {
       expect(texto('.impressao-titulo')).toContain('Agenda semanal');
       expect(texto('.impressao-titulo')).toContain(component.grade.titulo);
       expect(texto('.impressao-meta')).toContain('Todos os profissionais');
-      expect(todos('.impressao-grade thead th').length).toBe(8);
+      // O domingo (17) não tem evento nem bloqueio e fica fora (issue #358).
+      expect(todos('.impressao-grade thead th').map(th => th.textContent?.trim()))
+        .toEqual(['Horário', 'Seg 18', 'Ter 19', 'Qua 20', 'Qui 21', 'Sex 22', 'Sáb 23']);
 
       const linhas = linhasDaGrade();
       expect(linhas.map(l => l[0])).toEqual(['09:00', '14:00', 'Sem horário']);
-      // Colunas: horário, dom(17) … sáb(23). Ana na quarta às 14h, Bruno na
-      // quinta sem horário e a sessão cancelada de Célia na sexta às 9h.
-      expect(linhas[1][4]).toContain('Ana Silva');
-      expect(linhas[1][4]).toContain('Carla Fisio');
-      expect(linhas[2][5]).toContain('Bruno Costa');
-      expect(linhas[0][6]).toContain('Célia Dias');
-      expect(linhas[0][6]).toContain('Cancelada');
+      // Colunas: horário, seg(18) … sáb(23). Ana na quarta às 14h, Bruno na
+      // quinta sem horário e a sessão cancelada de Célia na sexta às 9h. No
+      // lugar do nome da fisio vai a sigla (issue #358).
+      expect(linhas[1][3]).toContain('Ana Silva');
+      expect(linhas[1][3]).toContain('CF');
+      expect(linhas[1][3]).not.toContain('Carla Fisio');
+      expect(linhas[2][4]).toContain('Bruno Costa');
+      expect(linhas[0][5]).toContain('Célia Dias');
+      expect(linhas[0][5]).toContain('Cancelada');
       expect(todos('.impressao-grade .impressao-cancelado').length).toBe(1);
     });
 
@@ -1376,6 +1380,90 @@ describe('AgendaComponent', () => {
       expect(todos('.impressao-grade').length).toBe(0);
       const linhas = todos('.impressao-lista tbody tr').map(tr => tr.querySelectorAll('td')[1].textContent?.trim());
       expect(linhas).toEqual(['Davi Lima', 'Ana Silva']);
+    });
+
+    describe('folha da issue #358', () => {
+      afterEach(() => (document.title = 'Carlesso Pilates'));
+
+      it('should list the professionals of the sheet with sigla and the reception color', async () => {
+        await setup();
+
+        const itens = todos('.impressao-legenda-item');
+        expect(itens.map(i => i.textContent?.replace(/\s+/g, ' ').trim()))
+          .toEqual(['CF Carla Fisio', 'DP Diego Pilates', 'S/P Sem profissional']);
+        // Sem cor no cadastro, a automática pela ordem do id: rosa e azul.
+        expect(itens[0].style.getPropertyValue('--imp-destaque')).toBe('#be185d');
+        expect(itens[1].style.getPropertyValue('--imp-destaque')).toBe('#1d4ed8');
+        const ana = todos('.impressao-grade .impressao-evento').find(e => e.textContent?.includes('Ana Silva')) as HTMLElement;
+        expect(ana.style.getPropertyValue('--imp-fundo')).toBe('#fce7f3');
+      });
+
+      it('should print a sunday that only has a block', async () => {
+        await setup({ bloqueios: [bloqueio({ id: 9, dataInicio: '2026-05-17', motivo: 'Mutirão' })] });
+
+        const cabecalho = todos('.impressao-grade thead th').map(th => th.textContent?.replace(/\s+/g, ' ').trim());
+        expect(cabecalho.length).toBe(8);
+        expect(cabecalho[7]).toContain('Dom 17');
+      });
+
+      it('should print capitalised names as "Nome Sobrenome" only on the sheet', async () => {
+        await setup({ sessoes: [sessao({ id: 7, dataHora: '2026-05-20T14:00', nomePaciente: 'MARIA DA SILVA' })], aulas: [] });
+
+        expect(todos('.impressao-grade .impressao-paciente').map(e => e.textContent?.trim())).toEqual(['Maria da Silva']);
+      });
+
+      it('should name the PDF after the period while printing and restore the tab title afterwards', async () => {
+        await setup();
+        document.title = 'Carlesso Pilates';
+
+        window.dispatchEvent(new Event('beforeprint'));
+        expect(document.title).toBe('Agenda Carlesso Pilates - 17 a 23-05-2026');
+
+        window.dispatchEvent(new Event('afterprint'));
+        expect(document.title).toBe('Carlesso Pilates');
+      });
+
+      it('should add the filtered professional and the day to the name', async () => {
+        await setup();
+        document.title = 'Carlesso Pilates';
+        component.filtro.profissionalId = 5;
+        component.aplicarFiltros();
+        clicar('.calendario-visoes button:nth-child(2)');
+
+        window.dispatchEvent(new Event('beforeprint'));
+        expect(document.title).toBe('Agenda Carlesso Pilates - 20-05-2026 - Diego');
+        window.dispatchEvent(new Event('afterprint'));
+      });
+
+      it('should renew the generation time on Ctrl+P too', async () => {
+        await setup();
+        component.geradoEm = 'antigo';
+
+        window.dispatchEvent(new Event('beforeprint'));
+        window.dispatchEvent(new Event('afterprint'));
+
+        expect(component.geradoEm).not.toBe('antigo');
+      });
+
+      it('should stop listening to the print events after leaving the screen', async () => {
+        await setup();
+        document.title = 'Carlesso Pilates';
+        window.dispatchEvent(new Event('beforeprint'));
+
+        fixture.destroy();
+        expect(document.title).toBe('Carlesso Pilates');
+        window.dispatchEvent(new Event('beforeprint'));
+        expect(document.title).toBe('Carlesso Pilates');
+      });
+
+      it('should color the rows of the day list and show the sigla with the name', async () => {
+        await setup();
+        clicar('.calendario-visoes button:nth-child(2)');
+
+        const [linha] = todos('.impressao-lista tbody tr') as HTMLElement[];
+        expect(linha.style.getPropertyValue('--imp-destaque')).toBe('#be185d');
+        expect(linha.querySelectorAll('td')[3].textContent?.replace(/\s+/g, ' ').trim()).toBe('CF Carla Fisio');
+      });
     });
 
     it('should keep the sheet out of the screen', async () => {
