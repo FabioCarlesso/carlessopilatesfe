@@ -206,8 +206,10 @@
     min-width: 0;
   }
 
-  /* Pacote ("2/8") alinhado à direita da linha do aluno. */
-  .impressao-posicao {
+  /* Pacote ("2/8") alinhado à direita da linha do aluno. O seletor é mais
+     específico que o `.agenda-impressao .impressao-posicao` das marcas de
+     confirmação, que põe uma margem fixa. */
+  .impressao-grade .impressao-linha .impressao-posicao {
     margin-left: auto;
     padding-left: 0.8mm;
     white-space: nowrap;
@@ -237,7 +239,8 @@
       margin-left: 0.8mm;
     }
 
-    .impressao-evento {
+    /* `tbody tr` para vencer as linhas alternadas: na lista a cor é a da fisio. */
+    tbody tr.impressao-evento {
       break-inside: avoid;
       background-color: var(--imp-fundo);
 
