@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewInit, Component, ElementRef, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { ORIENTACAO_SENHA, RECUPERACAO_SENHA_HABILITADA } from '../../../core/config/recuperacao-senha';
 import { AuthService } from '../../../core/services/auth.service';
 import { StylePreferencesService } from '../../../core/services/style-preferences.service';
 import { focarPrimeiroCampo, focarPrimeiroInvalido } from '../../../shared/utils/form-focus';
@@ -19,6 +20,9 @@ export class ForgotPasswordComponent implements AfterViewInit {
   private readonly authService = inject(AuthService);
   private readonly stylePreferences = inject(StylePreferencesService);
   private readonly host = inject(ElementRef<HTMLElement>);
+
+  readonly recuperacaoPorEmail = inject(RECUPERACAO_SENHA_HABILITADA);
+  readonly orientacaoSenha = ORIENTACAO_SENHA;
 
   // Mensagem genérica exibida sempre que a solicitação é aceita, independentemente
   // de o e-mail existir ou não — o backend retorna 200 por design para evitar

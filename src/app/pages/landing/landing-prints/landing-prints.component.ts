@@ -27,33 +27,41 @@ export class LandingPrintsComponent {
   readonly prints: PrintLanding[] = [
     {
       arquivo: 'dashboard',
-      alt: 'Dashboard do sistema com os totais de pacientes, profissionais, pagamentos e aulas do mês.',
-      legenda: 'Dashboard: os números do estúdio no mês corrente.',
-      largura: 1440,
-      altura: 700,
+      alt: 'Dashboard do sistema com o quadro de recados da equipe e os totais de pacientes, profissionais, receita e aulas do mês.',
+      legenda: 'Dashboard: os recados da equipe e os números do mês.',
+      largura: 1366,
+      altura: 1147,
       destaque: true
     },
     {
       arquivo: 'agenda',
-      alt: 'Agenda semanal do estúdio, com as aulas e sessões distribuídas por dia e horário.',
-      legenda: 'Agenda: a semana inteira do estúdio em uma tela.',
-      largura: 1440,
-      altura: 620,
+      alt: 'Agenda na visão Recepção: horários nas linhas, dias nas colunas e uma cor para cada fisioterapeuta, com as vagas de cada turma e os recados ao lado.',
+      legenda: 'Agenda, visão Recepção: a semana por horário, com a cor de cada fisio.',
+      largura: 1520,
+      altura: 1077,
+      destaque: true
+    },
+    {
+      arquivo: 'confirmacoes',
+      alt: 'Confirmações do dia com aulas confirmadas e pendentes, um paciente que não vem e a lista de reposições pendentes.',
+      legenda: 'Confirmações do dia: quem vem, quem não vem e o que falta repor.',
+      largura: 1366,
+      altura: 1230,
       destaque: true
     },
     {
       arquivo: 'pacientes',
-      alt: 'Listagem de pacientes com filtros por nome, e-mail, CPF e situação, e paginação.',
+      alt: 'Listagem de pacientes com filtros por nome, e-mail, CPF, telefone e situação, e paginação.',
       legenda: 'Pacientes: busca, filtros e acesso ao prontuário.',
-      largura: 1440,
-      altura: 960
+      largura: 1366,
+      altura: 1096
     },
     {
       arquivo: 'prontuario',
-      alt: 'Prontuário de um paciente, com os atalhos para anamnese, avaliações, sessões e evoluções.',
+      alt: 'Ficha de um paciente na área clínica, com os atalhos para avaliação, anamnese, análise postural, plano de tratamento e evoluções, e a exportação do prontuário em PDF.',
       legenda: 'Prontuário: todo o histórico clínico do paciente.',
-      largura: 1440,
-      altura: 935
+      largura: 1366,
+      altura: 1392
     }
   ];
 

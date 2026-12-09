@@ -16,8 +16,9 @@ const RECUSAS_DEFINITIVAS = new Set([404, 409, 422]);
  * `DELETE /api/pagamentos/{id}`, carlessopilatesapi#272), usado pela listagem de
  * pagamentos e pelo financeiro do paciente.
  *
- * Mostra o que vai sumir — paciente, período, valor e situação — e avisa que os
- * contatos de cobrança registrados nela vão junto. A recusa da API aparece dentro
+ * Mostra o que vai sumir — paciente, período, valor e situação — e avisa que as
+ * aulas da cobrança (carlessopilatesapi#284; o complemento não tem aulas próprias)
+ * e os contatos registrados nela vão junto. A recusa da API aparece dentro
  * do próprio diálogo: na recusa definitiva (`404`, `409`, `422`) o botão de
  * confirmar some e `recusado` avisa a tela, que recarrega a lista por trás —
  * alguém pagou ou apagou a cobrança enquanto ela estava aberta.

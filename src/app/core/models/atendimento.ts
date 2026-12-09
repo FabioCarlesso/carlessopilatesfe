@@ -17,6 +17,7 @@ export interface AtendimentoEvolucaoDTO {
   cargasMolas?: string | null;
   dorAntes?: number | null;
   dorDepois?: number | null;
+  relatosQueixasPaciente?: string | null;
   respostaPaciente?: string | null;
   intercorrencias?: string | null;
   orientacoes?: string | null;

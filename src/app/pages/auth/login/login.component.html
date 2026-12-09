@@ -54,7 +54,11 @@
         {{ carregando ? 'Entrando...' : 'Entrar' }}
       </button>
 
-      <a routerLink="/esqueci-senha" class="login-link">Esqueci minha senha</a>
+      @if (recuperacaoPorEmail) {
+        <a routerLink="/esqueci-senha" class="login-link">Esqueci minha senha</a>
+      } @else {
+        <p class="login-orientacao">{{ orientacaoSenha }}</p>
+      }
     </form>
   </div>
 </div>

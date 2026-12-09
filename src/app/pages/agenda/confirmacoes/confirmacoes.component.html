@@ -65,6 +65,9 @@
                     @if (aula.reposicao) {
                       <span class="badge badge--info">Reposição</span>
                     }
+                    @if (pagamentoEmAberto(aula); as status) {
+                      <span [class]="pagamentoClasse[status]">{{ pagamentoLabel[status] }}</span>
+                    }
                   </span>
                   <span class="cf-situacao">
                     {{ statusLabel[st] }}
@@ -122,6 +125,9 @@
       <input id="cfFiltroReposicao" type="search" class="form-control" placeholder="Nome do paciente"
         [ngModel]="filtroReposicao()" (ngModelChange)="filtroReposicao.set($event)" />
     </div>
+    @if (reposicaoFeedback(); as texto) {
+      <p class="cf-feedback" data-testid="reposicao-feedback">{{ texto }}</p>
+    }
     @if (reposicoesLoading()) {
       <app-carregando />
     } @else if (reposicoesErro(); as mensagem) {
@@ -138,8 +144,8 @@
                 <span class="cf-marcacao">{{ aula.confirmacaoObservacao }}</span>
               }
             </span>
-            <a class="btn btn-sm btn-primary" [routerLink]="['/aulas', 'paciente', aula.pacienteId]"
-              [queryParams]="{ remarcar: aula.id }" [attr.aria-label]="'Remarcar a aula de ' + aula.pacienteNome">Remarcar</a>
+            <button type="button" class="btn btn-sm btn-primary" [disabled]="aulaEmAcao() !== null"
+              [attr.aria-label]="'Remarcar a aula de ' + aula.pacienteNome" (click)="abrirRemarcar(aula)">Remarcar</button>
           </li>
         } @empty {
           <li class="cf-reposicao-vazia">
@@ -154,4 +160,8 @@
 @if (naoVem(); as alvo) {
   <app-nao-vem-dialog [aula]="alvo" (concluido)="aoConcluirNaoVem($event)" (recusado)="aoRecusarNaoVem()"
     (cancelar)="fecharNaoVem()" />
+}
+
+@if (remarcar(); as aula) {
+  <app-remarcar-aula-dialog [aula]="aula" (concluido)="aoConcluirRemarcacao($event)" (cancelar)="fecharRemarcar()" />
 }

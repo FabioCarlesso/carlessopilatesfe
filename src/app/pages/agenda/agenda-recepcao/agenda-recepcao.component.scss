@@ -19,6 +19,50 @@
   --rc-destaque: var(--rc-destaque-escuro);
 }
 
+/* Em coluna para as marcas subirem (`order`): a barra dos fisios encosta na grade
+   e, como filha do componente, fica fixa enquanto a grade inteira rola. */
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+.rc-legendas {
+  display: contents;
+}
+
+.rc-legenda-marcas {
+  order: -1;
+}
+
+.rc-barra {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
+  background-color: var(--bg-app);
+
+  .rc-legenda {
+    margin: 0;
+  }
+}
+
+.rc-alternar {
+  flex: none;
+}
+
+.rc-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .rc-legenda {
   display: flex;
   flex-wrap: wrap;
@@ -55,18 +99,24 @@
   background-color: var(--bg-elev);
 }
 
+/* Dias com a mesma largura. O mínimo só vale onde eles não cabem (tablet em pé):
+   ali a grade rola dentro do contêiner. */
 .rc-grade {
+  --rc-dias: 6;
+  --rc-col-fisio: 10px;
   width: 100%;
-  min-width: 760px;
+  min-width: calc(64px + var(--rc-col-fisio) + var(--rc-dias) * 116px);
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--fs-caption);
 
   th,
   td {
-    padding: var(--sp-1) var(--sp-2);
+    padding: var(--sp-1);
     border-bottom: 1px solid var(--border-subtle);
     text-align: left;
     vertical-align: top;
+    overflow-wrap: anywhere;
   }
 
   thead th {
@@ -76,6 +126,56 @@
     color: var(--text-secondary);
     font-weight: 600;
   }
+
+  /* Fundo suave na cor do fisio: identifica a linha mesmo vazia. Fica na linha,
+     e não na célula, para a hachura do bloqueio continuar por cima. */
+  tr.cor {
+    background-color: color-mix(in srgb, var(--rc-fundo) 50%, var(--bg-elev));
+  }
+
+  .rc-fisio {
+    position: relative;
+    padding: 0;
+    border-left: 0;
+    background-color: var(--rc-destaque);
+    white-space: normal;
+  }
+
+  .rc-col-fisio {
+    padding: 0;
+  }
+
+  /* Nome em até duas linhas; as etiquetas que não cabem ao lado descem. */
+  .rc-chip {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 2px var(--sp-1);
+    scroll-margin-top: 48px;
+  }
+
+  .rc-chip-nome {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    flex: 1 1 55%;
+    min-width: 64px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.rc-grade.rc-grade--fisios {
+  --rc-col-fisio: 88px;
+
+  .rc-fisio {
+    padding: var(--sp-1);
+    border-left: 4px solid var(--rc-destaque);
+    background-color: var(--rc-fundo);
+  }
+
+  .rc-col-fisio {
+    padding: var(--sp-1);
+  }
 }
 
 .rc-horario-grupo {
@@ -83,11 +183,11 @@
 }
 
 .rc-col-horario {
-  width: 56px;
+  width: 64px;
 }
 
 .rc-col-fisio {
-  width: 110px;
+  width: var(--rc-col-fisio);
 }
 
 .rc-hoje {
@@ -97,6 +197,7 @@
 .rc-horario {
   font-weight: 700;
   color: var(--text-primary);
+  background-color: var(--bg-elev);
 }
 
 /* A faixa do fisio: fundo e borda esquerda na cor dele, como a linha colorida da
@@ -107,10 +208,6 @@
   border-left: 4px solid var(--rc-destaque);
   font-weight: 600;
   white-space: nowrap;
-}
-
-.rc-celula {
-  min-width: 96px;
 }
 
 .rc-celula,
@@ -292,6 +389,27 @@
 
 /* Celular: some a grade de seis colunas e entra o dia (issue #332). */
 @media (max-width: 600px) {
+  :host {
+    display: block;
+  }
+
+  /* Uma legenda só, corrida, sem barra fixa nem botão. */
+  .rc-legendas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2) var(--sp-4);
+    margin: 0 0 var(--sp-3);
+  }
+
+  .rc-barra,
+  .rc-legenda {
+    display: contents;
+  }
+
+  .rc-alternar {
+    display: none;
+  }
+
   .rc-grade-wrap {
     display: none;
   }

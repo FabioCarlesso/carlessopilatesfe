@@ -8,12 +8,13 @@ import {
   inject,
   OnDestroy,
   OnInit,
+  signal,
   ViewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, Observable, of } from 'rxjs';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, distinctUntilChanged, forkJoin, map, Observable, of } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import {
@@ -33,11 +34,16 @@ import { ProfissionalService } from '../../../core/services/profissional.service
 import { SessaoService } from '../../../core/services/sessao.service';
 import { ConfirmarDialogComponent } from '../../../shared/components/confirmar-dialog/confirmar-dialog.component';
 import { AulaDoNaoVem, NaoVemDialogComponent } from '../../../shared/components/nao-vem-dialog/nao-vem-dialog.component';
+import {
+  AulaDaRemarcacao,
+  RemarcarAulaDialogComponent
+} from '../../../shared/components/remarcar-aula-dialog/remarcar-aula-dialog.component';
 import { AulaDetalhesFormComponent } from '../../../shared/components/aula-detalhes-form/aula-detalhes-form.component';
-import { QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
+import { lerPreferenciaAberto, QuadroRecadosComponent } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { descreverMarcacao } from '../../../shared/utils/confirmacao';
 import { diaDosRecados } from '../../../shared/utils/recados';
 import { extrairMensagemErro } from '../../../shared/utils/api-error';
+import { normalizarHora } from '../../../shared/utils/hora';
 import {
   agruparBloqueiosPorDia,
   bloqueiosDaAgenda,
@@ -51,6 +57,7 @@ import {
   BloqueioDialogComponent,
   BloqueioDialogInicial
 } from '../../../shared/components/bloqueio-dialog/bloqueio-dialog.component';
+import { ehDataIsoValida } from '../../../shared/utils/renovacao-plano';
 import { avisoDeInteressados, faixaDoAgendamento } from '../../../shared/utils/lista-espera';
 import {
   CALENDARIO_STATUS_LABEL,
@@ -70,6 +77,11 @@ import {
   navegarPeriodo,
   temDetalhesAula
 } from '../../../shared/utils/calendario';
+import {
+  PAGAMENTO_EM_ABERTO_CLASSE,
+  PAGAMENTO_EM_ABERTO_CURTO,
+  PAGAMENTO_EM_ABERTO_LABEL
+} from '../../../shared/utils/pagamento-aula';
 import { CarregandoComponent } from '../../../shared/components/carregando/carregando.component';
 import { AgendaRecepcaoComponent } from '../agenda-recepcao/agenda-recepcao.component';
 import {
@@ -161,6 +173,7 @@ const TAMANHO_PAGINA_PROFISSIONAIS = 100;
     AgendaRecepcaoComponent,
     BloqueioDialogComponent,
     NaoVemDialogComponent,
+    RemarcarAulaDialogComponent,
     AulaDetalhesFormComponent,
     QuadroRecadosComponent
   ],
@@ -251,6 +264,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
   geradoEm = formatarGeradoEm();
 
   private readonly documento = inject(DOCUMENT);
+  private readonly route = inject(ActivatedRoute);
   private estiloPagina: HTMLStyleElement | null = null;
 
   readonly diasSemana = DIAS_SEMANA_ABREVIADO.map((abreviado, indice) => ({
@@ -315,9 +329,15 @@ export class AgendaComponent implements OnInit, OnDestroy {
   readonly modalidadeLabel = MODALIDADE_AULA_LABEL;
   readonly etiquetaModalidade = etiquetaModalidade;
   readonly temDetalhes = temDetalhesAula;
+  readonly pagamentoLabel = PAGAMENTO_EM_ABERTO_LABEL;
+  readonly pagamentoCurto = PAGAMENTO_EM_ABERTO_CURTO;
+  readonly pagamentoClasse = PAGAMENTO_EM_ABERTO_CLASSE;
 
   /** Aula com o diálogo "Não vem" aberto (issue #334). */
   naoVemAlvo: AulaDoNaoVem | null = null;
+
+  /** Aula com o diálogo "Remarcar" aberto (issue #349). */
+  remarcarAlvo: AulaDaRemarcacao | null = null;
 
   /**
    * Elemento que abriu o painel, para devolver o foco ao fechar — mesmo
@@ -375,7 +395,26 @@ export class AgendaComponent implements OnInit, OnDestroy {
 
     this.aplicarFiltroDoProfissionalLogado();
     this.carregarProfissionais();
-    this.carregar();
+    this.abrirNaDataDaUrl();
+  }
+
+  /**
+   * `/agenda?data=yyyy-MM-dd` abre no período daquele dia (issue #356); data
+   * ausente ou inválida abre no atual. Escuta em vez de ler uma vez porque o
+   * Angular reaproveita a tela quando só a query muda: sem isso, o item
+   * "Agenda" do menu não sairia da semana aberta pelo link.
+   */
+  private abrirNaDataDaUrl(): void {
+    this.route.queryParamMap
+      .pipe(
+        map(params => params.get('data')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(data => {
+        this.referencia = ehDataIsoValida(data) ? data : this.hoje;
+        this.carregar();
+      });
   }
 
   /**
@@ -482,7 +521,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
           aulas: AulaResponseDTO[];
           bloqueios: BloqueioAgendaResponseDTO[];
         }) => {
-          this.eventos = mapearEventosComPaciente(sessoes, aulas);
+          this.eventos = mapearEventosComPaciente(sessoes, aulas, this.authService.hasAnyRole(PAPEIS.cobranca));
           this.bloqueios = bloqueios;
           this.atualizarGrade();
           this.loading = false;
@@ -818,8 +857,62 @@ export class AgendaComponent implements OnInit, OnDestroy {
   }
 
   // ---------------------------------------------------------------------------
+  // Remarcação da aula (issue #349)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Todos os papéis da agenda remarcam, inclusive o fisio, que não marca a
+   * confirmação. A API recusa a aula realizada (a de feriado é uma) e a
+   * reservada; a sessão segue em "Editar/reagendar".
+   */
+  get podeRemarcar(): boolean {
+    const evento = this.eventoSelecionado;
+    return (
+      evento?.origem === 'AULA' &&
+      evento.status === 'AGENDADA' &&
+      !evento.reservada &&
+      this.authService.hasAnyRole(PAPEIS.agenda)
+    );
+  }
+
+  abrirRemarcar(): void {
+    const evento = this.eventoSelecionado;
+    if (evento === null || this.acaoEmAndamento) return;
+    this.erroAcao = null;
+    this.remarcarAlvo = {
+      id: evento.id,
+      data: evento.dia,
+      horario: evento.horario,
+      profissionalId: evento.profissionalId,
+      profissionalNome: evento.profissional,
+      statusConfirmacao: evento.confirmacao
+    };
+  }
+
+  fecharRemarcar(): void {
+    this.remarcarAlvo = null;
+  }
+
+  /**
+   * A agenda fica no período em que está, mesmo que a aula tenha ido para outra
+   * semana; por isso a mensagem diz para onde ela foi. Data e horário são os da
+   * resposta: o horário em branco no diálogo mantém o da aula.
+   */
+  aoConcluirRemarcacao(aula: AulaResponseDTO): void {
+    this.remarcarAlvo = null;
+    this.eventoSelecionado = null;
+    this.disparadorDoPainel = null;
+    const quando = descreverQuando(aula.data.slice(0, 10), normalizarHora(aula.horario));
+    this.exibirSucesso(`Aula de ${aula.pacienteNome} remarcada para ${quando}.`);
+    this.carregar();
+  }
+
+  // ---------------------------------------------------------------------------
   // Quadro de recados (issue #336)
   // ---------------------------------------------------------------------------
+
+  /** Na visão Recepção, o quadro recolhido libera a lateral para a grade (issue #350). */
+  readonly recadosAbertos = signal(lerPreferenciaAberto());
 
   /** Toda a equipe vê o quadro; a agenda já é só dos papéis da agenda. */
   get quadroRecadosVisivel(): boolean {
@@ -985,8 +1078,7 @@ export class AgendaComponent implements OnInit, OnDestroy {
   get dataDoDetalhe(): string {
     const evento = this.eventoSelecionado;
     if (evento === null) return '';
-    const dia = formatarDiaExtenso(evento.dia);
-    return evento.horario ? `${dia} às ${evento.horario}` : `${dia}, sem horário definido`;
+    return descreverQuando(evento.dia, evento.horario);
   }
 
   aoSelecionarProfissional(): void {
@@ -1134,4 +1226,10 @@ export class AgendaComponent implements OnInit, OnDestroy {
   trackByEvento(_indice: number, evento: CalendarioEvento): string {
     return evento.chave;
   }
+}
+
+/** "20 de maio de 2026 às 14:00". */
+function descreverQuando(dia: string, horario: string | null): string {
+  const extenso = formatarDiaExtenso(dia);
+  return horario ? `${extenso} às ${horario}` : `${extenso}, sem horário definido`;
 }

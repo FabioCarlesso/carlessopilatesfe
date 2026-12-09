@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
-import { of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { BloqueioAgendaResponseDTO } from '../../../core/models/bloqueio-agenda';
 import { ListaEsperaResponseDTO } from '../../../core/models/lista-espera';
 import { AulaResponseDTO } from '../../../core/models/plano';
@@ -14,11 +16,13 @@ import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.se
 import { ListaEsperaService } from '../../../core/services/lista-espera.service';
 import { ProfissionalService } from '../../../core/services/profissional.service';
 import { SessaoService } from '../../../core/services/sessao.service';
+import { CHAVE_QUADRO_ABERTO } from '../../../shared/components/quadro-recados/quadro-recados.component';
 import { isOnPush } from '../../../../testing/onpush';
 import { ocorrenciasDe } from '../../../../testing/bloqueios';
 import { RelatorioOcupacaoDTO } from '../../../core/models/relatorio-ocupacao';
 import { RelatorioService } from '../../../core/services/relatorio.service';
 import { RecadoService } from '../../../core/services/recado.service';
+import { AgendaRecepcaoComponent } from '../agenda-recepcao/agenda-recepcao.component';
 import {
   AgendaComponent,
   CHAVE_VISAO_AGENDA,
@@ -151,12 +155,14 @@ describe('AgendaComponent', () => {
     profissionalVinculadoId?: number | null;
     /** Visão gravada no `localStorage` antes de abrir a tela. */
     visaoGravada?: string;
+    /** Query params da rota; sem eles, vale a rota do `RouterTestingModule`. */
+    query$?: BehaviorSubject<ParamMap>;
   } = {}) {
     const papeis = opcoes.papeis ?? [];
     localStorage.removeItem(CHAVE_VISAO_AGENDA);
     if (opcoes.visaoGravada !== undefined) localStorage.setItem(CHAVE_VISAO_AGENDA, opcoes.visaoGravada);
     sessaoServiceSpy = jasmine.createSpyObj('SessaoService', ['listarPorPeriodo', 'realizar', 'cancelar']);
-    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar', 'atualizarDetalhes']);
+    aulaServiceSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'realizar', 'confirmar', 'remarcar', 'atualizarDetalhes']);
     recadoServiceSpy = jasmine.createSpyObj('RecadoService', ['listar']);
     recadoServiceSpy.listar.and.returnValue(of([]));
     profissionalServiceSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
@@ -204,7 +210,8 @@ describe('AgendaComponent', () => {
             getProfissionalVinculadoId: () => opcoes.profissionalVinculadoId ?? null,
             getCurrentUser: () => ({ id: 1, name: 'Teste', email: 'teste@x.com', roles: papeis })
           }
-        }
+        },
+        ...(opcoes.query$ ? [{ provide: ActivatedRoute, useValue: { queryParamMap: opcoes.query$ } }] : [])
       ]
     }).compileComponents();
 
@@ -263,6 +270,42 @@ describe('AgendaComponent', () => {
     expect(texto('.calendario-titulo')).toBe('17 a 23 de maio de 2026');
     expect(component.loading).toBeFalse();
     expect(component.erro).toBeNull();
+  });
+
+  describe('data na URL (issue #356)', () => {
+    const query = (data?: string) => new BehaviorSubject(convertToParamMap(data === undefined ? {} : { data }));
+
+    it('should open on the week of the date of the URL, loading once', async () => {
+      await setup({ query$: query('2026-04-08') });
+
+      expect(component.referencia).toBe('2026-04-08');
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledOnceWith('2026-04-05', '2026-04-11');
+    });
+
+    it('should open on that day when the saved view is the daily one', async () => {
+      await setup({ query$: query('2026-04-08'), visaoGravada: 'diaria' });
+
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledOnceWith('2026-04-08', '2026-04-08');
+    });
+
+    for (const invalida of ['2026-02-30', '08/04/2026', 'abc', '']) {
+      it(`should open on the current week for the invalid date "${invalida}"`, async () => {
+        await setup({ query$: query(invalida) });
+
+        expect(component.referencia).toBe('2026-05-20');
+        expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledOnceWith('2026-05-17', '2026-05-23');
+      });
+    }
+
+    it('should go back to the current week when the date leaves the URL, as in the menu link', async () => {
+      const query$ = query('2026-04-08');
+      await setup({ query$ });
+
+      query$.next(convertToParamMap({}));
+
+      expect(component.referencia).toBe('2026-05-20');
+      expect(aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args).toEqual(['2026-05-17', '2026-05-23']);
+    });
   });
 
   it('should render the weekday header and one cell per day of the week', async () => {
@@ -339,6 +382,34 @@ describe('AgendaComponent', () => {
       // Sem grade de 7 colunas: um dia é uma coluna só, e vale a lista.
       expect(todos('.calendario-grade').length).toBe(0);
       expect(todos('.calendario-lista .agenda-evento').length).toBe(1);
+    });
+
+    describe('open payment (issue #347)', () => {
+      const aulas = [
+        aula({ id: 31, data: '2026-05-20', statusPagamento: 'PENDENTE' }),
+        aula({ id: 32, data: '2026-05-20', statusPagamento: 'VENCIDO' }),
+        aula({ id: 33, data: '2026-05-20', statusPagamento: 'PAGO' }),
+        aula({ id: 34, data: '2026-05-20' })
+      ];
+      const selos = (seletor: string) => todos(seletor).map(e => e.textContent?.trim());
+
+      it('should mark the classes in the weekly and daily views and in the panel', async () => {
+        await setup({ sessoes: [], aulas, papeis: ['RECEPCAO'] });
+        expect(selos('.calendario-grade .evento-pagamento')).toEqual(['Pgto. pendente', 'Pgto. vencido']);
+
+        component.alterarVisao('diaria');
+        fixture.detectChanges();
+        expect(selos('.calendario-lista .badge-pagamento')).toEqual(['Pagamento pendente', 'Pagamento vencido']);
+
+        clicar('.calendario-lista .agenda-evento');
+        expect(texto('[data-testid="detalhe-pagamento"] .badge')).toBe('Pagamento pendente');
+      });
+
+      it('should not mark anything for a PROFISSIONAL without another role', async () => {
+        await setup({ sessoes: [], aulas, papeis: ['PROFISSIONAL'] });
+        expect(todos('.evento-pagamento, .badge-pagamento').length).toBe(0);
+        expect(todos('.calendario-grade .evento').length).toBe(4);
+      });
     });
 
     it('should move by day in the daily view', async () => {
@@ -1448,7 +1519,8 @@ describe('AgendaComponent', () => {
       expect(todos('.calendario-grade .evento-confirmada').length).toBe(1);
       abrir(33);
       expect(texto('[data-testid="detalhe-confirmacao"]')).toContain('Pendente');
-      expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
+      // O grupo aparece só com o Remarcar (issue #349).
+      expect(todos('.detalhe-acoes-confirmacao button').map(b => b.textContent?.trim())).toEqual(['Remarcar']);
       expect(todos('a[href="/agenda/confirmacoes"]').length).toBe(0);
     });
 
@@ -1462,6 +1534,156 @@ describe('AgendaComponent', () => {
       abrir(40);
       expect(todos('[data-testid="detalhe-confirmacao"]').length).toBe(0);
       expect(todos('.detalhe-acoes-confirmacao').length).toBe(0);
+    });
+  });
+
+  describe('remarcar (issue #349)', () => {
+    const pendente = aula({
+      id: 51, data: '2026-05-20', horario: '08:00:00', pacienteNome: 'Paula', profissionalId: 3, profissionalNome: 'Carla Fisio'
+    });
+
+    function botaoRemarcar(): HTMLButtonElement | null {
+      return todos('.detalhe-painel button').find(b => b.textContent?.trim() === 'Remarcar') as HTMLButtonElement ?? null;
+    }
+
+    function remarcarPara(data: string, horario?: string): void {
+      botaoRemarcar()!.click();
+      fixture.detectChanges();
+      preencher('#remarcarData', data);
+      if (horario !== undefined) preencher('#remarcarHorario', horario);
+      clicar('app-remarcar-aula-dialog .dialog-actions .btn-primary');
+    }
+
+    function preencher(seletor: string, valor: string): void {
+      const campo = (fixture.nativeElement as HTMLElement).querySelector(seletor) as HTMLInputElement;
+      campo.value = valor;
+      campo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    for (const papel of ['ADMIN', 'PROFISSIONAL', 'RECEPCAO'] as UserRole[]) {
+      it(`should offer it on a pending class to ${papel}`, async () => {
+        await setup({ sessoes: [], aulas: [pendente], papeis: [papel] });
+        clicar('.calendario-grade .evento');
+        expect(botaoRemarcar()).not.toBeNull();
+      });
+    }
+
+    it('should not offer it on a done, reserved or holiday class', async () => {
+      await setup({
+        sessoes: [],
+        aulas: [
+          aula({ id: 52, data: '2026-05-19', realizada: true }),
+          aula({ id: 53, data: '2026-05-20', realizada: true, reservada: true }),
+          aula({ id: 54, data: '2026-05-21', realizada: true, feriado: true }),
+          aula({ id: 55, data: '2026-05-22', realizada: false, reservada: true })
+        ],
+        papeis: ['RECEPCAO']
+      });
+      for (const chip of todos('.calendario-grade .evento')) {
+        chip.click();
+        fixture.detectChanges();
+        expect(todos('.detalhe-painel').length).toBe(1);
+        expect(botaoRemarcar()).toBeNull();
+      }
+    });
+
+    it('should not offer it on a session', async () => {
+      await setup({ aulas: [], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      expect(todos('.detalhe-painel').length).toBe(1);
+      expect(botaoRemarcar()).toBeNull();
+    });
+
+    const aberturas = [
+      { visao: 'semanal', chip: '.calendario-grade .evento' },
+      { visao: 'diaria', chip: '.calendario-lista .agenda-evento' },
+      { visao: 'recepcao', chip: null }
+    ] as const;
+    for (const { visao, chip } of aberturas) {
+      it(`should reschedule and reload the same period in the ${visao} view`, async () => {
+        await setup({ sessoes: [], aulas: [pendente], papeis: ['RECEPCAO'] });
+        component.filtro.profissionalId = 3;
+        const rotulos = { semanal: 'Semanal', diaria: 'Diária', recepcao: 'Recepção' };
+        todos('.calendario-visoes button').find(b => b.textContent?.trim() === rotulos[visao])!.click();
+        fixture.detectChanges();
+        // O chip da Recepção é do componente dela; aqui basta o evento que ele emite.
+        if (chip === null) {
+          fixture.debugElement.query(By.directive(AgendaRecepcaoComponent))
+            .triggerEventHandler('selecionar', component.eventos[0]);
+          fixture.detectChanges();
+        } else {
+          clicar(chip);
+        }
+        const periodo = aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args;
+        const cargas = aulaServiceSpy.listarPorPeriodo.calls.count();
+        aulaServiceSpy.remarcar.and.returnValue(of({ ...pendente, horario: '10:00:00' }));
+
+        remarcarPara('2026-05-20', '10:00');
+
+        expect(aulaServiceSpy.remarcar).toHaveBeenCalledOnceWith(51, '2026-05-20', '10:00');
+        expect(todos('app-remarcar-aula-dialog').length).toBe(0);
+        expect(todos('.detalhe-painel').length).toBe(0);
+        expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(cargas + 1);
+        expect(aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args).toEqual(periodo);
+        expect(component.visao).toBe(visao);
+        expect(component.filtro.profissionalId).toBe(3);
+        expect(texto('.alert-success')).toBe('Aula de Paula remarcada para 20 de maio de 2026 às 10:00.');
+      });
+    }
+
+    it('should keep the period when the class goes to another week, telling the kept time', async () => {
+      await setup({ sessoes: [], aulas: [pendente], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      aulaServiceSpy.remarcar.and.returnValue(of({ ...pendente, data: '2026-06-03' }));
+
+      remarcarPara('2026-06-03', '');
+
+      expect(aulaServiceSpy.remarcar).toHaveBeenCalledOnceWith(51, '2026-06-03', null);
+      expect(texto('.calendario-titulo')).toBe('17 a 23 de maio de 2026');
+      expect(aulaServiceSpy.listarPorPeriodo.calls.mostRecent().args).toEqual(['2026-05-17', '2026-05-23']);
+      expect(texto('.alert-success')).toBe('Aula de Paula remarcada para 3 de junho de 2026 às 08:00.');
+    });
+
+    it('should reschedule a pending replacement, which comes back as "Reposição"', async () => {
+      const ausente = aula({ ...pendente, statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO' });
+      await setup({ sessoes: [], aulas: [ausente], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      const reposta = { ...pendente, data: '2026-05-22', reposicao: true };
+      aulaServiceSpy.remarcar.and.returnValue(of(reposta));
+      aulaServiceSpy.listarPorPeriodo.and.returnValue(of([reposta]));
+
+      remarcarPara('2026-05-22');
+
+      expect(texto('.calendario-grade .evento-reposicao')).toBe('Reposição');
+    });
+
+    it('should keep the dialog and the panel open on a 409, with the filled fields', async () => {
+      await setup({ sessoes: [], aulas: [pendente], papeis: ['RECEPCAO'] });
+      clicar('.calendario-grade .evento');
+      aulaServiceSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { detail: 'a capacidade por horário é 3' }
+      })));
+
+      remarcarPara('2026-05-21', '18:00');
+
+      expect(texto('.dialog .remarcar-erro')).toBe('a capacidade por horário é 3');
+      expect(todos('.detalhe-painel').length).toBe(1);
+      expect((todos('#remarcarData')[0] as HTMLInputElement).value).toBe('2026-05-21');
+      expect((todos('#remarcarHorario')[0] as HTMLInputElement).value).toBe('18:00');
+      expect(aulaServiceSpy.listarPorPeriodo).toHaveBeenCalledTimes(1);
+    });
+
+    it('should tell the dialog that the class is confirmed, and close it on cancel', async () => {
+      await setup({ sessoes: [], aulas: [{ ...pendente, statusConfirmacao: 'CONFIRMADA' }], papeis: ['PROFISSIONAL'] });
+      clicar('.calendario-grade .evento');
+      botaoRemarcar()!.click();
+      fixture.detectChanges();
+      expect(texto('.remarcar-confirmada')).toContain('volta a pendente');
+
+      clicar('app-remarcar-aula-dialog .dialog-actions .btn-outline');
+      expect(todos('app-remarcar-aula-dialog').length).toBe(0);
+      expect(todos('.detalhe-painel').length).toBe(1);
     });
   });
 
@@ -1550,6 +1772,46 @@ describe('AgendaComponent', () => {
     it('should not render the board without a team role', async () => {
       await setup({ papeis: [] });
       expect((fixture.nativeElement as HTMLElement).querySelector('app-quadro-recados')).toBeNull();
+    });
+  });
+
+  describe('lateral na Recepção (issue #350)', () => {
+    beforeEach(() => localStorage.removeItem(CHAVE_QUADRO_ABERTO));
+    afterEach(() => localStorage.removeItem(CHAVE_QUADRO_ABERTO));
+
+    const recolhido = () => todos('.agenda-corpo--recolhido').length === 1;
+    const alternar = () => {
+      todos('.quadro__toggle')[0].click();
+      fixture.detectChanges();
+    };
+
+    it('should free the side only in the reception view with the board collapsed', async () => {
+      await setup({ papeis: ['RECEPCAO'] });
+      component.alterarVisao('recepcao');
+      fixture.detectChanges();
+      const quadro = todos('app-quadro-recados')[0];
+      expect(recolhido()).toBeFalse();
+
+      alternar();
+      expect(recolhido()).toBeTrue();
+
+      component.alterarVisao('semanal');
+      fixture.detectChanges();
+      expect(recolhido()).toBeFalse();
+
+      component.alterarVisao('recepcao');
+      fixture.detectChanges();
+      alternar();
+      expect(recolhido()).toBeFalse();
+      expect(todos('app-quadro-recados')[0]).toBe(quadro);
+    });
+
+    it('should start with the side free when the board was left collapsed', async () => {
+      localStorage.setItem(CHAVE_QUADRO_ABERTO, 'false');
+      await setup({ papeis: ['RECEPCAO'] });
+      component.alterarVisao('recepcao');
+      fixture.detectChanges();
+      expect(recolhido()).toBeTrue();
     });
   });
 });

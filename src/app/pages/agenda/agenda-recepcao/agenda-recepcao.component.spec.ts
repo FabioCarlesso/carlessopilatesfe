@@ -10,7 +10,7 @@ import { RelatorioService } from '../../../core/services/relatorio.service';
 import { CalendarioEvento, montarGrade } from '../../../shared/utils/calendario';
 import { PALETA_PROFISSIONAIS } from '../../../shared/utils/agenda-recepcao';
 import { isOnPush } from '../../../../testing/onpush';
-import { AgendaRecepcaoComponent } from './agenda-recepcao.component';
+import { AgendaRecepcaoComponent, CHAVE_MOSTRAR_PROFISSIONAIS } from './agenda-recepcao.component';
 
 const HOJE = '2026-12-09';
 
@@ -120,10 +120,29 @@ describe('AgendaRecepcaoComponent', () => {
     return Array.from(el().querySelectorAll(seletor));
   }
 
-  afterEach(() => TestBed.resetTestingModule());
+  beforeEach(() => localStorage.removeItem(CHAVE_MOSTRAR_PROFISSIONAIS));
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.removeItem(CHAVE_MOSTRAR_PROFISSIONAIS);
+  });
 
   it('should use OnPush change detection', () => {
     expect(isOnPush(AgendaRecepcaoComponent)).toBeTrue();
+  });
+
+  it('marks the class with an open payment (issue #347)', async () => {
+    await setup({
+      eventos: [
+        evento({ dia: HOJE, pagamento: 'VENCIDO' }),
+        evento({ dia: HOJE, pagamento: 'PENDENTE' }),
+        evento({ dia: HOJE, pagamento: null })
+      ]
+    });
+    const selos = todos('.rc-grade .evento-pagamento');
+    expect(selos.map(s => s.textContent?.trim())).toEqual(['Pgto. vencido', 'Pgto. pendente']);
+    expect(selos.map(s => s.classList.contains('evento-pagamento--vencido'))).toEqual([true, false]);
+    expect(todos('.rc-grade .rc-chip--pagamento').length).toBe(2);
   });
 
   it('shows Monday to Saturday with one sub-line per professional in each time', async () => {
@@ -341,5 +360,92 @@ describe('AgendaRecepcaoComponent', () => {
 
       expect(todos('.rc-bloquear').length).toBe(0);
     });
+  });
+
+  describe('espaço dos pacientes (issue #350)', () => {
+    const botao = () => el().querySelector('.rc-alternar') as HTMLButtonElement;
+    const alternar = () => {
+      botao().click();
+      fixture.detectChanges();
+    };
+    const visiveis = () => todos('.rc-grade .rc-fisio [aria-hidden="true"]').map(s => s.textContent?.trim());
+
+    it('hides the professional column by default, keeping the accessible row header', async () => {
+      await setup();
+
+      expect(botao().textContent?.trim()).toBe('Mostrar profissionais');
+      expect(visiveis()).toEqual([]);
+      const cabecalho = el().querySelector('.rc-grade .rc-fisio') as HTMLElement;
+      expect(cabecalho.getAttribute('scope')).toBe('row');
+      expect(cabecalho.title).toBe('Claudia');
+      expect(cabecalho.querySelector('.rc-oculto')?.textContent).toBe('Claudia');
+      expect(todos('.rc-grade thead th')[1].textContent?.trim()).toBe('Profissional');
+    });
+
+    it('shows and hides the column, remembering the choice', async () => {
+      await setup();
+
+      alternar();
+      expect(botao().textContent?.trim()).toBe('Ocultar profissionais');
+      expect(visiveis()).toEqual(['Claudia', 'Camila', 'Claudia']);
+      expect(localStorage.getItem(CHAVE_MOSTRAR_PROFISSIONAIS)).toBe('true');
+
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      await setup();
+      expect(component.mostrarProfissionais()).toBeTrue();
+
+      alternar();
+      expect(visiveis()).toEqual([]);
+      expect(localStorage.getItem(CHAVE_MOSTRAR_PROFISSIONAIS)).toBe('false');
+    });
+
+    it('works without localStorage', async () => {
+      spyOn(Storage.prototype, 'getItem').and.throwError('bloqueado');
+      spyOn(Storage.prototype, 'setItem').and.throwError('bloqueado');
+      await setup();
+
+      expect(component.mostrarProfissionais()).toBeFalse();
+      alternar();
+      expect(visiveis().length).toBe(3);
+    });
+
+    it('adds the surname to repeated first names in the open column', async () => {
+      await setup();
+      fixture.componentRef.setInput('profissionais', [profissional(1, 'Claudia Souza'), profissional(2, 'Claudia Lima')]);
+      alternar();
+
+      expect(visiveis()).toEqual(['Claudia Souza', 'Claudia Lima', 'Claudia Souza']);
+    });
+
+    // Largura da grade em 1366px com os recados abertos (998px) e recolhidos (1334px).
+    for (const largura of [998, 1334]) {
+      for (const aberta of [false, true]) {
+        it(`fits Monday to Saturday in ${largura}px with the column ${aberta ? 'open' : 'hidden'}`, async () => {
+          if (window.matchMedia('(max-width: 600px)').matches) {
+            pending('a grade não aparece na largura do celular');
+          }
+          const cheio = (dia: string) => evento({
+            dia, paciente: 'Maximiliano Wolfeschlegelsteinhausenberger Albuquerque', confirmacao: 'CONFIRMADA',
+            posicaoPacote: '10/12', reposicao: true, modalidade: 'DOMICILIAR', observacao: 'Observação muito comprida',
+            feriado: true, reservada: true, pagamento: 'VENCIDO'
+          });
+          await setup({ eventos: ['07', '08', '09', '10', '11', '12'].map(dia => cheio(`2026-12-${dia}`)) });
+          el().style.width = `${largura}px`;
+          if (aberta) alternar();
+
+          const wrap = el().querySelector('.rc-grade-wrap') as HTMLElement;
+          expect(wrap.clientWidth).toBeGreaterThan(largura - 10);
+          expect(wrap.scrollWidth).toBeLessThanOrEqual(wrap.clientWidth);
+          const dias = todos('.rc-grade thead th').slice(2).map(th => th.getBoundingClientRect().width);
+          expect(Math.max(...dias) - Math.min(...dias)).toBeLessThan(1.5);
+          for (const chip of todos('.rc-grade .rc-chip')) {
+            expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+            const nome = chip.querySelector('.rc-chip-nome') as HTMLElement;
+            expect(nome.clientWidth).toBeGreaterThanOrEqual(60);
+          }
+        });
+      }
+    }
   });
 });

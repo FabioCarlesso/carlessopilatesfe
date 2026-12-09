@@ -54,8 +54,16 @@ describe('ExcluirPagamentoDialogComponent', () => {
     expect(texto).toContain('01/05/2026 – 31/05/2026');
     expect(texto).toContain('R$ 250,00');
     expect(texto).toContain('Vencido, vence em 10/05/2026');
-    expect(texto).toContain('contatos de cobrança registrados nela também serão apagados');
+    expect(texto).toContain('As aulas e os contatos de cobrança registrados nela também serão apagados');
     expect(botaoConfirmar()?.textContent?.trim()).toBe('Excluir');
+  });
+
+  it('should not mention the classes on a complement charge, which has none of its own', () => {
+    fixture.componentRef.setInput('pagamento', { ...pendente, tipo: 'COMPLEMENTO' });
+    fixture.detectChanges();
+    const aviso = normalizarEspacos(el().querySelector('.excluir-pagamento__aviso')?.textContent);
+    expect(aviso).toContain('Os contatos de cobrança registrados nela também serão apagados.');
+    expect(aviso).not.toContain('aulas');
   });
 
   it('should not call the API when cancelled', () => {

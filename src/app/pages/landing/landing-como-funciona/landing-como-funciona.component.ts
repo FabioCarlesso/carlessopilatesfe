@@ -13,8 +13,8 @@ export interface PassoLanding {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class LandingComoFuncionaComponent {
-  // O fluxo descrito aqui é o do produto de verdade: o pagamento é que dispara
-  // a geração das aulas no backend, e não um agendamento manual. Ao mudar esse
+  // O fluxo descrito aqui é o do produto de verdade: a cobrança, ao ser
+  // lançada, é que dispara a geração das aulas no backend, e não um agendamento manual. Ao mudar esse
   // comportamento, o passo 3 precisa mudar junto.
   readonly passos: PassoLanding[] = [
     {
@@ -23,19 +23,19 @@ export class LandingComoFuncionaComponent {
         'Dados pessoais, anamnese clínica e avaliação fisioterapêutica, incluindo a análise postural do simetrógrafo virtual.'
     },
     {
-      titulo: 'Monte o plano e registre o pagamento',
+      titulo: 'Monte o plano e lance a cobrança',
       descricao:
         'Planos mensais, trimestrais ou anuais, com frequência semanal e os dias da semana escolhidos junto com o paciente.'
     },
     {
       titulo: 'As aulas aparecem na agenda',
       descricao:
-        'Geradas automaticamente a partir do pagamento e distribuídas nos dias do plano, prontas para a semana do estúdio.'
+        'Geradas automaticamente ao lançar a cobrança, nos dias do plano. A recepção confirma as aulas do dia e marca quem não vem.'
     },
     {
       titulo: 'Cada atendimento vira histórico',
       descricao:
-        'Presença confirmada, evolução clínica registrada e tudo consolidado em linha do tempo, reavaliações e relatórios.'
+        'O profissional realiza a aula e registra a evolução numa ação só, e tudo fica na linha do tempo, no prontuário e nos relatórios.'
     }
   ];
 }

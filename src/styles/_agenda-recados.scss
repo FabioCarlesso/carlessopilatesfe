@@ -34,6 +34,17 @@
     max-height: calc(100vh - 2 * var(--sp-4));
     overflow-y: auto;
   }
+
+  /* Recepção com o quadro recolhido (issue #350): ele vira uma faixa acima da
+  grade, que ganha a lateral. */
+  .agenda-corpo--recolhido {
+    grid-template-columns: minmax(0, 1fr);
+
+    .agenda-recados {
+      position: static;
+      order: -1;
+    }
+  }
 }
 
 /* No início e na agenda do profissional o quadro fica entre os blocos da tela. */

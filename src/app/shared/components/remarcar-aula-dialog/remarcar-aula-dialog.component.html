@@ -1,0 +1,38 @@
+@let a = aula();
+<app-confirmar-dialog
+  titulo="Remarcar aula"
+  [textoConfirmar]="conflito() ? 'Remarcar mesmo assim' : 'Remarcar'"
+  [processando]="processando()"
+  [fecharAoClicarFora]="false"
+  (confirmar)="confirmar()"
+  (cancelar)="fechar()">
+  <p>Aula atualmente marcada para {{ a.data | date:'dd/MM/yyyy (EEE)' }}{{ horarioAtual() ? ' às ' + horarioAtual() : ', sem horário' }}.</p>
+  @if (a.statusConfirmacao === 'CONFIRMADA') {
+    <div class="alert alert-warning remarcar-confirmada">Esta aula está confirmada. Ao remarcar, a confirmação volta a pendente na nova data.</div>
+  }
+  <fieldset class="remarcar-form" [disabled]="processando()">
+    <div class="form-group">
+      <label for="remarcarData">Nova data *</label>
+      <input #campoData id="remarcarData" type="date" class="form-control"
+        [class.is-invalid]="dataInvalida()"
+        [attr.aria-invalid]="dataInvalida() || null"
+        [attr.aria-describedby]="dataInvalida() ? 'remarcarDataErro' : null"
+        [ngModel]="data()" (ngModelChange)="alterarData($event)" />
+      @if (dataInvalida()) {
+        <div id="remarcarDataErro" class="invalid-feedback">Informe a nova data da aula.</div>
+      }
+    </div>
+    <div class="form-group">
+      <label for="remarcarHorario">Novo horário</label>
+      <input id="remarcarHorario" type="time" class="form-control" aria-describedby="remarcarHorarioDica"
+        [ngModel]="horario()" (ngModelChange)="alterarHorario($event)" />
+      <div id="remarcarHorarioDica" class="field-hint">Em branco mantém o horário atual.</div>
+    </div>
+  </fieldset>
+  @if (conflito(); as mensagem) {
+    <div class="alert alert-warning remarcar-conflito" role="alert">{{ mensagem }}</div>
+  }
+  @if (erro(); as mensagem) {
+    <div class="alert alert-danger remarcar-erro" role="alert">{{ mensagem }}</div>
+  }
+</app-confirmar-dialog>

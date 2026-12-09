@@ -285,6 +285,12 @@ Some quando há menos de duas sessões com dor informada. -->
                     <span class="evolucao-texto">{{ item.evolucao.cargasMolas }}</span>
                   </div>
                 }
+                @if (item.evolucao.relatosQueixasPaciente) {
+                  <div class="detail-item">
+                    <span class="label">Relatos e queixas do paciente</span>
+                    <span class="evolucao-texto">{{ item.evolucao.relatosQueixasPaciente }}</span>
+                  </div>
+                }
                 @if (item.evolucao.respostaPaciente) {
                   <div class="detail-item">
                     <span class="label">Resposta do paciente</span>

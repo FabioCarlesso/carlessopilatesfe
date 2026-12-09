@@ -61,6 +61,7 @@ const evolucao: EvolucaoSessaoResponseDTO = {
   cargasMolas: null,
   dorAntes: 4,
   dorDepois: 1,
+  relatosQueixasPaciente: null,
   respostaPaciente: null,
   intercorrencias: null,
   orientacoes: null,

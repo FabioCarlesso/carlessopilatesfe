@@ -19,12 +19,17 @@ export class LandingFuncionalidadesComponent {
     {
       titulo: 'Agenda do estúdio',
       descricao:
-        'Visões semanal e diária de todas as aulas e sessões, filtros por profissional, tipo e situação, e ações rápidas de realizar ou cancelar.'
+        'Visões semanal, diária e Recepção, com a cor de cada fisio e as vagas por horário, bloqueio da agenda do fisio e impressão da semana ou do dia.'
+    },
+    {
+      titulo: 'Recepção do dia',
+      descricao:
+        'Confirmação das aulas com atalho do WhatsApp, “Não vem” com direito a reposição, modalidade e observação da aula, e quadro de recados da equipe.'
     },
     {
       titulo: 'Prontuário completo',
       descricao:
-        'Anamnese, avaliação fisioterapêutica, planos de tratamento, sessões, evoluções em linha do tempo e reavaliações periódicas.'
+        'Anamnese, avaliações com mapa de dor, planos de tratamento e reavaliações; atendimento da aula com evolução, ditado por voz e prontuário em PDF.'
     },
     {
       titulo: 'Simetrógrafo virtual',
@@ -32,9 +37,9 @@ export class LandingFuncionalidadesComponent {
         'Análise postural por vista, com grade, linha de prumo, marcação guiada, zoom e medidas calculadas a partir dos pontos marcados.'
     },
     {
-      titulo: 'Planos e pagamentos',
+      titulo: 'Planos, cobrança e inadimplência',
       descricao:
-        'Planos mensais, trimestrais e anuais, registro de pagamento e geração automática das aulas nos dias combinados.'
+        'Aulas geradas ao lançar a cobrança, cobrança proporcional, reserva de horário, financeiro do paciente e inadimplência com contatos de cobrança.'
     },
     {
       titulo: 'Lista de espera',
@@ -44,17 +49,17 @@ export class LandingFuncionalidadesComponent {
     {
       titulo: 'Relatórios e NFSE',
       descricao:
-        'Pagamento de profissional por período e emissão de NFSE por competência, com exportação em PDF, XLSX e CSV.'
+        'Pacientes, frequência e faltas, ocupação, indicadores, aulas sem evolução, pagamento de profissional, financeiro, recebimentos e NFSE, com exportações em PDF e XLSX.'
     },
     {
       titulo: 'Administração e acesso',
       descricao:
-        'Usuários, perfis, bloqueios de agenda para feriados e manutenções, e controle de acesso rota a rota.'
+        'Usuários com papéis acumuláveis, controle de acesso rota a rota e bloqueios de agenda do estúdio e de cada fisio.'
     },
     {
       titulo: 'Busca global',
       descricao:
-        'Pacientes e profissionais por nome ou CPF a partir de qualquer tela, com os atalhos de teclado “/” e Ctrl/Cmd+K.'
+        'Pacientes por nome ou CPF e profissionais por nome, de qualquer tela, com “/” ou Ctrl/Cmd+K. Os atalhos “g” e “n” + letra navegam, e “?” lista todos.'
     }
   ];
 }

@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { CurrencyPipe, DatePipe, Location, formatCurrency, formatDate } from '@angular/common';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnDestroy, OnInit } from '@angular/core';
+import { CurrencyPipe, DatePipe, formatCurrency, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
@@ -27,15 +27,15 @@ import {
   situacaoAtendimento
 } from '../../../shared/utils/atendimento';
 import { complementoEstimado } from '../../../shared/utils/cobranca-proporcional';
-import { catchError, map, Observable, of } from 'rxjs';
 import { BloqueioAgendaService } from '../../../core/services/bloqueio-agenda.service';
+import { consultarConflitoDoFisio } from '../../../shared/utils/conflito-fisio';
+import { RemarcarAulaDialogComponent } from '../../../shared/components/remarcar-aula-dialog/remarcar-aula-dialog.component';
 import {
-  bloqueiosDoHorario,
-  descreverBloqueio,
-  ehDiaInteiro,
-  ehDoEstudio,
-  ocorrenciaComoBloqueio
-} from '../../../shared/utils/bloqueio-agenda';
+  PAGAMENTO_EM_ABERTO_CLASSE,
+  PAGAMENTO_EM_ABERTO_LABEL,
+  PagamentoEmAberto,
+  pagamentoEmAberto
+} from '../../../shared/utils/pagamento-aula';
 
 /**
  * Largura a partir da qual a tabela vira cards (mesmo valor do media query do
@@ -44,18 +44,9 @@ import {
  */
 const CARD_MODE_MAX_WIDTH = 640;
 
-/**
- * `yyyy-MM-dd`, o formato que o `input[type=date]` produz e o único que o
- * `LocalDate` do backend aceita. O campo nativo parece impedir qualquer outra
- * coisa, mas aceita ano de até seis dígitos: digitar `20261` no segmento de ano
- * gera `20261-05-12`, que passaria por uma checagem de obrigatoriedade e voltaria
- * como `400 Dados inválidos` — erro que não diz nada a quem está remarcando.
- */
-const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
-
 @Component({
   selector: 'app-aula-list',
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ConfirmarDialogComponent, BreadcrumbComponent, CarregandoComponent, EmptyStateComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, ConfirmarDialogComponent, RemarcarAulaDialogComponent, BreadcrumbComponent, CarregandoComponent, EmptyStateComponent],
   templateUrl: './aula-list.component.html',
   styleUrl: './aula-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -68,21 +59,7 @@ export class AulaListComponent implements OnInit, OnDestroy {
   profissionalSelecionadoPorAula: Record<number, number | null> = {};
   selectInvalidoPorAula: Record<number, boolean> = {};
   confirmarAulaId: number | null = null;
-  remarcarAulaId: number | null = null;
-  remarcarData = '';
-  /** `HH:mm` do `<input type="time">`; vazio mantém o horário atual da aula. */
-  remarcarHorario = '';
-  remarcarDataInvalida = false;
-  remarcarErro: string | null = null;
-  /**
-   * Bloqueio do fisio no novo horário (issue #333). É aviso, não recusa: o
-   * primeiro "Remarcar" mostra o conflito e o segundo ("Remarcar mesmo assim")
-   * segue. Mexer na data ou no horário limpa os dois.
-   */
-  remarcarConflito: string | null = null;
-  private remarcarConflitoAceito = false;
-  /** O `?remarcar=` da rota já foi atendido (ou não havia). */
-  private remarcacaoPedidaAtendida = false;
+  aulaEmRemarcacao: AulaResponseDTO | null = null;
   /** Atribuição em espera de confirmação por cair num horário bloqueado do fisio. */
   conflitoAtribuicao: { aula: AulaResponseDTO; texto: string } | null = null;
   /**
@@ -114,11 +91,13 @@ export class AulaListComponent implements OnInit, OnDestroy {
   private successTimer: ReturnType<typeof setTimeout> | null = null;
   private atribuicaoTimer: ReturnType<typeof setTimeout> | null = null;
   private cardModeQuery: MediaQueryList | null = null;
-  @ViewChild('remarcarDataInput') private remarcarDataInput?: ElementRef<HTMLInputElement>;
   private readonly onCardModeChange = (evento: MediaQueryListEvent): void => {
     this.modoCard = evento.matches;
     this.cdr.markForCheck();
   };
+
+  readonly pagamentoLabel = PAGAMENTO_EM_ABERTO_LABEL;
+  readonly pagamentoClasse = PAGAMENTO_EM_ABERTO_CLASSE;
 
   constructor(
     private service: AulaService,
@@ -128,8 +107,7 @@ export class AulaListComponent implements OnInit, OnDestroy {
     private bloqueioService: BloqueioAgendaService,
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
-    private destroyRef: DestroyRef,
-    private location?: Location
+    private destroyRef: DestroyRef
   ) {}
 
   ngOnInit(): void {
@@ -218,7 +196,6 @@ export class AulaListComponent implements OnInit, OnDestroy {
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: aulas => {
         this.aulas = aulas;
-        this.abrirRemarcacaoPedida();
         // Rota por paciente: nome vem do DTO da aula (issue #143). Na rota por pagamento o
         // subtítulo já foi definido com a referência do pagamento e não deve ser sobrescrito.
         if (this.pagamentoId === null) {
@@ -281,6 +258,11 @@ export class AulaListComponent implements OnInit, OnDestroy {
    */
   podeConverter(aula: AulaResponseDTO): boolean {
     return aula.reservada === true && this.authService.hasAnyRole(PAPEIS.cobranca);
+  }
+
+  /** Selo de pagamento em aberto (issue #347), só para quem acessa cobranças. */
+  pagamentoEmAberto(aula: AulaResponseDTO): PagamentoEmAberto | null {
+    return this.authService.hasAnyRole(PAPEIS.cobranca) ? pagamentoEmAberto(aula) : null;
   }
 
   /** Estimativa do complemento, a partir da cobrança da aula; a API calcula o valor exato. */
@@ -421,7 +403,7 @@ export class AulaListComponent implements OnInit, OnDestroy {
     if (profissionalId !== null && !ignorarBloqueio) {
       // Aviso de conflito (issue #333): o fisio bloqueou o horário da aula.
       this.acaoEmAndamento = true;
-      this.bloqueiosDoFisio(profissionalId, aula.data, normalizarHora(aula.horario))
+      consultarConflitoDoFisio(this.bloqueioService, profissionalId, aula.data, normalizarHora(aula.horario))
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(texto => {
           this.acaoEmAndamento = false;
@@ -477,28 +459,6 @@ export class AulaListComponent implements OnInit, OnDestroy {
     return this.profissionais.find(p => p.id === id)?.nome ?? 'O profissional';
   }
 
-  /**
-   * Frase dos bloqueios **do fisio** que alcançam o horário no dia, ou `null`
-   * sem conflito. Sem horário, só o bloqueio de dia inteiro conta. A falha da
-   * consulta vira `null`: o aviso é um extra, e travar a remarcação porque ele
-   * não carregou seria pior do que não avisar.
-   */
-  private bloqueiosDoFisio(profissionalId: number, data: string, horario: string | null): Observable<string | null> {
-    return this.bloqueioService.listarOcorrencias(data, data, profissionalId).pipe(
-      map(ocorrencias => {
-        const doFisio = ocorrencias.map(ocorrenciaComoBloqueio).filter(bloqueio => !ehDoEstudio(bloqueio));
-        const alcancados = horario === null
-          ? doFisio.filter(ehDiaInteiro)
-          : bloqueiosDoHorario(doFisio, `${data}T${horario}`);
-        // O nome do fisio já abre a frase do aviso: descreve sem repeti-lo.
-        return alcancados.length > 0
-          ? alcancados.map(bloqueio => descreverBloqueio({ ...bloqueio, profissionalId: null })).join('; ')
-          : null;
-      }),
-      catchError(() => of(null))
-    );
-  }
-
   feedbackDaAtribuicao(aula: AulaResponseDTO): { texto: string; erro: boolean } | null {
     return this.atribuicaoFeedback?.aulaId === aula.id ? this.atribuicaoFeedback : null;
   }
@@ -524,11 +484,6 @@ export class AulaListComponent implements OnInit, OnDestroy {
   get aulaEmConfirmacao(): AulaResponseDTO | null {
     if (this.confirmarAulaId === null) return null;
     return this.aulas.find(aula => aula.id === this.confirmarAulaId) ?? null;
-  }
-
-  get aulaEmRemarcacao(): AulaResponseDTO | null {
-    if (this.remarcarAulaId === null) return null;
-    return this.aulas.find(aula => aula.id === this.remarcarAulaId) ?? null;
   }
 
   get profissionalEmConfirmacaoNome(): string {
@@ -600,129 +555,20 @@ export class AulaListComponent implements OnInit, OnDestroy {
 
   solicitarRemarcar(aula: AulaResponseDTO): void {
     if (this.acaoEmAndamento) return;
-
-    this.remarcarAulaId = aula.id;
-    // O campo abre na data atual da aula: remarcar costuma ser mover um ou dois
-    // dias, e partir do valor vigente poupa a digitação inteira.
-    this.remarcarData = aula.data;
-    this.remarcarHorario = normalizarHora(aula.horario) ?? '';
-    this.remarcarDataInvalida = false;
-    this.remarcarErro = null;
-    this.remarcarConflito = null;
-    this.remarcarConflitoAceito = false;
+    this.aulaEmRemarcacao = aula;
     this.erro = null;
-  }
-
-  /**
-   * `?remarcar=<id>` (issue #334): o atalho "Remarcar" das reposições pendentes
-   * abre a lista do paciente já com o diálogo de remarcação da aula. Vale uma
-   * vez — a recarga depois de remarcar não reabre o diálogo —, e só para a aula
-   * ainda não realizada, a única que a API remarca.
-   */
-  private abrirRemarcacaoPedida(): void {
-    if (this.remarcacaoPedidaAtendida) return;
-    this.remarcacaoPedidaAtendida = true;
-    // `?.`: rotas montadas sem query string (e os specs antigos) não trazem o mapa.
-    const pedido = Number(this.route.snapshot.queryParamMap?.get('remarcar'));
-    if (!Number.isInteger(pedido) || pedido <= 0) return;
-    const aula = this.aulas.find(a => a.id === pedido);
-    // Sai da URL: recarregar a página depois de remarcar não deve reabrir o diálogo.
-    const caminho = this.location?.path() ?? '';
-    if (caminho.includes('?')) this.location?.replaceState(caminho.split('?')[0]);
-    if (aula === undefined || aula.realizada) return;
-    this.solicitarRemarcar(aula);
-  }
-
-  aoAlterarDataRemarcacao(): void {
-    this.remarcarDataInvalida = false;
-    // A recusa era sobre a data anterior; mantê-la ao lado de um campo já
-    // alterado afirmaria de novo algo que deixou de valer.
-    this.remarcarErro = null;
-    this.remarcarConflito = null;
-    this.remarcarConflitoAceito = false;
   }
 
   cancelarRemarcar(): void {
-    if (this.acaoEmAndamento) return;
-    this.remarcarAulaId = null;
+    this.aulaEmRemarcacao = null;
   }
 
-  confirmarRemarcar(): void {
-    if (this.remarcarAulaId === null || this.acaoEmAndamento) return;
-
-    // Obrigatoriedade e formato. Data passada não é validada aqui de propósito: a
-    // API a aceita, para registrar reposições já ocorridas.
-    if (!DATA_ISO.test(this.remarcarData)) {
-      this.remarcarDataInvalida = true;
-      this.remarcarErro = null;
-      // Sem mover o foco, quem usa teclado ou leitor de tela fica no botão de
-      // confirmar e não recebe aviso nenhum: a mensagem está ligada ao campo por
-      // `aria-describedby`, que só é lido quando ele ganha foco.
-      this.remarcarDataInput?.nativeElement.focus();
-      return;
-    }
-
-    const aula = this.aulaEmRemarcacao;
-    // Horário em branco mantém o atual: a API só troca o que recebe.
-    const horario = this.remarcarHorario || null;
-    // Confirmar sem trocar nada é o caminho de um Enter distraído: o diálogo
-    // abre com a data e o horário atuais e o foco já no botão. A API trata como
-    // no-op e responde 200, mas o PATCH e o recarregamento seriam desperdício.
-    if (aula !== null && this.remarcarData === aula.data
-        && (horario === null || horario === normalizarHora(aula.horario))) {
-      this.remarcarAulaId = null;
-      return;
-    }
-
-    const id = this.remarcarAulaId;
-    // Aviso de conflito (issue #333) antes de gravar: o fisio da aula bloqueou o
-    // novo horário? O segundo clique, já avisado, segue.
-    const profissionalId = aula?.profissionalId ?? null;
-    if (profissionalId !== null && !this.remarcarConflitoAceito) {
-      const data = this.remarcarData;
-      this.acaoEmAndamento = true;
-      this.bloqueiosDoFisio(profissionalId, data, horario ?? normalizarHora(aula?.horario ?? null))
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(texto => {
-          this.acaoEmAndamento = false;
-          this.remarcarConflitoAceito = true;
-          if (texto === null) {
-            this.confirmarRemarcar();
-          } else {
-            this.remarcarConflito = `${aula?.profissionalNome ?? 'O profissional'} bloqueou este horário: ${texto}.`;
-          }
-          this.cdr.markForCheck();
-        });
-      return;
-    }
-    this.acaoEmAndamento = true;
-    this.remarcarErro = null;
-    this.erro = null;
-    this.service.remarcar(id, this.remarcarData, horario).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.acaoEmAndamento = false;
-        this.remarcarAulaId = null;
-        this.exibirSucesso('Aula remarcada.');
-        // Sem `markForCheck` o diálogo continuaria na tela, congelado no estado
-        // "processando", até a resposta do recarregamento: o callback do HTTP não
-        // marca a view OnPush como suja.
-        this.cdr.markForCheck();
-        // Recarrega em vez de trocar a aula na lista: a data é o critério de
-        // ordenação da listagem, e a aula remarcada muda de lugar.
-        this.carregar();
-      },
-      error: err => {
-        this.acaoEmAndamento = false;
-        // O diálogo fica aberto com o motivo dentro: o 409 diz por que a data não
-        // serve (aula já realizada, paciente já tem aula no dia, profissional sem
-        // vaga no novo horário) e existe para que
-        // se escolha outra ali mesmo. Fechar e jogar o texto na faixa do topo
-        // desfaria isso — reabrir o diálogo limparia a mensagem e devolveria o
-        // campo à data original, apagando o aviso na hora exata de agir sobre ele.
-        this.remarcarErro = extrairMensagemErro(err, 'Erro ao remarcar aula.');
-        this.cdr.markForCheck();
-      }
-    });
+  aoConcluirRemarcacao(): void {
+    this.aulaEmRemarcacao = null;
+    this.exibirSucesso('Aula remarcada.');
+    // Recarrega em vez de trocar a aula na lista: a data é o critério de
+    // ordenação da listagem, e a aula remarcada muda de lugar.
+    this.carregar();
   }
 
   private exibirSucesso(mensagem: string): void {

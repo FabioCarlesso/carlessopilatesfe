@@ -8,11 +8,9 @@ import { diasEntre, hojeIso, paraData, somarDias } from './calendario';
  * dos pagamentos dele, e o formulário de novo pagamento lê de volta o
  * pré-preenchimento que a ação "Renovar" monta.
  *
- * A API já gera a próxima cobrança sozinha (`CobrancaScheduler`, às 07:00,
- * quando faltam 7 dias ou menos), mas roda no modo Serverless da Railway: o job
- * só executa se a aplicação estiver acordada nesse horário, e uma execução
- * perdida não é refeita. Por isso a tela mostra tanto a cobrança que o job
- * gerou quanto a falta dela, e oferece o caminho manual.
+ * A renovação é manual: a geração automática da API (`CobrancaScheduler`) está
+ * desligada desde a carlessopilatesapi#271. A cobrança que ninguém lança deixa o
+ * paciente sem as próximas aulas na agenda, e por isso a tela aponta a falta dela.
  *
  * As datas circulam como `yyyy-MM-dd` e passam só pelos utilitários de
  * `calendario.ts`, nunca por `new Date(iso)`, que leria a data em UTC.
@@ -21,8 +19,8 @@ import { diasEntre, hojeIso, paraData, somarDias } from './calendario';
 /**
  * Antecedência, em dias, com que o detalhe do paciente passa a oferecer
  * "Renovar": faltando 15 dias ou menos para o fim do período pago (ou com ele
- * já terminado) e sem cobrança seguinte. É maior que os 7 dias do job da API de
- * propósito, para a equipe ter tempo de agir quando o job não roda.
+ * já terminado) e sem cobrança seguinte. É também a antecedência inicial do
+ * relatório de planos sem cobrança (issue #355).
  */
 export const DIAS_AVISO_RENOVACAO = 15;
 
@@ -61,8 +59,7 @@ export type SituacaoPlano =
     };
 
 /**
- * Pagamento de maior `periodoFim` do plano — a mesma regra do job da API
- * (`findTopByPlanoOrderByPeriodoFimDesc`). As datas ISO comparam como texto.
+ * Pagamento de maior `periodoFim` do plano — a cobrança vigente. As datas ISO comparam como texto.
  * Em empate, fica o de maior `id`, o mais recente.
  */
 export function ultimoPagamentoDoPlano(
@@ -84,10 +81,10 @@ export function ultimoPagamentoDoPlano(
 }
 
 /**
- * Próxima cobrança no mesmo esquema do job: começa no dia seguinte ao fim do
- * último período e vence {@link DIAS_VENCIMENTO_COBRANCA} dias depois. Manter o
- * mesmo `periodoInicio` do job é o que faz o `409` da API impedir cobrança
- * dupla quando os dois agem no mesmo período.
+ * Próxima cobrança: começa no dia seguinte ao fim do
+ * último período e vence {@link DIAS_VENCIMENTO_COBRANCA} dias depois. Sugerir
+ * sempre o mesmo `periodoInicio` é o que faz o `409` da API impedir cobrança
+ * dupla quando duas pessoas renovam o mesmo plano.
  */
 export function montarRenovacao(
   plano: PlanoResponseDTO,
@@ -110,7 +107,7 @@ export function montarRenovacao(
  * - sem plano ativo → `SEM_PLANO`;
  * - plano sem pagamentos → `SEM_PAGAMENTO`;
  * - último pagamento `PENDENTE` ou `VENCIDO` → `EM_ABERTO` (a próxima cobrança
- *   já existe, gerada pelo job ou pela equipe);
+ *   já existe);
  * - último pagamento `PAGO` faltando mais de `limite` dias → `PAGO`;
  * - último pagamento `PAGO` faltando `limite` dias ou menos, ou com o período
  *   já terminado (dias negativos) → `RENOVAR`.

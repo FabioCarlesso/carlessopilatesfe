@@ -20,7 +20,12 @@
     <dd>{{ statusLabel[p.status] }}, vence em {{ p.dataVencimento | localDate }}</dd>
   </dl>
   <p class="excluir-pagamento__aviso">
-    Os contatos de cobrança registrados nela também serão apagados. Esta ação não pode ser desfeita.
+    @if (p.tipo === 'COMPLEMENTO') {
+      Os contatos de cobrança registrados nela também serão apagados.
+    } @else {
+      As aulas e os contatos de cobrança registrados nela também serão apagados.
+    }
+    Esta ação não pode ser desfeita.
   </p>
   @if (erro(); as mensagem) {
     <div class="alert alert-danger" role="alert">{{ mensagem }}</div>

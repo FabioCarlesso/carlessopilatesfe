@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { isOnPush } from '../../../../testing/onpush';
 import { pagina } from '../../../../testing/pagina';
 import { BloqueioAgendaOcorrenciaDTO } from '../../../core/models/bloqueio-agenda';
@@ -56,7 +56,7 @@ describe('ConfirmacoesComponent', () => {
     reposicoes?: AulaResponseDTO[];
     profissionais?: ProfissionalResponseDTO[];
   } = {}): void {
-    aulaSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'listarReposicoesPendentes', 'confirmar']);
+    aulaSpy = jasmine.createSpyObj('AulaService', ['listarPorPeriodo', 'listarReposicoesPendentes', 'confirmar', 'remarcar']);
     bloqueioSpy = jasmine.createSpyObj('BloqueioAgendaService', ['listarOcorrencias']);
     profissionalSpy = jasmine.createSpyObj('ProfissionalService', ['listar']);
     aulaSpy.listarPorPeriodo.and.returnValue(of(opcoes.aulas ?? []));
@@ -86,6 +86,19 @@ describe('ConfirmacoesComponent', () => {
   const botao = (id: number, rotulo: string) =>
     Array.from(linha(id).querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.trim() === rotulo) ?? null;
   const dias = () => todos('.cf-dia').map(b => normalizarEspacos(b.textContent));
+
+  it('should mark the classes with an open payment (issue #347)', () => {
+    setup({
+      aulas: [
+        aula({ id: 1, statusPagamento: 'PENDENTE' }),
+        aula({ id: 2, statusPagamento: 'VENCIDO' }),
+        aula({ id: 3, statusPagamento: 'PAGO' }),
+        aula({ id: 4 })
+      ]
+    });
+    const selos = [1, 2, 3, 4].map(id => linha(id).querySelector('.badge-pagamento')?.textContent?.trim() ?? null);
+    expect(selos).toEqual(['Pagamento pendente', 'Pagamento vencido', null, null]);
+  });
 
   it('should use OnPush change detection strategy', () => {
     expect(isOnPush(ConfirmacoesComponent)).toBeTrue();
@@ -319,7 +332,7 @@ describe('ConfirmacoesComponent', () => {
       aula({ id: 12, pacienteNome: 'Maria', pacienteId: 51, data: '2026-11-27', statusConfirmacao: 'NAO_VEM', desfechoAusencia: 'REPOSICAO', profissionalNome: null, profissionalId: null })
     ];
 
-    it('should list them with the original date, the physio and a Remarcar link to the existing dialog', () => {
+    it('should list them with the original date, the physio and a Remarcar button', () => {
       setup({ reposicoes: pendentes });
       const itens = todos('.cf-reposicao');
       expect(itens.length).toBe(2);
@@ -327,8 +340,72 @@ describe('ConfirmacoesComponent', () => {
       expect(normalizarEspacos(itens[0].textContent)).toContain('Claudia');
       expect(normalizarEspacos(itens[0].textContent)).toContain('Gripe');
       expect(normalizarEspacos(itens[1].textContent)).toContain('Sem profissional');
-      const link = itens[0].querySelector('a') as HTMLAnchorElement;
-      expect(link.getAttribute('href')).toBe('/aulas/paciente/50?remarcar=11');
+      expect(itens[0].querySelector('a')).toBeNull();
+      expect(itens[0].querySelector('button')!.getAttribute('aria-label')).toBe('Remarcar a aula de João Souza');
+    });
+
+    describe('remarcar (issue #349)', () => {
+      function remarcar(data: string): void {
+        (el().querySelector('.cf-reposicao button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const campo = el().querySelector('#remarcarData') as HTMLInputElement;
+        campo.value = data;
+        campo.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        (el().querySelector('app-remarcar-aula-dialog .btn-primary') as HTMLButtonElement).click();
+        fixture.detectChanges();
+      }
+      const remarcada = aula({ id: 11, pacienteNome: 'João Souza', data: '2026-12-04', reposicao: true });
+
+      it('should take it off the list and show it on the day, without leaving the screen', () => {
+        setup({ reposicoes: pendentes });
+        aulaSpy.remarcar.and.returnValue(of(remarcada));
+        aulaSpy.listarPorPeriodo.and.returnValue(of([remarcada]));
+        remarcar('2026-12-04');
+
+        expect(aulaSpy.remarcar).toHaveBeenCalledOnceWith(11, '2026-12-04', '08:00');
+        expect(el().querySelector('app-remarcar-aula-dialog')).toBeNull();
+        expect(todos('.cf-reposicao').map(item => item.querySelector('strong')?.textContent)).toEqual(['Maria']);
+        expect(linha(11).textContent).toContain('Reposição');
+        expect(texto('[data-testid="reposicao-feedback"]'))
+          .toBe('Aula de João Souza remarcada para 4 de dezembro de 2026 às 08:00.');
+      });
+
+      it('should keep the screen while reloading the day and if the reload fails', () => {
+        setup({ aulas: [aula({ id: 1 })], reposicoes: pendentes });
+        aulaSpy.remarcar.and.returnValue(of(remarcada));
+        const recarga = new Subject<AulaResponseDTO[]>();
+        aulaSpy.listarPorPeriodo.and.returnValue(recarga);
+        remarcar('2026-12-04');
+        expect(component.loading()).toBeFalse();
+        expect(linha(1)).not.toBeNull();
+
+        recarga.error(new HttpErrorResponse({ status: 500 }));
+        fixture.detectChanges();
+        expect(component.erro()).toBeNull();
+        expect(linha(1)).not.toBeNull();
+        expect(todos('.cf-reposicao').length).toBe(1);
+      });
+
+      it('should keep it on the list when the API refuses', () => {
+        setup({ reposicoes: pendentes });
+        aulaSpy.remarcar.and.returnValue(throwError(() => new HttpErrorResponse({
+          status: 409, error: { detail: 'Paciente já possui aula na data' }
+        })));
+        remarcar('2026-12-04');
+        expect(texto('.remarcar-erro')).toBe('Paciente já possui aula na data');
+        expect(todos('.cf-reposicao').length).toBe(2);
+      });
+
+      it('should close on cancel', () => {
+        setup({ reposicoes: pendentes });
+        (el().querySelector('.cf-reposicao button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        (el().querySelector('app-remarcar-aula-dialog .btn-outline') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(el().querySelector('app-remarcar-aula-dialog')).toBeNull();
+        expect(todos('.cf-reposicao').length).toBe(2);
+      });
     });
 
     it('should filter by patient name, ignoring accents and case', () => {

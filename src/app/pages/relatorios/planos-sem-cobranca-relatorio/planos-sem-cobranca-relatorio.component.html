@@ -1,0 +1,136 @@
+<div class="page-header">
+  <h1>Planos sem Cobrança</h1>
+  <a routerLink="/relatorios" class="btn btn-outline">Voltar</a>
+</div>
+
+<p class="page-subtitle">
+  Planos ativos <strong>sem cobrança vigente</strong> ou com o período perto do fim. Sem a próxima cobrança, as aulas
+  seguintes não entram na agenda. <strong>Lançar cobrança</strong> abre o formulário já preenchido, para conferir e salvar.
+</p>
+
+@if (erro) {
+  <div class="alert alert-danger" role="alert">{{ erro }}</div>
+}
+
+<form class="form-card relatorio-form" [formGroup]="form" (ngSubmit)="consultar()" novalidate>
+  <div class="form-row">
+    <div class="form-group">
+      <label for="dias">Encerra em até (dias)</label>
+      <input id="dias" type="number" formControlName="dias" class="form-control" min="0" [max]="limiteDias" step="1"
+        (change)="consultar()" [class.is-invalid]="!!erroDias" [attr.aria-invalid]="erroDias ? true : null"
+        [attr.aria-describedby]="erroDias ? 'dias-erro' : null" />
+      @if (erroDias) {
+        <div id="dias-erro" class="invalid-feedback dias-erro" role="alert">{{ erroDias }}</div>
+      }
+    </div>
+
+    <div class="form-group">
+      <label for="situacao">Situação</label>
+      <select id="situacao" formControlName="situacao" class="form-control">
+        <option [ngValue]="null">Todas</option>
+        @for (situacao of situacoes; track situacao[0]) {
+          <option [ngValue]="situacao[0]">{{ situacao[1] }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary" [disabled]="loading">Consultar</button>
+    <button type="button" class="btn btn-secondary" (click)="exportar()" [disabled]="!relatorio || exportando">
+      {{ exportando ? 'Gerando Excel...' : 'Exportar Excel' }}
+    </button>
+  </div>
+</form>
+
+@if (loading || exportando) {
+  <app-carregando [mensagem]="exportando ? 'Gerando arquivo...' : 'Carregando...'" />
+}
+
+@if (relatorio) {
+  <section class="relatorio-resultado" aria-label="Resultado do relatório de planos sem cobrança">
+    <div class="summary-grid">
+      <div class="summary-item" data-card="sem-cobranca">
+        <span class="label">Sem cobrança</span>
+        <strong>{{ relatorio.totais.semCobranca }}</strong>
+        <span class="detalhe">nenhuma cobrança lançada</span>
+      </div>
+      <div class="summary-item" data-card="encerrados">
+        <span class="label">Período encerrado</span>
+        <strong>{{ relatorio.totais.encerrados }}</strong>
+      </div>
+      <div class="summary-item" data-card="a-encerrar">
+        <span class="label">A encerrar</span>
+        <strong>{{ relatorio.totais.aEncerrar }}</strong>
+        <span class="detalhe">em até {{ relatorio.dias }} {{ relatorio.dias === 1 ? 'dia' : 'dias' }}</span>
+      </div>
+      <div class="summary-item" data-card="valor">
+        <span class="label">Valor não lançado</span>
+        <strong>{{ relatorio.totais.valorNaoLancado | currency:'BRL' }}</strong>
+        <span class="detalhe">sem cobrança e encerrados</span>
+      </div>
+    </div>
+
+    @if (linhas.length === 0) {
+      <div class="empty-state">Todos os planos ativos têm cobrança vigente.</div>
+    } @else if (linhasFiltradas.length === 0) {
+      <div class="empty-state">Nenhum plano com a situação escolhida.</div>
+    } @else {
+      <p class="table-scroll-hint">
+        Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+      </p>
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Planos sem cobrança vigente">
+        <table class="table table-sticky-first-col tabela-planos">
+          <thead>
+            <tr>
+              <th>Paciente</th>
+              <th>Telefone</th>
+              <th>Plano</th>
+              <th>Situação</th>
+              <th class="cabecalho-quebra">Coberto até</th>
+              <th class="cabecalho-quebra">Dias restantes</th>
+              <th>Aulas</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (linha of linhasFiltradas; track linha.plano.id) {
+              <tr>
+                <td class="coluna-nome">
+                  <a [routerLink]="['/pacientes', linha.paciente.id]">{{ linha.paciente.nome }}</a>
+                </td>
+                <td class="nowrap">{{ linha.paciente.telefone || '—' }}</td>
+                <td class="coluna-plano">
+                  <span>{{ linha.descricaoPlano }}</span>
+                  <span class="texto-secundario">{{ linha.plano.valor | currency:'BRL' }}</span>
+                </td>
+                <td>
+                  <span class="badge"
+                    [class.badge--danger]="linha.situacao !== 'A_ENCERRAR'"
+                    [class.badge--warning]="linha.situacao === 'A_ENCERRAR'">
+                    {{ situacaoLabel[linha.situacao] }}
+                  </span>
+                </td>
+                <td class="nowrap">{{ linha.periodoFim ? (linha.periodoFim | date:'dd/MM/yyyy') : '—' }}</td>
+                <td>{{ linha.diasRestantes ?? '—' }}</td>
+                <td class="nowrap">
+                  @if (linha.aulasPacote !== null) {
+                    {{ linha.aulasRealizadas ?? 0 }} de {{ linha.aulasPacote }}
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="nowrap">
+                  <a class="btn btn-sm btn-primary" [routerLink]="['/pagamentos/novo', linha.paciente.id]"
+                    [queryParams]="linha.preenchimento" [attr.aria-label]="'Lançar cobrança de ' + linha.paciente.nome">
+                    Lançar cobrança
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
