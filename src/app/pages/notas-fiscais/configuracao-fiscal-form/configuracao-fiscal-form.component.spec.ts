@@ -28,7 +28,10 @@ describe('ConfiguracaoFiscalFormComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     el = fixture.nativeElement;
+    document.body.appendChild(el);
   }
+
+  afterEach(() => el.remove());
 
   it('should send back the whole configuration with its version', () => {
     abrir(CONFIGURACAO_FISCAL);
@@ -41,6 +44,9 @@ describe('ConfiguracaoFiscalFormComponent', () => {
     abrir(null);
     component.salvar();
     expect(service.salvar).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(document.activeElement?.id).toBe('cnpj');
+    expect(el.querySelector('label[for="cnpj"]')?.textContent).toBe('CNPJ *');
     expect(Object.keys(component.problemas)).toContain('cnpj');
     expect(component.problemas['modeloDescricaoServico']).toBeUndefined();
 

@@ -1,5 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
+import {
+  afterNextRender, ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, Injector, OnDestroy, OnInit
+} from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { Observable, of, Subject, switchMap } from 'rxjs';
@@ -65,6 +67,7 @@ export class NotaFiscalFormComponent implements OnInit, OnDestroy, ComAlteracoes
   private readonly configuracaoService = inject(ConfiguracaoFiscalService);
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly authService = inject(AuthService);
   readonly papeis = PAPEIS;
   readonly grupos = GRUPOS_NOTA;
@@ -352,8 +355,8 @@ export class NotaFiscalFormComponent implements OnInit, OnDestroy, ComAlteracoes
     this.errosEmissao = {};
   }
 
-  /** O destaque do erro só entra na página no próximo ciclo. */
+  /** O destaque só existe depois de renderizado; um `setTimeout` pode rodar antes disso. */
   private focarErro(): void {
-    setTimeout(() => focarPrimeiroComErro(this.host));
+    afterNextRender(() => focarPrimeiroComErro(this.host), { injector: this.injector });
   }
 }

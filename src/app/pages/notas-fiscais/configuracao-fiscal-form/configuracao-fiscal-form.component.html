@@ -7,12 +7,12 @@
   <app-carregando mensagem="Carregando configuração fiscal..." />
 } @else if (carregada) {
   @if (podeEditar) {
-    <p>
+    <p class="orientacao">
       Sugestão inicial de cada nota. Mudar aqui não altera rascunhos nem notas emitidas. Confirme os códigos com a
       contabilidade.
     </p>
   } @else if (cadastrada) {
-    <p>Somente administradores alteram a configuração fiscal.</p>
+    <p class="orientacao">Somente administradores alteram a configuração fiscal.</p>
   } @else {
     <div class="alert alert-warning">A configuração fiscal ainda não foi preenchida. Peça a um administrador para preenchê-la.</div>
   }
@@ -21,7 +21,7 @@
     <div class="form-card">
       @for (grupo of grupos; track grupo.titulo) {
         <h2 class="form-section-title">{{ grupo.titulo }}</h2>
-        <app-campos-fiscais [campos]="grupo.campos" [form]="form" [problemas]="problemas" [comoErro]="true"
+        <app-campos-fiscais [campos]="grupo.campos" [form]="form" [problemas]="problemas" [comoErro]="true" [marcarObrigatorios]="true"
           [leitura]="!podeEditar" />
       }
       @if (podeEditar) {

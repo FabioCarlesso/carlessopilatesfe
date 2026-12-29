@@ -18,7 +18,7 @@
 
 @if (nota) {
   @if (!emitida) {
-    <p>As alterações valem só para esta nota: não mudam o cadastro do paciente, do tomador nem a configuração fiscal.</p>
+    <p class="orientacao">As alterações valem só para esta nota: não mudam o cadastro do paciente, do tomador nem a configuração fiscal.</p>
     @if (semConfiguracao) {
       <div class="alert alert-warning">
         A configuração fiscal do estúdio ainda não foi preenchida.

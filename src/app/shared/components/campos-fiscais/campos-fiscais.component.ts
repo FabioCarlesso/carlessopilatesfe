@@ -28,6 +28,8 @@ export class CamposFiscaisComponent implements OnDestroy {
   @Input() comoErro = false;
   @Input() leitura = false;
   @Input() copiavel = false;
+  /** Só onde a obrigatoriedade é fixa: na nota ela depende dos outros campos, e quem a aponta é a API. */
+  @Input() marcarObrigatorios = false;
 
   copiado: string | null = null;
   anuncio = '';

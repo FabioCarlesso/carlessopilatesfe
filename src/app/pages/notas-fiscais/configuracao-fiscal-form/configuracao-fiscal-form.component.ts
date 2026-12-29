@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, OnInit } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, Injector, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ValidatorFn } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PAPEIS } from '../../../core/models/auth';
@@ -39,11 +39,13 @@ function validador(campo: CampoFiscal): ValidatorFn {
   selector: 'app-configuracao-fiscal-form',
   imports: [RouterLink, CamposFiscaisComponent, CarregandoComponent],
   templateUrl: './configuracao-fiscal-form.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './configuracao-fiscal-form.component.scss'
 })
 export class ConfiguracaoFiscalFormComponent implements OnInit {
   private readonly service = inject(ConfiguracaoFiscalService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly podeEditar = inject(AuthService).hasAnyRole(PAPEIS.admin);
   readonly grupos = GRUPOS_CONFIGURACAO;
 
@@ -116,6 +118,6 @@ export class ConfiguracaoFiscalFormComponent implements OnInit {
   }
 
   private focarErro(): void {
-    setTimeout(() => focarPrimeiroComErro(this.host));
+    afterNextRender(() => focarPrimeiroComErro(this.host), { injector: this.injector });
   }
 }

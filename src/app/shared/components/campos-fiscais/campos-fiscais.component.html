@@ -6,7 +6,7 @@
       @if (leitura) {
         <span class="label">{{ campo.rotulo }}</span>
       } @else {
-        <label [for]="campo.nome">{{ campo.rotulo }}{{ campo.obrigatorio ? ' *' : '' }}</label>
+        <label [for]="campo.nome">{{ campo.rotulo }}{{ marcarObrigatorios && campo.obrigatorio ? ' *' : '' }}</label>
       }
       <div class="campo__linha">
         @if (leitura) {
