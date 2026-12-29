@@ -5,6 +5,8 @@ export interface EnderecoDTO {
   cidade: string;
   uf: string;
   cep: string;
+  /** Código IBGE do município, usado na NFS-e (carlessopilatesapi#303). */
+  municipioCodigoIbge?: string | null;
 }
 
 export interface PacienteResponseDTO {

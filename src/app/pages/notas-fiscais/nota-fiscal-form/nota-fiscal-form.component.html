@@ -1,0 +1,115 @@
+<div class="page-header">
+  <div>
+    <h1>{{ emitida ? 'Nota emitida' : 'Conferir e emitir' }}</h1>
+    @if (nota) {
+      <p class="page-subtitle">
+        <a [routerLink]="['/pacientes', nota.pacienteId]">{{ nota.pacienteNome }}</a> · pagamento de
+        {{ nota.valorPagamento | currency:'BRL' }} em {{ nota.dataPagamento | localDate }}
+        <span class="badge" [class]="classe[nota.situacao]">{{ rotulo[nota.situacao] }}</span>
+      </p>
+    }
+  </div>
+  <a routerLink="/notas-fiscais" [queryParams]="filtrosLista" class="btn btn-outline">Voltar</a>
+</div>
+
+@if (loading) {
+  <app-carregando mensagem="Carregando nota..." />
+}
+
+@if (nota) {
+  @if (!emitida) {
+    <p>As alterações valem só para esta nota: não mudam o cadastro do paciente, do tomador nem a configuração fiscal.</p>
+    @if (semConfiguracao) {
+      <div class="alert alert-warning">
+        A configuração fiscal do estúdio ainda não foi preenchida.
+        @if (authService.hasAnyRole(papeis.admin)) {
+          <a routerLink="/notas-fiscais/configuracao">Preencher a configuração fiscal</a>
+        } @else {
+          Peça a um administrador para preenchê-la.
+        }
+        @if (nota.situacao === 'RASCUNHO') {
+          Depois, use "Restaurar dados originais" para trazê-la a este rascunho.
+        }
+      </div>
+    }
+    @for (aviso of avisosGerais; track aviso) {
+      <div class="alert alert-warning">Atenção: {{ aviso }}.</div>
+    }
+    @if (resumo.length > 0) {
+      <section class="alert alert-warning" aria-labelledby="titulo-pendencias">
+        <h2 id="titulo-pendencias" class="pendencias__titulo">
+          {{ resumo.length === 1 ? 'Falta 1 campo para emitir' : 'Faltam ' + resumo.length + ' campos para emitir' }}
+        </h2>
+        <ul class="pendencias">
+          @for (item of resumo; track item.nome) {
+            <li>
+              <button type="button" class="pendencias__campo" (click)="irParaCampo(item.nome)">{{ item.rotulo }}</button>:
+              {{ item.mensagem }}
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  <fieldset class="bloco" [disabled]="processando">
+    <legend class="bloco__legenda">Dados da nota</legend>
+    @for (grupo of grupos; track grupo.titulo) {
+      <section class="form-card bloco__secao">
+        <h2 class="form-section-title">{{ grupo.titulo }}</h2>
+        <app-campos-fiscais [campos]="grupo.campos" [form]="dados" [problemas]="problemas" [avisos]="conferir"
+          [comoErro]="comoErro" [leitura]="emitida" [copiavel]="true" />
+      </section>
+    }
+  </fieldset>
+
+  <section class="form-card bloco__secao">
+    <h2 class="form-section-title">{{ emitida ? 'Dados da emissão' : 'Registro da emissão' }}</h2>
+    @if (!emitida) {
+      <p>Depois de emitir no portal nacional, informe o número e a data. Estes campos só são gravados ao marcar a nota como emitida.</p>
+    }
+    <fieldset class="bloco" [disabled]="processando">
+      <legend class="bloco__legenda">Emissão</legend>
+      <app-campos-fiscais [campos]="camposEmissao" [form]="emissao" [problemas]="errosEmissao" [comoErro]="true" />
+    </fieldset>
+    @if (emitida && nota.linkArquivo) {
+      <p class="arquivo"><a [href]="nota.linkArquivo" target="_blank" rel="noopener noreferrer">Abrir o arquivo da nota</a></p>
+    }
+
+    <div class="form-actions">
+      @if (emitida) {
+        <button type="button" class="btn btn-primary" [disabled]="processando" (click)="corrigirEmissao()">Salvar correção</button>
+      } @else {
+        <button type="button" class="btn btn-primary" [disabled]="processando" (click)="pedirEmissao()">Marcar como emitida</button>
+        <button type="button" class="btn btn-secondary" [disabled]="processando" (click)="salvarRascunho()">Salvar rascunho</button>
+        <button type="button" class="btn btn-outline" (click)="dialogo = 'restaurar'"
+          [disabled]="processando || (nota.situacao === 'PENDENTE' && !dadosAlterados)">Restaurar dados originais</button>
+      }
+    </div>
+  </section>
+}
+
+@if (erro) {
+  <div class="alert alert-danger" role="alert">{{ erro }}</div>
+}
+<div role="status">
+  @if (sucesso) {
+    <div class="alert alert-success">{{ sucesso }}</div>
+  }
+</div>
+
+@if (dialogo === 'restaurar') {
+  <app-confirmar-dialog titulo="Restaurar dados originais" variante="perigo" textoConfirmar="Restaurar"
+    mensagem="O que foi alterado nesta nota será perdido, e os dados voltam a ser os do cadastro e da configuração fiscal."
+    (confirmar)="restaurar()" (cancelar)="dialogo = null" />
+}
+@if (dialogo === 'emitir') {
+  <app-confirmar-dialog titulo="Marcar como emitida" textoConfirmar="Marcar como emitida"
+    mensagem="Confirme que a nota já foi emitida no portal nacional com estes dados. Depois disso, só o número, a data, o link e as observações podem ser corrigidos."
+    (confirmar)="emitir()" (cancelar)="dialogo = null" />
+}
+@if (dialogo === 'sair') {
+  <app-confirmar-dialog titulo="Sair sem salvar?" variante="perigo" textoConfirmar="Sair sem salvar"
+    textoCancelar="Continuar editando" mensagem="As alterações feitas nesta nota ainda não foram salvas."
+    (confirmar)="responderSaida(true)" (cancelar)="responderSaida(false)" />
+}

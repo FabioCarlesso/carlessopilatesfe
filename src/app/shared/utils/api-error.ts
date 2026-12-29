@@ -99,3 +99,15 @@ export async function extrairMensagemErroBlob(err: unknown, fallback: string): P
     fallback
   );
 }
+
+export interface CampoInvalido {
+  campo: string | null;
+  mensagem: string;
+}
+
+/** Itens de `campos` do erro da API (`400` de validação e `422` da emissão de nota); vazio quando não há. */
+export function camposInvalidos(err: unknown): CampoInvalido[] {
+  if (!(err instanceof HttpErrorResponse)) return [];
+  const campos = (err.error as { campos?: unknown } | null)?.campos;
+  return Array.isArray(campos) ? (campos as CampoInvalido[]) : [];
+}

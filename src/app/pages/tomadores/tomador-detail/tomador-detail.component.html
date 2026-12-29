@@ -29,6 +29,10 @@
         <span class="label">Telefone</span>
         <span>{{ tomador.telefone ? telefone(tomador.telefone) : '-' }}</span>
       </div>
+      <div class="detail-item">
+        <span class="label">Endereço</span>
+        <span>{{ endereco(tomador) || '-' }}</span>
+      </div>
       @if (tomador.observacoes) {
         <div class="detail-item">
           <span class="label">Observações</span>

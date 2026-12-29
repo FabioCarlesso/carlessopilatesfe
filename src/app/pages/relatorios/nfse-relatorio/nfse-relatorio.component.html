@@ -1,6 +1,9 @@
 <div class="page-header">
   <h1>Emissão de NFSEs</h1>
-  <a routerLink="/relatorios" class="btn btn-outline">Voltar</a>
+  <div class="acoes">
+    <a routerLink="/notas-fiscais" [queryParams]="{ mes: consultado ? form.value.competencia : null }" class="btn btn-primary">Conferir e emitir notas</a>
+    <a routerLink="/relatorios" class="btn btn-outline">Voltar</a>
+  </div>
 </div>
 
 @if (erro) {

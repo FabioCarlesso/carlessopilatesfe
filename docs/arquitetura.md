@@ -7,7 +7,7 @@ SPA Angular com componentes standalone, organizada em três camadas dentro de
 
 | Camada | Responsabilidade |
 |---|---|
-| `core/` | Integração com a API e regras de acesso: `models/` (DTOs e interfaces), `services/` (um serviço por recurso REST), `validators/` (`ValidatorFn` reutilizáveis de formulário), `interceptors/` (token, renovação de sessão e tratamento de `403`) `guards/` (`authGuard` e `roleGuard`) e `config/` (chaves de funcionalidade fixas no build). |
+| `core/` | Integração com a API e regras de acesso: `models/` (DTOs e interfaces), `services/` (um serviço por recurso REST), `validators/` (`ValidatorFn` reutilizáveis de formulário), `interceptors/` (token, renovação de sessão e tratamento de `403`) `guards/` (`authGuard`, `roleGuard` e `alteracoesPendentesGuard`, que pergunta antes de sair sem salvar) e `config/` (chaves de funcionalidade fixas no build). |
 | `pages/` | Uma pasta por área funcional, com um componente por tela. Componentes de página orquestram serviços do `core` e não falam com a API diretamente. |
 | `shared/` | Reuso entre páginas: `components/` (componentes de UI), `directives/` (diretivas de atributo, como a máscara de entrada), `services/` (utilitários injetáveis), `pipes/` e `utils/` (funções puras, sem dependência do DOM e com cobertura própria). |
 

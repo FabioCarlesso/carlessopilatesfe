@@ -47,6 +47,51 @@
           placeholder="(00) 00000-0000" class="form-control" />
       </div>
     </div>
+    <h2 class="form-section-title">Endereço</h2>
+    <p class="field-hint">Opcional. A nota fiscal exige o endereço completo quando o tomador tem CNPJ.</p>
+    <div formGroupName="endereco">
+      <div class="form-row">
+        <div class="form-group flex-3">
+          <label for="logradouro">Logradouro</label>
+          <input id="logradouro" formControlName="logradouro" type="text" maxlength="255" class="form-control" />
+        </div>
+        <div class="form-group flex-1">
+          <label for="numero">Número</label>
+          <input id="numero" formControlName="numero" type="text" maxlength="20" class="form-control" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="bairro">Bairro</label>
+          <input id="bairro" formControlName="bairro" type="text" maxlength="100" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label for="cidade">Cidade</label>
+          <input id="cidade" formControlName="cidade" type="text" maxlength="100" class="form-control" />
+        </div>
+        <div class="form-group flex-1">
+          <label for="uf">UF</label>
+          <input id="uf" formControlName="uf" type="text" maxlength="2" class="form-control" />
+        </div>
+        <div class="form-group flex-1">
+          <label for="cep">CEP</label>
+          <input id="cep" formControlName="cep" appMascara="cep" type="text" inputmode="numeric" autocomplete="postal-code"
+            placeholder="00000-000" class="form-control" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="municipioCodigoIbge">Código IBGE do município</label>
+          <input id="municipioCodigoIbge" formControlName="municipioCodigoIbge" type="text" inputmode="numeric"
+            maxlength="7" class="form-control" [class.is-invalid]="campo('endereco.municipioCodigoIbge')?.invalid && campo('endereco.municipioCodigoIbge')?.touched"
+            aria-describedby="municipioCodigoIbge-hint" />
+          @if (campo('endereco.municipioCodigoIbge')?.invalid && campo('endereco.municipioCodigoIbge')?.touched) {
+            <div class="invalid-feedback">O código tem 7 dígitos.</div>
+          }
+          <div id="municipioCodigoIbge-hint" class="field-hint">Usado na nota fiscal. 7 dígitos.</div>
+        </div>
+      </div>
+    </div>
     <div class="form-group">
       <label for="observacoes">Observações</label>
       <textarea id="observacoes" formControlName="observacoes" rows="3" maxlength="500" class="form-control"

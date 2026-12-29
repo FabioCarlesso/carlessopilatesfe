@@ -65,7 +65,7 @@
               <a [href]="nota.linkArquivo" target="_blank" rel="noopener noreferrer"
                 class="btn btn-outline btn-sm" [attr.aria-label]="'Abrir NFSE de ' + nota.competencia + ' em nova aba'">Abrir NFSE</a>
             }
-            <a [routerLink]="['/pacientes', pacienteId, 'nfse-emitidas', nota.id, 'editar']"
+            <a [routerLink]="nota.pagamentoId ? ['/notas-fiscais/pagamento', nota.pagamentoId] : ['/pacientes', pacienteId, 'nfse-emitidas', nota.id, 'editar']"
             class="btn btn-secondary btn-sm">Editar</a>
           </div>
         </div>

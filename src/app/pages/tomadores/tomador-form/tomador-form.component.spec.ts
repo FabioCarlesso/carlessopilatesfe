@@ -55,9 +55,23 @@ describe('TomadorFormComponent', () => {
       component.salvar();
 
       expect(serviceSpy.cadastrar).toHaveBeenCalledWith({
-        nome: 'Empresa Ltda', cpfCnpj: '11222333000181', email: undefined, telefone: undefined, observacoes: undefined
+        nome: 'Empresa Ltda', cpfCnpj: '11222333000181', email: undefined, telefone: undefined, observacoes: undefined,
+        endereco: undefined
       });
       expect(router.navigate).toHaveBeenCalledWith(['/tomadores', 3]);
+    });
+
+    it('should send the whole address, without masks, when any field is filled', () => {
+      serviceSpy.cadastrar.and.returnValue(of(empresa));
+      component.form.patchValue({
+        nome: 'Empresa Ltda', cpfCnpj: '11222333000181', endereco: { uf: 'sp', cep: '01001-000', municipioCodigoIbge: '3550308' }
+      });
+
+      component.salvar();
+
+      expect(serviceSpy.cadastrar.calls.mostRecent().args[0].endereco).toEqual({
+        logradouro: '', numero: '', bairro: '', cidade: '', uf: 'SP', cep: '01001000', municipioCodigoIbge: '3550308'
+      });
     });
 
     it('should show the API message when the document already belongs to another tomador', () => {

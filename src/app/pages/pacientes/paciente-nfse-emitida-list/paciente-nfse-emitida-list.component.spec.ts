@@ -236,6 +236,13 @@ describe('PacienteNfseEmitidaListComponent', () => {
     });
   });
 
+  it('should edit the nota of a payment in its own screen (issue #366)', async () => {
+    await setup([{ ...mockNota, pagamentoId: 7 }, mockNotaAntiga]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('a[href="/notas-fiscais/pagamento/7"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/pacientes/10/nfse-emitidas/2/editar"]')).not.toBeNull();
+  });
+
   it('should wrap a 50-digit nota number inside its own column', async () => {
     const chave = '3'.repeat(50);
     await setup([{ ...mockNota, numeroNota: chave }]);

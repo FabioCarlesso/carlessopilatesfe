@@ -56,3 +56,12 @@ export function focarPrimeiroCampo(host: HostRef): boolean {
   focar(alvo);
   return true;
 }
+
+/** Foca o primeiro campo com `aria-invalid="true"`, para erros que vêm da API e não do formulário. */
+export function focarPrimeiroComErro(host: HostRef): boolean {
+  const alvo = resolverHost(host)?.querySelector<HTMLElement>('[aria-invalid="true"]:not([disabled])');
+  if (!alvo) return false;
+
+  focar(alvo);
+  return true;
+}

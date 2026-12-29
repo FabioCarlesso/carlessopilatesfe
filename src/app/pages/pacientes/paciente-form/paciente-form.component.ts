@@ -120,7 +120,9 @@ export class PacienteFormComponent implements OnInit, AfterViewInit {
         bairro: [''],
         cidade: [''],
         uf: [''],
-        cep: ['']
+        cep: [''],
+        // Enviado mesmo sem edição: a API substitui o endereço inteiro, e omiti-lo apagaria o código.
+        municipioCodigoIbge: ['', [Validators.pattern(/^\d{7}$/)]]
       }),
       notaFiscal: this.fb.group({
         cpfNaNota: [false],

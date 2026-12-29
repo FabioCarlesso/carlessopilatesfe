@@ -2,6 +2,7 @@ import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnInit }
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { EnderecoDTO } from '../../../core/models/paciente';
 import { TomadorService } from '../../../core/services/tomador.service';
 import { cpfCnpjValidator } from '../../../core/validators/cpf-cnpj.validator';
 import { MascaraDirective } from '../../../shared/directives/mascara.directive';
@@ -30,6 +31,7 @@ export class TomadorFormComponent implements OnInit, AfterViewInit {
   erro: string | null = null;
   parametroInvalido = false;
   private version: number | null = null;
+  private tinhaEndereco = false;
 
   constructor(
     private fb: FormBuilder,
@@ -45,7 +47,16 @@ export class TomadorFormComponent implements OnInit, AfterViewInit {
       cpfCnpj: ['', [Validators.required, cpfCnpjValidator]],
       email: ['', [Validators.email]],
       telefone: [''],
-      observacoes: ['', [Validators.maxLength(500)]]
+      observacoes: ['', [Validators.maxLength(500)]],
+      endereco: this.fb.group({
+        logradouro: [''],
+        numero: [''],
+        bairro: [''],
+        cidade: [''],
+        uf: [''],
+        cep: [''],
+        municipioCodigoIbge: ['', [Validators.pattern(/^\d{7}$/)]]
+      })
     });
 
     if (this.route.snapshot.paramMap.get('id') === null) return;
@@ -65,8 +76,10 @@ export class TomadorFormComponent implements OnInit, AfterViewInit {
           cpfCnpj: exibirValorGravado('cpfCnpj', t.cpfCnpj),
           email: t.email ?? '',
           telefone: t.telefone ?? '',
-          observacoes: t.observacoes ?? ''
+          observacoes: t.observacoes ?? '',
+          endereco: t.endereco ?? {}
         });
+        this.tinhaEndereco = !!t.endereco;
         this.version = t.version;
         this.loading = false;
       },
@@ -99,15 +112,17 @@ export class TomadorFormComponent implements OnInit, AfterViewInit {
       telefone: somenteDigitos(v.telefone),
       observacoes: v.observacoes.trim()
     };
+    const endereco = this.enderecoInformado(v.endereco);
 
     const obs = this.isEdit && this.tomadorId !== null
-      ? this.service.atualizar(this.tomadorId, { ...dados, version: this.version })
+      ? this.service.atualizar(this.tomadorId, { ...dados, endereco, version: this.version })
       : this.service.cadastrar({
           nome: dados.nome,
           cpfCnpj: dados.cpfCnpj,
           email: dados.email || undefined,
           telefone: dados.telefone || undefined,
-          observacoes: dados.observacoes || undefined
+          observacoes: dados.observacoes || undefined,
+          endereco
         });
 
     obs.subscribe({
@@ -117,6 +132,24 @@ export class TomadorFormComponent implements OnInit, AfterViewInit {
         this.salvando = false;
       }
     });
+  }
+
+  /**
+   * O endereço vai inteiro, porque a API o substitui. Sem nenhum campo preenchido, só
+   * vai na edição de um tomador que já tinha endereço, para apagá-lo.
+   */
+  private enderecoInformado(valor: EnderecoDTO): EnderecoDTO | undefined {
+    const texto = (campo: string | null | undefined): string => (campo ?? '').trim();
+    const endereco: EnderecoDTO = {
+      logradouro: texto(valor.logradouro),
+      numero: texto(valor.numero),
+      bairro: texto(valor.bairro),
+      cidade: texto(valor.cidade),
+      uf: texto(valor.uf).toUpperCase(),
+      cep: somenteDigitos(valor.cep),
+      municipioCodigoIbge: texto(valor.municipioCodigoIbge)
+    };
+    return this.tinhaEndereco || Object.values(endereco).some(Boolean) ? endereco : undefined;
   }
 
   campo(nome: string): AbstractControl | null {

@@ -107,6 +107,11 @@ export class PacienteNfseEmitidaFormComponent implements OnInit {
               this.loading = false;
               return;
             }
+            if (nota.pagamentoId) {
+              // Salvar por aqui criaria um segundo registro: a nota de um pagamento tem tela própria (#366).
+              this.router.navigate(['/notas-fiscais/pagamento', nota.pagamentoId], { replaceUrl: true });
+              return;
+            }
             this.preencherFormulario(nota);
           } else {
             // O formulário só existe no DOM após o *ngIf="!loading"; adia o foco.

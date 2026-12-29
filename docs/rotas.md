@@ -17,7 +17,7 @@ grupo; sem nenhum, o `roleGuard` leva a `/403`.
 | agenda | `ADMIN`, `PROFISSIONAL`, `RECEPCAO` | Agenda, lista de espera, atendimentos (sessões), calendário e aulas |
 | confirmação | `ADMIN`, `RECEPCAO` | Confirmação e ausência das aulas (`/agenda/confirmacoes`); o `PROFISSIONAL` só vê o ✓ e o "Não vem" na agenda |
 | cobrança | `ADMIN`, `RECEPCAO`, `FINANCEIRO` | Planos e pagamentos do paciente |
-| fiscal | `ADMIN`, `FINANCEIRO` | NFSEs emitidas e relatórios de pagamento de profissional, de NFSE e financeiro do estúdio |
+| fiscal | `ADMIN`, `FINANCEIRO` | Notas fiscais do mês, NFSEs emitidas e relatórios de pagamento de profissional, de NFSE e financeiro do estúdio |
 | admin | `ADMIN` | Profissionais, indicadores, inadimplência e `/admin` |
 
 `/inicio` e `/perfil/alterar-senha` exigem só autenticação. `/aulas/pagamento/:pagamentoId`
@@ -70,6 +70,9 @@ lê o pagamento e depois as aulas, então exige agenda **e** cobrança.
 | `/relatorios/planos-sem-cobranca` | Planos ativos sem cobrança vigente ou perto do fim, com atalho para lançar a cobrança e exportação XLSX (_cobrança_) |
 | `/relatorios/pagamento-profissional` | Relatório de pagamento de profissional (_fiscal_) |
 | `/relatorios/nfse` | Relatório de emissão de NFSEs (_fiscal_) |
+| `/notas-fiscais` | Notas dos pagamentos do mês, com situação, pendências e totais; `?mes=MM/AAAA&situacao=PENDENTE\|RASCUNHO\|EMITIDA` guarda o filtro (_fiscal_) |
+| `/notas-fiscais/pagamento/:pagamentoId` | Conferir e emitir a nota de um pagamento; pede confirmação para sair com alterações não salvas (_fiscal_) |
+| `/notas-fiscais/configuracao` | Configuração fiscal do estúdio: `ADMIN` edita, `FINANCEIRO` só consulta (_fiscal_) |
 | `/relatorios/financeiro` | Relatório financeiro consolidado do estúdio: receita, repasses, inadimplência e resultado líquido (_fiscal_) |
 | `/relatorios/recebimentos` | Recebimentos do período por data de pagamento, com totais por forma de pagamento (_fiscal_) |
 | `/relatorios/ocupacao` | Ocupação da grade semanal: alunos e vagas por dia, horário e profissional, com a lista de espera (`ADMIN` e `RECEPCAO`) |
