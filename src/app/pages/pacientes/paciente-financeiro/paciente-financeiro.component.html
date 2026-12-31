@@ -324,7 +324,7 @@
                       <td>{{ nota.numeroNota || '—' }}</td>
                       <td>{{ nota.valor !== null ? (nota.valor | currency:'BRL') : '—' }}</td>
                       <td>
-                        <a [routerLink]="['/pacientes', paciente.id, 'nfse-emitidas', nota.id, 'editar']"
+                        <a [routerLink]="nota.pagamentoId ? ['/notas-fiscais/pagamento', nota.pagamentoId] : ['/pacientes', paciente.id, 'nfse-emitidas', nota.id, 'editar']"
                           class="btn btn-sm btn-outline"
                           [attr.aria-label]="'Editar NFSE da competência ' + nota.competencia">Editar</a>
                       </td>

@@ -1,0 +1,49 @@
+.filtros {
+  margin-bottom: var(--sp-4);
+}
+
+.totais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--sp-4);
+  margin: 0 0 var(--sp-4);
+}
+
+.total {
+  padding: var(--sp-4);
+  background-color: var(--bg-elev);
+  border: 1px solid var(--border-default);
+  border-radius: var(--r-lg);
+
+  dt {
+    font-size: var(--fs-caption);
+    color: var(--text-secondary);
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--sp-2);
+    margin: 0;
+  }
+
+  strong {
+    font-size: var(--fs-h3);
+  }
+}
+
+.destaque,
+.aviso {
+  display: block;
+  white-space: nowrap;
+}
+
+.destaque {
+  font-weight: 500;
+  color: var(--c-warning-text);
+}
+
+.aviso {
+  color: var(--text-secondary);
+}

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { alteracoesPendentesGuard } from './core/guards/alteracoes-pendentes.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { PAPEIS } from './core/models/auth';
@@ -346,6 +347,31 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/relatorios/nfse-relatorio/nfse-relatorio.component')
         .then(m => m.NfseRelatorioComponent)
+  },
+  {
+    // Notas fiscais dos pagamentos do mês (issue #366). Fora do menu do topo,
+    // dimensionado para seis itens (#219): o acesso é pelo hub de relatórios.
+    path: 'notas-fiscais',
+    canActivate: [roleGuard(PAPEIS.fiscal)],
+    loadComponent: () =>
+      import('./pages/notas-fiscais/nota-fiscal-list/nota-fiscal-list.component')
+        .then(m => m.NotaFiscalListComponent)
+  },
+  {
+    // O financeiro só consulta: a edição é do `ADMIN`, na tela e na API.
+    path: 'notas-fiscais/configuracao',
+    canActivate: [roleGuard(PAPEIS.fiscal)],
+    loadComponent: () =>
+      import('./pages/notas-fiscais/configuracao-fiscal-form/configuracao-fiscal-form.component')
+        .then(m => m.ConfiguracaoFiscalFormComponent)
+  },
+  {
+    path: 'notas-fiscais/pagamento/:pagamentoId',
+    canActivate: [roleGuard(PAPEIS.fiscal)],
+    canDeactivate: [alteracoesPendentesGuard],
+    loadComponent: () =>
+      import('./pages/notas-fiscais/nota-fiscal-form/nota-fiscal-form.component')
+        .then(m => m.NotaFiscalFormComponent)
   },
   {
     // Relatório financeiro consolidado (issue #268). A API o libera para

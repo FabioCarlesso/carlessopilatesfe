@@ -112,6 +112,13 @@ describe('PacienteNfseEmitidaFormComponent', () => {
     expect(component.parametroInvalido).toBeFalse();
   });
 
+  it('should open the nota of a payment in its own screen instead of duplicating it (issue #366)', async () => {
+    await setup({ pacienteId: '10', id: '1' }, [{ ...mockNota, pagamentoId: 7 }]);
+
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/notas-fiscais/pagamento', 7], { replaceUrl: true });
+    expect(component.form.value.numeroNota).toBe('');
+  });
+
   it('should flag erro when the nota is not found in edit mode', async () => {
     await setup({ pacienteId: '10', id: '999' }, [mockNota]);
 

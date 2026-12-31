@@ -1,4 +1,5 @@
 import { Page } from './common';
+import { EnderecoDTO } from './paciente';
 
 /** Quem recebe a nota fiscal quando não é o próprio paciente (carlessopilatesapi#229). */
 export interface TomadorResponseDTO {
@@ -9,6 +10,8 @@ export interface TomadorResponseDTO {
   email: string | null;
   telefone: string | null;
   observacoes: string | null;
+  /** Exigido na NFS-e quando o tomador tem CNPJ (carlessopilatesapi#303). */
+  endereco?: EnderecoDTO | null;
   ativo: boolean;
   /** Pacientes vinculados: um tomador atende vários. */
   quantidadePacientes: number;
@@ -22,15 +25,17 @@ export interface TomadorRequestDTO {
   email?: string;
   telefone?: string;
   observacoes?: string;
+  endereco?: EnderecoDTO;
 }
 
-/** Atualização parcial: ausente mantém; em e-mail, telefone e observações, `''` apaga. */
+/** Atualização parcial: ausente mantém; em e-mail, telefone e observações, `''` apaga; `endereco` substitui o endereço inteiro. */
 export interface TomadorUpdateDTO {
   nome?: string;
   cpfCnpj?: string;
   email?: string;
   telefone?: string;
   observacoes?: string;
+  endereco?: EnderecoDTO;
   version?: number | null;
 }
 

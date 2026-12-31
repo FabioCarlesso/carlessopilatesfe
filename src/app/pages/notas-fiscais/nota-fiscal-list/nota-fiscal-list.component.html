@@ -1,0 +1,120 @@
+<div class="page-header">
+  <h1>Notas fiscais do mês</h1>
+  <div class="acoes">
+    <a routerLink="/notas-fiscais/configuracao" class="btn btn-secondary">Configuração fiscal</a>
+    <a routerLink="/relatorios" class="btn btn-outline">Voltar</a>
+  </div>
+</div>
+
+@if (semConfiguracao) {
+  <div class="alert alert-warning">
+    A configuração fiscal do estúdio ainda não foi preenchida, e as notas abrem sem os dados do prestador e do serviço.
+    @if (authService.hasAnyRole(papeis.admin)) {
+      <a routerLink="/notas-fiscais/configuracao">Preencher a configuração fiscal</a>
+    } @else {
+      Peça a um administrador para preenchê-la.
+    }
+  </div>
+}
+@if (erro) {
+  <div class="alert alert-danger" role="alert">{{ erro }}</div>
+}
+
+<form class="form-card filtros" [formGroup]="form" (ngSubmit)="consultar()" novalidate>
+  <div class="form-row">
+    <div class="form-group">
+      <label for="mes">Mês do pagamento *</label>
+      <input id="mes" type="text" inputmode="numeric" formControlName="mes" class="form-control" placeholder="MM/AAAA"
+        maxlength="7" (input)="formatarMes()" [class.is-invalid]="form.controls.mes.invalid && form.controls.mes.touched"
+        [attr.aria-invalid]="form.controls.mes.invalid && form.controls.mes.touched ? true : null"
+        aria-describedby="mes-erro" />
+      <div id="mes-erro" class="invalid-feedback">
+        @if (form.controls.mes.invalid && form.controls.mes.touched) {
+          Informe o mês no formato MM/AAAA.
+        }
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="situacao">Situação</label>
+      <select id="situacao" formControlName="situacao" class="form-control" (change)="guardarFiltros()">
+        <option [ngValue]="null">Todas</option>
+        @for (situacao of situacoes; track situacao) {
+          <option [ngValue]="situacao">{{ rotulo[situacao] }}</option>
+        }
+      </select>
+    </div>
+  </div>
+  <button type="submit" class="btn btn-primary" [disabled]="loading">Consultar</button>
+</form>
+
+@if (loading) {
+  <app-carregando mensagem="Carregando notas..." />
+}
+
+@if (mesConsultado) {
+  <dl class="totais">
+    @for (situacao of situacoes; track situacao) {
+      <div class="total">
+        <dt>{{ rotulo[situacao] }}</dt>
+        <dd><strong>{{ quantidade(situacao) }}</strong> <span>{{ total(situacao) | currency:'BRL' }}</span></dd>
+      </div>
+    }
+  </dl>
+
+  @if (notas.length === 0) {
+    <app-empty-state [mensagem]="'Nenhum pagamento confirmado em ' + mesConsultado + '.'" />
+  } @else if (visiveis.length === 0) {
+    <app-empty-state variante="filtrado" mensagem="Nenhuma nota nesta situação no mês." />
+  } @else {
+    <p class="table-scroll-hint">
+      Arraste a tabela para o lado para ver todas as colunas <span aria-hidden="true">→</span>
+    </p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Notas fiscais do mês">
+      <table class="table table-sticky-first-col">
+        <thead>
+          <tr>
+            <th>Paciente</th>
+            <th>Nome na nota</th>
+            <th>Pago em</th>
+            <th>Valor</th>
+            <th>Situação</th>
+            <th>Pendências</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (nota of visiveis; track nota.pagamentoId) {
+            <tr>
+              <td>{{ nota.pacienteNome }}</td>
+              <td>{{ nota.tomadorNome || 'Sem tomador' }}</td>
+              <td>{{ nota.dataPagamento | localDate }}</td>
+              <td>{{ nota.valorNota !== null ? (nota.valorNota | currency:'BRL') : '—' }}</td>
+              <td><span class="badge" [class]="classe[nota.situacao]">{{ rotulo[nota.situacao] }}</span></td>
+              <td>
+                @if (nota.pendencias.length > 0) {
+                  <span class="destaque">{{ nota.pendencias.length === 1 ? '1 pendência' : nota.pendencias.length + ' pendências' }}</span>
+                }
+                @if (nota.avisos.length > 0) {
+                  <span class="aviso">{{ nota.avisos.length === 1 ? '1 aviso' : nota.avisos.length + ' avisos' }}</span>
+                }
+                @if (nota.pendencias.length === 0 && nota.avisos.length === 0) {
+                  —
+                }
+              </td>
+              <td class="acoes-cell">
+                <div class="acoes">
+                  <a [routerLink]="['/notas-fiscais/pagamento', nota.pagamentoId]" [queryParams]="filtros"
+                    class="btn btn-sm" [class.btn-primary]="nota.situacao !== 'EMITIDA'"
+                    [class.btn-outline]="nota.situacao === 'EMITIDA'"
+                    [attr.aria-label]="(nota.situacao === 'EMITIDA' ? 'Ver nota de ' : 'Conferir e emitir a nota de ') + nota.pacienteNome + ', paga em ' + (nota.dataPagamento | localDate)">
+                    {{ nota.situacao === 'EMITIDA' ? 'Ver nota' : 'Conferir e emitir' }}
+                  </a>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

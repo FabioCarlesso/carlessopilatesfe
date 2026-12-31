@@ -11,6 +11,8 @@ export interface NotaFiscalEmitidaRequestDTO {
 export interface NotaFiscalEmitidaResponseDTO {
   id: number;
   pacienteId: number;
+  /** Preenchido, a nota é de um pagamento e abre em `/notas-fiscais/pagamento/:id`; nulo, é do registro manual. */
+  pagamentoId?: number | null;
   nomePaciente: string;
   competencia: string;
   numeroNota: string | null;

@@ -1,0 +1,45 @@
+<div class="page-header">
+  <h1>Configuração fiscal</h1>
+  <a routerLink="/notas-fiscais" class="btn btn-outline">Voltar</a>
+</div>
+
+@if (loading) {
+  <app-carregando mensagem="Carregando configuração fiscal..." />
+} @else if (carregada) {
+  @if (podeEditar) {
+    <p class="orientacao">
+      Sugestão inicial de cada nota. Mudar aqui não altera rascunhos nem notas emitidas. Confirme os códigos com a
+      contabilidade.
+    </p>
+  } @else if (cadastrada) {
+    <p class="orientacao">Somente administradores alteram a configuração fiscal.</p>
+  } @else {
+    <div class="alert alert-warning">A configuração fiscal ainda não foi preenchida. Peça a um administrador para preenchê-la.</div>
+  }
+
+  @if (podeEditar || cadastrada) {
+    <div class="form-card">
+      @for (grupo of grupos; track grupo.titulo) {
+        <h2 class="form-section-title">{{ grupo.titulo }}</h2>
+        <app-campos-fiscais [campos]="grupo.campos" [form]="form" [problemas]="problemas" [comoErro]="true" [marcarObrigatorios]="true"
+          [leitura]="!podeEditar" />
+      }
+      @if (podeEditar) {
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" [disabled]="salvando" (click)="salvar()">
+            {{ salvando ? 'Salvando...' : 'Salvar' }}
+          </button>
+        </div>
+      }
+    </div>
+  }
+}
+
+@if (erro) {
+  <div class="alert alert-danger" role="alert">{{ erro }}</div>
+}
+<div role="status">
+  @if (sucesso) {
+    <div class="alert alert-success">{{ sucesso }}</div>
+  }
+</div>

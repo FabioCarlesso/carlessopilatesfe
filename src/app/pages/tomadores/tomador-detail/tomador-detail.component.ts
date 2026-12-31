@@ -45,6 +45,13 @@ export class TomadorDetailComponent implements OnInit {
     return exibirValorGravado('cpfCnpj', cpfCnpj);
   }
 
+  endereco(tomador: TomadorResponseDTO): string {
+    const e = tomador.endereco;
+    if (!e) return '';
+    const cidade = [e.cidade, e.uf].filter(Boolean).join(' - ');
+    return [e.logradouro, e.numero, e.bairro, cidade, exibirValorGravado('cep', e.cep)].filter(Boolean).join(', ');
+  }
+
   telefone(valor: string): string {
     return exibirValorGravado('telefone', valor);
   }

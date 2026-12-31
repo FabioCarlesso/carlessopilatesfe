@@ -323,6 +323,19 @@ describe('PacienteFormComponent', () => {
       }));
     });
 
+    it('should send the IBGE code of the city, which the API erases when absent', () => {
+      serviceSpy.cadastrar.and.returnValue(of(mockPaciente));
+      component.form.patchValue({ nome: 'Ana Silva', endereco: { municipioCodigoIbge: '123' } });
+      component.salvar();
+      expect(serviceSpy.cadastrar).not.toHaveBeenCalled();
+
+      component.form.patchValue({ endereco: { municipioCodigoIbge: '3550308' } });
+      component.salvar();
+      expect(serviceSpy.cadastrar).toHaveBeenCalledWith(jasmine.objectContaining({
+        endereco: jasmine.objectContaining({ municipioCodigoIbge: '3550308' })
+      }));
+    });
+
     it('campo() should return the matching AbstractControl', () => {
       expect(component.campo('nome')).toBe(component.form.get('nome'));
     });

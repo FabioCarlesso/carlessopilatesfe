@@ -1,0 +1,67 @@
+.campos {
+  display: grid;
+  // `min(100%, …)`: em 375px a coluna encolhe com a tela, em vez de fazer a página rolar.
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--sp-4);
+}
+
+.campo {
+  min-width: 0;
+}
+
+.campo--largo {
+  grid-column: 1 / -1;
+}
+
+.campo__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+
+  .form-control {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .btn {
+    flex-shrink: 0;
+  }
+}
+
+.campo__texto {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-line;
+}
+
+// `background-color`, e não a shorthand, para não apagar a seta dos selects.
+.campo--pendente .form-control {
+  border-color: var(--c-warning);
+  background-color: var(--c-warning-bg);
+}
+
+.field-hint {
+  font-size: var(--fs-micro);
+  color: var(--text-secondary);
+}
+
+.campo__mensagem::first-letter {
+  text-transform: uppercase;
+}
+
+.campo__aviso {
+  font-size: var(--fs-micro);
+  color: var(--c-warning-text);
+}
+
+// Só para leitor de tela: quem enxerga já vê o botão mudar para "Copiado". A
+// falha ao copiar não muda o botão, então aparece como texto.
+.anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
