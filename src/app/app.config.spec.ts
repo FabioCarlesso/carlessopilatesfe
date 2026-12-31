@@ -3,6 +3,7 @@ import { FetchBackend, HttpBackend, HttpXhrBackend } from '@angular/common/http'
 import localePt from '@angular/common/locales/pt';
 import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ROUTER_CONFIGURATION } from '@angular/router';
 import { normalizarEspacos } from '../testing/locale';
 import { appConfig } from './app.config';
 
@@ -71,5 +72,13 @@ describe('appConfig — locale', () => {
 
     expect(date.transform('2026-05-05T14:30:00', 'dd/MM/yyyy HH:mm')).toBe('05/05/2026 14:30');
     expect(date.transform('2026-05-05T00:00:00', 'dd/MM/yyyy (EEE)')).toBe('05/05/2026 (ter.)');
+  });
+});
+
+/** Guarda do histórico do navegador ao cancelar uma saída (issue #366): os specs de tela não passam por `appConfig`. */
+describe('appConfig — roteador', () => {
+  it('restaura a posição do histórico quando um guard cancela a navegação', () => {
+    TestBed.configureTestingModule({ providers: [...appConfig.providers] });
+    expect(TestBed.inject(ROUTER_CONFIGURATION).canceledNavigationResolution).toBe('computed');
   });
 });

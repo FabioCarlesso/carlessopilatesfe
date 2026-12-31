@@ -141,8 +141,19 @@ export class NotaFiscalFormComponent implements OnInit, OnDestroy, ComAlteracoes
     return JSON.stringify(this.emissao.value) !== this.emissaoSalva;
   }
 
+  /**
+   * A competência posterior à emissão também se resolve pela data de emissão, que
+   * fica no outro formulário: com ela corrigida, a pendência deixa de valer.
+   */
+  private get pendenciasAbertas(): NotaFiscalPendenciaDTO[] {
+    const competencia = this.dados.value['dataCompetencia'];
+    const emissao = this.emissao.value['dataEmissao'];
+    const resolvida = !!competencia && !!emissao && competencia <= emissao;
+    return this.pendencias.filter(item => !(resolvida && item.campo === `${PREFIXO_DADOS}dataCompetencia`));
+  }
+
   get problemas(): Mensagens {
-    return this.porCampo(this.pendencias);
+    return this.porCampo(this.pendenciasAbertas);
   }
 
   get conferir(): Mensagens {
@@ -199,7 +210,7 @@ export class NotaFiscalFormComponent implements OnInit, OnDestroy, ComAlteracoes
   pedirEmissao(): void {
     this.limparMensagens();
     this.errosEmissao = this.validarEmissao();
-    const pendente = this.pendencias.length > 0 && JSON.stringify(this.dados.value) === JSON.stringify(this.conferidos);
+    const pendente = this.pendenciasAbertas.length > 0 && JSON.stringify(this.dados.value) === JSON.stringify(this.conferidos);
     if (pendente || Object.keys(this.errosEmissao).length > 0) {
       this.comoErro = pendente;
       this.erro = 'Corrija os campos destacados para marcar a nota como emitida.';

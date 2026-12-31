@@ -172,6 +172,34 @@ describe('NotaFiscalFormComponent', () => {
     expect(component.processando).toBeFalse();
   }));
 
+  it('should allow issuing again after fixing only the issue date', () => {
+    abrir(notaFiscal());
+    service.emitir.and.returnValue(erro422(
+      { campo: 'dados.dataCompetencia', mensagem: 'não pode ser posterior à emissão da nota' }
+    ));
+    component.emissao.patchValue({ numeroNota: '10', dataEmissao: '2026-03-31' });
+    component.emitir();
+    component.pedirEmissao();
+    expect(component.problemas['dataCompetencia']).toBeDefined();
+    expect(component.dialogo).toBeNull();
+
+    component.emissao.patchValue({ dataEmissao: '2026-04-01' });
+    expect(component.resumo).toEqual([]);
+    component.pedirEmissao();
+    expect(component.dialogo).toBe('emitir');
+  });
+
+  it('should keep a missing accrual date pending whatever the issue date', () => {
+    abrir(notaFiscal({
+      dados: { ...DADOS_NOTA, dataCompetencia: null },
+      pendencias: [{ campo: 'dados.dataCompetencia', mensagem: 'é obrigatório' }]
+    }));
+    component.emissao.patchValue({ numeroNota: '10' });
+    component.pedirEmissao();
+    expect(component.problemas['dataCompetencia']).toBe('é obrigatório');
+    expect(component.dialogo).toBeNull();
+  });
+
   it('should only correct the issue data of an issued note', () => {
     abrir(notaFiscal({ situacao: 'EMITIDA', version: 4, numeroNota: '10', dataEmissao: '2026-04-11' }));
     service.corrigirEmissao.and.returnValue(of(notaFiscal({ situacao: 'EMITIDA', version: 5, numeroNota: '11' })));

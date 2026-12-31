@@ -190,7 +190,7 @@ Nota ligada a um pagamento (`pagamentoId` na resposta) não é editada por este 
 **Conferir e emitir** (`/notas-fiscais/pagamento/:pagamentoId`):
 
 - Abre com a proposta da API ou com o rascunho, na ordem do portal: pessoas, serviço e valores. Tudo é editável e vale só para aquela nota
-- Quem diz o que falta é a API. As pendências aparecem destacadas no campo e resumidas no topo; ao alterar um campo, o destaque dele some até a próxima conferência, que acontece ao salvar ou emitir. Avisos pedem conferência, sem impedir a emissão
+- Quem diz o que falta é a API. As pendências aparecem destacadas no campo e resumidas no topo; ao alterar um campo, o destaque dele some até a próxima conferência, que acontece ao salvar ou emitir. A competência posterior à emissão também se resolve pela data de emissão. Avisos pedem conferência, sem impedir a emissão
 - **Copiar**, em cada campo, leva documentos, telefone, CEP e códigos sem pontuação, data em `dd/mm/aaaa`, valor com vírgula e sem `R$` e, nas listas, o nome da opção
 - **Salvar rascunho** aceita campo em branco ou inválido. **Restaurar dados originais** pede confirmação, apaga o rascunho e refaz a proposta
 - **Marcar como emitida** pede número, data (sugere hoje) e, opcionais, link e observações. Esses quatro campos não fazem parte do rascunho. Com algo errado, cada campo mostra o próprio erro e o primeiro recebe o foco; senão, pede confirmação, porque não há como desfazer
